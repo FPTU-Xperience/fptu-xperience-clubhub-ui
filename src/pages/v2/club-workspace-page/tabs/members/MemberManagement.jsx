@@ -10,6 +10,7 @@ import InviteMemberModal from './InviteMemberModal';
 import { mapMemberProfileDetail, projectOwnMemberProfile, useProfile } from '../../../profile-data';
 import ClubRolesInfo from './ClubRolesInfo';
 import ClubGovernance from './governance/ClubGovernance';
+import ClubRolloverHistory from '../../../../../components/v2/my-clubs/ClubRolloverHistory';
 import { CLUB_MEMBER_ROLES, clubMemberRoleLabel as roleLabel } from './club-member-roles';
 import './MemberManagement.scss';
 
@@ -246,12 +247,15 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                         </button>}
                     </div>
                     {tab === 'governance' && (
+                        <>
                         <ClubGovernance
                             key={`${user?.id}:${clubId}:${semester?.id}`}
                             clubId={clubId}
                             readOnly={readOnly}
                             onChanged={refresh}
                         />
+                        <ClubRolloverHistory key={`rollover-${user?.id}-${clubId}`} api={api} clubId={clubId} />
+                        </>
                     )}
                     {notice && (
                         <p className="v2-member-notice" role="status">

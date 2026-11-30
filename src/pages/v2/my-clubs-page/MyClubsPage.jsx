@@ -15,10 +15,11 @@ import { useAuth } from '../../../context/AuthContext';
 import { PERMISSIONS } from '../../../auth/permissions';
 import ClubRegistrationModal from './ClubRegistrationModal';
 import MyClubFormationApplications from './MyClubFormationApplications';
+import EmergencyNominations from '../../../components/v2/my-clubs/EmergencyNominations';
 import './MyClubsPage.scss';
 
 export default function MyClubsPage({ api, sessionKey }) {
-    const { user, hasPermission } = useAuth();
+    const { user, hasPermission, refreshClubAccess } = useAuth();
     const canRegister = hasPermission(PERMISSIONS.APPLY_FOR_CLUB);
     const [registrationOpen, setRegistrationOpen] = useState(false);
     const [registrationNotice, setRegistrationNotice] = useState('');
@@ -122,6 +123,7 @@ export default function MyClubsPage({ api, sessionKey }) {
                 }
             />
             {registrationNotice && <p role="status">{registrationNotice}</p>}
+            <EmergencyNominations key={`emergency-${sessionKey}`} api={api} onAccepted={() => { selection.retry(); applications.retry(); refreshClubAccess?.(); }} />
             {canRegister && registrationOpen && (
                 <ClubRegistrationModal
                     key={`${sessionKey}:${revising?.id || 'new'}`}
