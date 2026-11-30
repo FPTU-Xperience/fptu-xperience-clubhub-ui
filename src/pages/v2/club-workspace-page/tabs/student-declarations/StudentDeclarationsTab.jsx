@@ -222,6 +222,9 @@ function StudentDeclarationList({ api, workspace, permissions }) {
         set(value);
         setPage(1);
     };
+    const membersPath = /\/student-declarations\/?$/.test(location.pathname)
+        ? location.pathname.replace(/\/student-declarations\/?$/, '/members')
+        : '../members';
     return (
         <WorkspaceTabLayout
             title="Trải nghiệm tự khai"
@@ -229,7 +232,7 @@ function StudentDeclarationList({ api, workspace, permissions }) {
             action={
                 <div className="club-student-declaration-actions">
                     {permissions.manage && (
-                        <Link className="v2-button" to={'../members' + location.search} relative="path">
+                        <Link className="v2-button" to={membersPath + location.search}>
                             Phân quyền tại cơ cấu CLB
                         </Link>
                     )}
@@ -251,17 +254,19 @@ function StudentDeclarationList({ api, workspace, permissions }) {
                         Hồ sơ gắn với {workspace.name} không bao gồm trải nghiệm sinh viên gửi riêng cho CTSV.
                     </p>
                     <div className="club-student-declaration-filters">
-                        <label>
+                        <label htmlFor="club-declarations-query">
                             Tìm sinh viên / trải nghiệm
                             <input
+                                id="club-declarations-query"
+                                name="query"
                                 value={query}
                                 onChange={(e) => update(setQuery, e.target.value)}
                                 placeholder="Tên, mã sinh viên, tên trải nghiệm…"
                             />
                         </label>
-                        <label>
+                        <label htmlFor="club-declarations-status">
                             Trạng thái
-                            <select value={status} onChange={(e) => update(setStatus, e.target.value)}>
+                            <select id="club-declarations-status" name="status" value={status} onChange={(e) => update(setStatus, e.target.value)}>
                                 <option value="">Tất cả trạng thái</option>
                                 {[
                                     ['SUBMITTED', 'Chờ xét duyệt'],
@@ -276,9 +281,9 @@ function StudentDeclarationList({ api, workspace, permissions }) {
                                 ))}
                             </select>
                         </label>
-                        <label>
+                        <label htmlFor="club-declarations-period">
                             Phạm vi học kỳ
-                            <select value={period} onChange={(e) => update(setPeriod, e.target.value)}>
+                            <select id="club-declarations-period" name="period" value={period} onChange={(e) => update(setPeriod, e.target.value)}>
                                 <option value="all">Tất cả học kỳ</option>
                                 <option value="workspace" disabled={!semester}>
                                     Học kỳ workspace{semester ? ` · ${semester}` : ''}

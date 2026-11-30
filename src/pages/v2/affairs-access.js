@@ -31,3 +31,12 @@ export function getAdminClubUrl(clubId, options) {
     url.hash = `/ctsv/clubs?club=${encodeURIComponent(clubId)}`;
     return url.href;
 }
+
+export function getAdminSectionUrl(hashPath, options) {
+    const base = getAdminAppUrl(options);
+    if (!base) return null;
+    if (!hashPath) return base;
+    const url = new URL(base);
+    url.hash = hashPath.startsWith('#') ? hashPath.slice(1) : hashPath;
+    return url.href;
+}

@@ -393,6 +393,10 @@
 .v2-access-login-card {
     width: min(100%, 410px);
 }
+.v2-access-login-mobile-brand {
+    display: none;
+    margin-bottom: 22px;
+}
 .v2-access-login-card h2 {
     font-size: 30px;
     margin: 18px 0 8px;
@@ -499,6 +503,9 @@
         min-width: 0;
         width: 100%;
         max-width: 410px;
+    }
+    .v2-access-page .v2-access-login-mobile-brand {
+        display: inline-flex;
     }
 }
 @media (prefers-reduced-motion: reduce) {

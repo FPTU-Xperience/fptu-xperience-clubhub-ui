@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useAuth } from '../../../../context/AuthContext';
+import { formatFinanceTransactionType, translateStatus } from '../../../../locales/vi';
 import WorkspaceTabLayout from './WorkspaceTabLayout';
 import useWorkspaceResource from './useWorkspaceResource';
 import { useWorkspaceSemester } from '../WorkspaceSemesterContext';
@@ -39,7 +40,7 @@ export default function FinanceTab({ workspace }) {
                             {proposals.map((proposal) => (
                                 <article key={proposal.id}>
                                     <div><strong>{proposal.title}</strong><small>{proposal.description}</small></div>
-                                    <span>{proposal.status}</span>
+                                    <span>{translateStatus(proposal.status)}</span>
                                     <em>{money(proposal.approvedAmount ?? proposal.requestedAmount)}</em>
                                 </article>
                             ))}
@@ -53,7 +54,7 @@ export default function FinanceTab({ workspace }) {
                             {transactions.map((transaction) => (
                                 <article key={transaction.id}>
                                     <div><strong>{transaction.description}</strong><small>{new Date(transaction.transactionDateUtc).toLocaleDateString('vi-VN')}</small></div>
-                                    <span>{transaction.type}</span>
+                                    <span>{formatFinanceTransactionType(transaction.type)}</span>
                                     <em>{money(transaction.amount)}</em>
                                 </article>
                             ))}

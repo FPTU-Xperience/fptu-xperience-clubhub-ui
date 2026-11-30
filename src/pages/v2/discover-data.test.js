@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { includesIgnoreDiacritics } from '../../utils/text-search.js';
 import {
     classifyApiError,
     canJoinClub,
@@ -231,4 +232,20 @@ test('every production availability outcome has a distinct presentation', () => 
         assert.match(states, new RegExp(`['\"]?${status}['\"]?\\s*:`));
     }
     assert.match(states, /onRetry/);
+});
+
+test('Vietnamese diacritic-insensitive club filter matches accentless queries and đ/Đ', () => {
+    const entries = [
+        { id: '1', code: 'FU-BOOK', name: 'Câu lạc bộ Đọc sách', category: 'Học thuật', description: 'Chia sẻ sách hay' },
+        { id: '2', code: 'GREEN', name: 'Ngày xanh FPTU', category: 'Cộng đồng', description: 'Hoạt động môi trường' },
+    ];
+    assert.deepEqual(
+        filterClubDirectory(entries, { query: 'doc sach' }).map((entry) => entry.code),
+        ['FU-BOOK'],
+    );
+    assert.deepEqual(
+        filterClubDirectory(entries, { query: 'Ngay xanh' }).map((entry) => entry.code),
+        ['GREEN'],
+    );
+    assert.equal(includesIgnoreDiacritics('Hội thảo Định hướng', 'dinh huong'), true);
 });

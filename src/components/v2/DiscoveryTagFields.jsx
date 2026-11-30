@@ -16,9 +16,9 @@ export function DiscoveryTagFields({ draft, onChange, activity = false, customOn
                 </div>
             )}
             {activity && !customOnly && (
-                <label className="v2-discovery-tag-input">
+                <label className="v2-discovery-tag-input" htmlFor={`${hintId}-cat`}>
                     Thể loại hoạt động
-                    <select value={draft.activityCategory} onChange={(event) => onChange({ ...draft, activityCategory: event.target.value })}>
+                    <select id={`${hintId}-cat`} name="activityCategory" value={draft.activityCategory} onChange={(event) => onChange({ ...draft, activityCategory: event.target.value })}>
                         <option value="">Chưa chọn thể loại</option>
                         {ACTIVITY_TAG_CATEGORIES.map(([code, label]) => (
                             <option key={code} value={code}>{label}</option>
@@ -30,8 +30,8 @@ export function DiscoveryTagFields({ draft, onChange, activity = false, customOn
                 {EXPERIENCE_TAGS.map(([code, label]) => {
                     const checked = draft.experience.includes(code);
                     return (
-                        <label key={code}>
-                            <input type="checkbox" checked={checked} onChange={() => onChange({
+                        <label key={code} htmlFor={`${hintId}-exp-${code}`}>
+                            <input id={`${hintId}-exp-${code}`} name={`experience-${code}`} type="checkbox" checked={checked} onChange={() => onChange({
                                 ...draft,
                                 experience: checked ? draft.experience.filter((value) => value !== code) : [...draft.experience, code],
                             })} />
@@ -40,9 +40,9 @@ export function DiscoveryTagFields({ draft, onChange, activity = false, customOn
                     );
                 })}
             </div>}
-            <label className="v2-discovery-tag-input">
+            <label className="v2-discovery-tag-input" htmlFor={`${hintId}-custom`}>
                 Tag tự nhập
-                <input value={draft.customText} maxLength={420} placeholder="Ví dụ: Robot, Thiết kế 3D"
+                <input id={`${hintId}-custom`} name="customTags" value={draft.customText} maxLength={420} placeholder="Ví dụ: Robot, Thiết kế 3D"
                     aria-describedby={hintId}
                     onChange={(event) => onChange({ ...draft, customText: event.target.value })} />
             </label>
