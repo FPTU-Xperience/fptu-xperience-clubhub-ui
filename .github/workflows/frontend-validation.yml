@@ -29,8 +29,7 @@ jobs:
 
             - name: Install browser validation dependencies
               run: |
-                  npm install --no-save --package-lock=false playwright
-                  npx playwright install --with-deps chromium
+                  npx --no-install playwright install --with-deps chromium
             - name: Verify club referral submission, revision and processing
               run: |
                   export CHROME_PATH="$(node -e "console.log(require('playwright').chromium.executablePath())")"
