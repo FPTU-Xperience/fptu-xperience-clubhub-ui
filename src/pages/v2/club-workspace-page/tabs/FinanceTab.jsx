@@ -1,8 +1,10 @@
 import { useCallback } from 'react';
 import { useAuth } from '../../../../context/AuthContext';
+import { formatFinanceTransactionType, translateStatus } from '../../../../locales/vi';
 import WorkspaceTabLayout from './WorkspaceTabLayout';
 import useWorkspaceResource from './useWorkspaceResource';
 import { useWorkspaceSemester } from '../WorkspaceSemesterContext';
+import RawFundingBalance from '../../../../components/v2/activity-detail/RawFundingBalance';
 
 const money = (amount) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(amount);
 
@@ -27,6 +29,7 @@ export default function FinanceTab({ workspace }) {
         <WorkspaceTabLayout title="Tài chính" description="Đề xuất ngân sách và giao dịch toàn CLB theo quyền truy cập." records={proposals}>
             {() => (
                 <>
+                    <RawFundingBalance api={api} clubId={clubId} semesterId={semester?.code || semester?.reportPeriod || semester?.id} />
                     {result.status === 'loading' && <p className="v2-workspace-data-note" role="status">Đang tải dữ liệu tài chính…</p>}
                     {result.status !== 'loading' && (result.status !== 'ready' || (!result.data?.proposals && !result.data?.transactions)) && (
                         <p className="v2-workspace-data-note" role="alert">Bạn chưa có quyền xem hoặc không tải được tài chính CLB. <button type="button" onClick={result.retry}>Thử lại</button></p>
@@ -37,7 +40,7 @@ export default function FinanceTab({ workspace }) {
                             {proposals.map((proposal) => (
                                 <article key={proposal.id}>
                                     <div><strong>{proposal.title}</strong><small>{proposal.description}</small></div>
-                                    <span>{proposal.status}</span>
+                                    <span>{translateStatus(proposal.status)}</span>
                                     <em>{money(proposal.approvedAmount ?? proposal.requestedAmount)}</em>
                                 </article>
                             ))}
@@ -51,7 +54,7 @@ export default function FinanceTab({ workspace }) {
                             {transactions.map((transaction) => (
                                 <article key={transaction.id}>
                                     <div><strong>{transaction.description}</strong><small>{new Date(transaction.transactionDateUtc).toLocaleDateString('vi-VN')}</small></div>
-                                    <span>{transaction.type}</span>
+                                    <span>{formatFinanceTransactionType(transaction.type)}</span>
                                     <em>{money(transaction.amount)}</em>
                                 </article>
                             ))}

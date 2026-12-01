@@ -26,7 +26,8 @@ import ProfileCoverModal from './ProfileCoverModal';
 import ProfileCoverArt from './ProfileCoverArt';
 import ProfileClubLogo from './ProfileClubLogo';
 import './ProfilePage.scss';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useTheme } from '../../../context/ThemeContext';
 import { useProfileExperience } from '../../../services/profile-experience.js';
 import { experienceIndexValues } from '../../../services/experience-index-values.js';
 
@@ -97,7 +98,16 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
     const certificateDisplay = useCertificateDisplay(api, sessionKey);
     const { images, error: imageError, saveImage } = profileImages;
     const [shared, setShared] = useState(false);
-    const [tab, setTab] = useState('overview');
+    const [searchParams, setSearchParams] = useSearchParams();
+    const requestedTab = searchParams.get('tab');
+    const tab = ['overview', 'evidence', 'settings'].includes(requestedTab) ? requestedTab : 'overview';
+    const selectTab = (nextTab) => {
+        const next = new URLSearchParams(searchParams);
+        if (nextTab === 'overview') next.delete('tab');
+        else next.set('tab', nextTab);
+        setSearchParams(next, { replace: true });
+    };
+    const { theme, toggleTheme } = useTheme();
     const [editing, setEditing] = useState(false);
     const [imageModal, setImageModal] = useState('');
     const [profileDraft, setProfileDraft] = useState(null);
@@ -358,7 +368,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                 role="tab"
                                 aria-selected={tab === 'overview'}
                                 className={tab === 'overview' ? 'is-active' : ''}
-                                onClick={() => setTab('overview')}
+                                onClick={() => selectTab('overview')}
                             >
                                 Tổng quan
                             </button>
@@ -366,9 +376,17 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                 role="tab"
                                 aria-selected={tab === 'evidence'}
                                 className={tab === 'evidence' ? 'is-active' : ''}
-                                onClick={() => setTab('evidence')}
+                                onClick={() => selectTab('evidence')}
                             >
                                 Minh chứng
+                            </button>
+                            <button
+                                role="tab"
+                                aria-selected={tab === 'settings'}
+                                className={tab === 'settings' ? 'is-active' : ''}
+                                onClick={() => selectTab('settings')}
+                            >
+                                Cài đặt
                             </button>
                         </div>
                     </div>
@@ -439,6 +457,50 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                 )}
                             </section>
                         </>
+                    ) : tab === 'settings' ? (
+                        <section className="v2-profile-panel">
+                            <div className="v2-profile-section-heading">
+                                <div>
+                                    <span>CÀI ĐẶT TÀI KHOẢN</span>
+                                    <h2>Tùy chọn hiển thị & hồ sơ</h2>
+                                </div>
+                            </div>
+                            <div className="v2-profile-info">
+                                <div>
+                                    <strong>Giao diện hiển thị</strong>
+                                    <small>Chế độ hiện tại: {theme === 'dark' ? 'Nền tối' : 'Nền sáng'}</small>
+                                </div>
+                                <button type="button" className="v2-button" onClick={toggleTheme}>
+                                    {theme === 'dark' ? 'Chuyển nền sáng' : 'Chuyển nền tối'}
+                                </button>
+                            </div>
+                            <div className="v2-profile-info">
+                                <div>
+                                    <strong>Thông tin cá nhân & quyền riêng tư</strong>
+                                    <small>{user.email || 'Chưa cập nhật email'}</small>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="v2-button"
+                                    onClick={() => {
+                                        if (shared) setShared(false);
+                                        setEditing(true);
+                                        setNotice('');
+                                    }}
+                                >
+                                    Chỉnh sửa hồ sơ
+                                </button>
+                            </div>
+                            <div className="v2-profile-info">
+                                <div>
+                                    <strong>Tiện ích học tập & trải nghiệm</strong>
+                                    <small>Quản lý lịch học cá nhân và minh chứng trải nghiệm trên hệ thống</small>
+                                </div>
+                                <Link className="v2-button" to="/study-schedule">
+                                    Mở lịch học
+                                </Link>
+                            </div>
+                        </section>
                     ) : (
                         <section className="v2-profile-panel">
                             <div className="v2-profile-section-heading">
@@ -451,7 +513,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                 {shared ? (
                                     'Lịch sử riêng tư được ẩn trong bản chia sẻ.'
                                 ) : (
-                                    <Link to="/v2/personal-experience">
+                                    <Link to="/personal-experience">
                                         Xem trải nghiệm và minh chứng cá nhân từ hệ thống
                                     </Link>
                                 )}

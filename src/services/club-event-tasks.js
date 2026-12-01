@@ -65,10 +65,17 @@ export async function loadClubEventTasks(api, clubId, actorId, filters = {}, man
     const cards = recruitment
         .filter((row) => row.canView === true || row.visibility === 'PUBLIC' || manager)
         .map((row) => ({ ...row, key: `recruitment:${row.id}`, kind: 'recruitment' }));
+    const recruitmentIds = new Set(recruitment.map((row) => String(row.activityId)));
     const events = [
         ...new Map(
             [
-                ...activities.map((row) => ({ id: row.id, title: row.title })),
+                ...activities
+                    .filter(
+                        (row) =>
+                            recruitmentIds.has(String(row.id)) ||
+                            !(row.publicationStatus === 'LEGACY' && row.sourceApplicationId == null),
+                    )
+                    .map((row) => ({ id: row.id, title: row.title })),
                 ...recruitment.map((row) => ({ id: row.activityId, title: row.activityTitle })),
             ].map((row) => [String(row.id), row]),
         ).values(),

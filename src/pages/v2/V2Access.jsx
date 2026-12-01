@@ -42,7 +42,7 @@ function V2Login() {
             setBusy(true);
             try {
                 await action();
-                navigate('/v2', { replace: true });
+                navigate('/', { replace: true });
             } catch (loginError) {
                 setError(loginError.message || 'Không thể đăng nhập. Vui lòng thử lại.');
             } finally {
@@ -125,7 +125,7 @@ function V2Login() {
         <div className="v2-access-shell v2-access-page v2-access-login-page">
             <main className="v2-access-login-layout">
                 <section className="v2-access-login-story">
-                    <a className="v2-access-brand" href="/v2" aria-label="ClubHub">
+                    <a className="v2-access-brand" href="/" aria-label="ClubHub">
                         <img src="/fptux.png" alt="" />
                         <span>
                             clubhub<span className="v2-access-brand-dot">.</span>
@@ -145,6 +145,13 @@ function V2Login() {
                 </section>
                 <section className="v2-access-login-panel" aria-labelledby="v2-login-title">
                     <div className="v2-access-login-card">
+                        <a className="v2-access-brand v2-access-login-mobile-brand" href="/" aria-label="ClubHub">
+                            <img src="/fptux.png" alt="" />
+                            <span>
+                                clubhub<span className="v2-access-brand-dot">.</span>
+                                <small>YOUR CAMPUS, YOUR COMMUNITY</small>
+                            </span>
+                        </a>
                         <span className="v2-access-login-icon">
                             <LogIn size={24} />
                         </span>
@@ -205,9 +212,11 @@ function V2Login() {
                                     </div>
                                 </div>
                             )}
-                            <label className="v2-access-field">
+                            <label className="v2-access-field" htmlFor="v2-login-email">
                                 <span>Email tài khoản</span>
                                 <input
+                                    id="v2-login-email"
+                                    name="email"
                                     type="email"
                                     autoComplete="email"
                                     value={email}
@@ -224,6 +233,7 @@ function V2Login() {
                                 <span>Mật khẩu</span>
                                 <input
                                     id="v2-password"
+                                    name="password"
                                     type="password"
                                     required
                                     maxLength={128}

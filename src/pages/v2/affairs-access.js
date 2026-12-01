@@ -6,9 +6,9 @@ export function isAffairsViewer(user) {
 }
 
 export const affairsNavigation = [
-    ['/v2/ctsv/activities', 'Hoạt động cấp trường'],
-    ['/v2/ctsv/rewards', 'Phần thưởng cấp trường'],
-    ['/v2/ctsv/admin', 'Trang quản trị'],
+    ['/ctsv/activities', 'Hoạt động cấp trường'],
+    ['/ctsv/rewards', 'Phần thưởng cấp trường'],
+    ['/ctsv/admin', 'Trang quản trị'],
 ];
 
 export function adminAppUrl(value) {
@@ -29,5 +29,14 @@ export function getAdminClubUrl(clubId, options) {
     if (!base || clubId == null || clubId === '') return null;
     const url = new URL(base);
     url.hash = `/ctsv/clubs?club=${encodeURIComponent(clubId)}`;
+    return url.href;
+}
+
+export function getAdminSectionUrl(hashPath, options) {
+    const base = getAdminAppUrl(options);
+    if (!base) return null;
+    if (!hashPath) return base;
+    const url = new URL(base);
+    url.hash = hashPath.startsWith('#') ? hashPath.slice(1) : hashPath;
     return url.href;
 }

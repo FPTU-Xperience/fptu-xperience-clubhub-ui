@@ -1,5 +1,5 @@
 import { clubCapability } from '../../../services/club-capabilities.js';
-import { tagSelectionPayload } from '../../../services/discovery-tags.js';
+import { ACTIVITY_TYPES, tagDraft, tagSelectionPayload } from '../../../services/discovery-tags.js';
 export const ACTION_ROLES = [
     ['Participant', 'Người tham gia', 1],
     ['Contributor', 'Người đóng góp', 1.6],
@@ -39,6 +39,8 @@ export const newApplication = (clubId, period = '') => ({
     description: '',
     objective: '',
     location: '',
+    activityType: '',
+    venueIds: [],
     startTime: '',
     endTime: '',
     scale: 'Club',
@@ -53,7 +55,7 @@ export const newApplication = (clubId, period = '') => ({
     recruitment: { enabled: false, visibility: 'PUBLIC', eligibility: 'SCHOOL_STUDENTS', actionIds: [] },
 });
 export const STAFFING_KINDS = [
-    ['HOST', 'Host', 'thành viên nhóm Event', 'Leader'],
+    ['HOST', 'Host', 'Chủ nhiệm, Phó chủ nhiệm, Thư ký hoặc thành viên Event', 'Leader'],
     ['STAFF', 'Staff', 'thành viên thường', 'Organizer'],
 ];
 export function staffingAction(actions, kind) {
@@ -112,12 +114,15 @@ function activityInfoIssue(draft, now, requireComplete = false, semester) {
     if (!Number.isSafeInteger(Number(draft.clubId)) || Number(draft.clubId) <= 0)
         return { message: 'CLB không hợp lệ.' };
     for (const [field, label, limit] of infoFields) {
+        if (field === 'location' && draft.venueIds?.length) continue;
         const value = draft[field].trim();
         if (!value && (field !== 'objective' || requireComplete))
             return { field, message: `Vui lòng nhập ${label}.` };
         if (value.length > limit)
             return { field, message: `Giới hạn cho ${label} là ${limit.toLocaleString('vi-VN')} ký tự.` };
     }
+    if (!ACTIVITY_TYPES.some(([type]) => type === draft.activityType))
+        return { field: 'activityType', message: 'Vui lòng chọn loại hoạt động.' };
     const start = Date.parse(`${draft.startTime}:00+07:00`);
     const end = Date.parse(`${draft.endTime}:00+07:00`);
     if (!Number.isFinite(start) || start <= now)
@@ -204,6 +209,15 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3) {
 export function applicationValidationIssue(draft, throughStage = 3, now = Date.now(), requireComplete = false, candidates, semester) {
     const infoIssue = activityInfoIssue(draft, now, requireComplete, semester);
     if (infoIssue) return { ...infoIssue, stage: 0 };
+    if (draft.fundingEnabled && throughStage >= 1) {
+        const budget = Number(draft.rawBudget);
+        if (!Number.isFinite(budget) || budget <= 0 || budget > 1_000_000_000 || Math.abs(budget * 10000 - Math.round(budget * 10000)) > 0.00001)
+            return { stage: 1, field: 'rawBudget', message: 'Nhập dự toán điểm thô dương, tối đa bốn chữ số thập phân.' };
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draft.policyVersion ?? ''))
+            return { stage: 1, field: 'policyVersion', message: 'Chọn chính sách học kỳ đã được phê duyệt.' };
+        if (!['T1', 'T2', 'T3', 'T4', 'T5'].includes(draft.fundingAttributes?.tier) || !draft.fundingAttributes?.pillarWeights?.length)
+            return { stage: 1, field: 'fundingTier', message: 'Chọn mức đóng góp và trụ cột cho dự toán.' };
+    }
     for (let stage = 1; stage <= Math.min(throughStage, 2); stage++) {
         const message = validateApplication(draft, now, stage);
         if (message) return { message, stage };
@@ -219,15 +233,21 @@ export function applicationPayload(draft) {
         clubId: Number(draft.clubId),
         period: draft.period.trim(),
         title: draft.title.trim(),
+        activityType: draft.activityType,
         description: draft.description.trim(),
         objective: draft.objective.trim(),
-        location: draft.location.trim(),
+        location: draft.venueIds?.length ? '' : draft.location.trim(),
+        ...(draft.venueIds?.length && { venueIds: draft.venueIds }),
         startTimeUtc: activityTimeUtc(draft.startTime),
         endTimeUtc: activityTimeUtc(draft.endTime),
         scale: draft.scale,
+        ...(draft.fundingEnabled && {
+            rawBudget: Number(draft.rawBudget), policyVersion: draft.policyVersion,
+            fundingAttributes: { ...draft.fundingAttributes, role: 'Participant', scale: draft.scale, result: 'None' },
+        }),
         independentActionsConfirmed: draft.independentActionsConfirmed,
         isInternal: draft.isInternal !== false,
-        ...(draft.discoveryTagDraft && { tagSelection: tagSelectionPayload(draft.discoveryTagDraft) }),
+        tagSelection: { custom: tagSelectionPayload({ ...tagDraft(), customText: draft.discoveryTagDraft?.customText ?? '' }).custom },
         actions: draft.actions.map((action) => ({
             clientId: action.clientId,
             name: action.name.trim(),

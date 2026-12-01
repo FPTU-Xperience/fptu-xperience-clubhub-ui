@@ -74,11 +74,27 @@ export const vi = Object.freeze({
         LATE: 'Đến muộn',
     },
     financeStatuses: {
+        DRAFT: 'Bản nháp',
         SUBMITTED: 'Chờ chủ nhiệm duyệt',
         MANAGERAPPROVED: 'Chờ duyệt cuối',
+        BUDGETAPPROVED: 'Đã duyệt ngân sách',
+        SETTLEMENTSUBMITTED: 'Đã nộp quyết toán',
+        SETTLEMENTAPPROVED: 'Đã duyệt quyết toán',
+        UNDERREVIEW: 'Đang xét duyệt',
+        NEEDSREVISION: 'Cần bổ sung',
+        REVISIONREQUESTED: 'Cần bổ sung',
         APPROVED: 'Đã duyệt',
         REJECTED: 'Từ chối',
         SETTLED: 'Đã quyết toán',
+    },
+    financeTransactionTypes: {
+        INCOME: 'Thu',
+        EXPENSE: 'Chi',
+        BUDGETALLOCATION: 'Cấp ngân sách',
+        ALLOCATION: 'Cấp ngân sách',
+        SETTLEMENT: 'Quyết toán',
+        ADJUSTMENT: 'Điều chỉnh',
+        TRANSFER: 'Điều chuyển',
     },
     reportTypes: {
         CLUB_ACTIVITY: 'Báo cáo kết thúc hoạt động',
@@ -295,6 +311,11 @@ export function formatAttendanceStatus(status) {
 export function formatFinanceStatus(status) {
     const key = normalize(status);
     return vi.financeStatuses[key] || vi.common.unknown;
+}
+
+export function formatFinanceTransactionType(type) {
+    const key = normalize(type);
+    return vi.financeTransactionTypes[key] || vi.common.unknown;
 }
 
 export function formatReportType(type) {

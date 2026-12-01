@@ -61,9 +61,11 @@ export default function ExperiencePanel({ api, sessionKey, history = false }) {
     return (
         <section className="v2-profile-panel v2-experience-operations" aria-label="Trải nghiệm cá nhân">
             <h2>{history ? 'Lịch sử đóng góp & hoạt động' : 'Trải nghiệm đã ghi nhận'}</h2>
-            <label>
+            <label htmlFor="experience-panel-semester">
                 Học kỳ (để trống xem tích lũy)
                 <input
+                    id="experience-panel-semester"
+                    name="semesterId"
                     value={semesterId}
                     maxLength={40}
                     placeholder="Mã học kỳ"

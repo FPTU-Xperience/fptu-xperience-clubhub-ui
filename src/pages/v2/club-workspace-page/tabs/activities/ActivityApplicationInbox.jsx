@@ -48,7 +48,7 @@ export default function ActivityApplicationInbox({ api, clubId, clubCode, semest
         clubId,
         semester,
         null,
-        `/v2/my-clubs/${encodeURIComponent(clubCode)}/reports`,
+        `/my-clubs/${encodeURIComponent(clubCode)}/reports`,
     );
     return (
         <section className="v2-application-inbox" aria-label="Hồ sơ hoạt động CLB">

@@ -15,10 +15,11 @@ import { useAuth } from '../../../context/AuthContext';
 import { PERMISSIONS } from '../../../auth/permissions';
 import ClubRegistrationModal from './ClubRegistrationModal';
 import MyClubFormationApplications from './MyClubFormationApplications';
+import EmergencyNominations from '../../../components/v2/my-clubs/EmergencyNominations';
 import './MyClubsPage.scss';
 
 export default function MyClubsPage({ api, sessionKey }) {
-    const { user, hasPermission } = useAuth();
+    const { user, hasPermission, refreshClubAccess } = useAuth();
     const canRegister = hasPermission(PERMISSIONS.APPLY_FOR_CLUB);
     const [registrationOpen, setRegistrationOpen] = useState(false);
     const [registrationNotice, setRegistrationNotice] = useState('');
@@ -72,7 +73,7 @@ export default function MyClubsPage({ api, sessionKey }) {
             const club = await api.getClub(item.club.clubId);
             if (request !== invitationRequest.current) return;
             if (!club.code) throw new Error('Không tìm thấy trang CLB để xác nhận lời mời.');
-            navigate(`/v2/clubs/${encodeURIComponent(club.code)}?invitation=${encodeURIComponent(item.applicationId)}`);
+            navigate(`/clubs/${encodeURIComponent(club.code)}?invitation=${encodeURIComponent(item.applicationId)}`);
         } catch (issue) {
             if (request === invitationRequest.current) setInvitationError(issue?.message || 'Không thể mở lời mời.');
         } finally {
@@ -115,13 +116,14 @@ export default function MyClubsPage({ api, sessionKey }) {
                                 <Plus size={16} /> Đăng ký mở CLB
                             </button>
                         )}
-                        <Link className="v2-button" to="/v2/clubs">
+                        <Link className="v2-button" to="/clubs">
                             Khám phá thêm <ArrowUpRight size={16} />
                         </Link>
                     </div>
                 }
             />
             {registrationNotice && <p role="status">{registrationNotice}</p>}
+            <EmergencyNominations key={`emergency-${sessionKey}`} api={api} onAccepted={() => { selection.retry(); applications.retry(); refreshClubAccess?.(); }} />
             {canRegister && registrationOpen && (
                 <ClubRegistrationModal
                     key={`${sessionKey}:${revising?.id || 'new'}`}

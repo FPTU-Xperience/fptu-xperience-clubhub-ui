@@ -7,9 +7,8 @@
         "dev": "vite --mode development",
         "build": "vite build",
         "preview": "vite preview",
-        "test:demo": "node --test src/pages/v2/*.test.js",
+        "test": "node --test",
         "test:session": "node --test tests/session-client.test.js tests/browser-session.test.js tests/staff-sso.test.js tests/google-signin.test.js",
-        "test:demo:routes": "node scripts/demo-smoke.mjs",
         "test:club-page": "node scripts/club-page-smoke.mjs"
     },
     "dependencies": {
@@ -30,6 +29,7 @@
         "@types/react-dom": "^18.2.15",
         "@vitejs/plugin-react": "^4.2.0",
         "autoprefixer": "^10.4.16",
+        "playwright": "1.64.1",
         "postcss": "^8.4.31",
         "prettier": "^3.9.6",
         "sass": "^1.104.1",

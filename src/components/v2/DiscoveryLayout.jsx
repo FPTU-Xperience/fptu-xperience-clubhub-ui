@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUpRight, CalendarDays, Compass, Heart, Search, Sparkles, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useEntityMedia } from '../media/EntityMediaContext';
 import { Link } from 'react-router-dom';
 import './DiscoveryLayout.scss';
@@ -17,11 +17,15 @@ export function SectionHeading({ title, description, children }) {
     );
 }
 
-export function SearchField({ value, onChange, placeholder = 'Tìm kiếm...' }) {
+export function SearchField({ id, name, value, onChange, placeholder = 'Tìm kiếm...' }) {
+    const fallbackId = useId();
+    const inputId = id || fallbackId;
     return (
-        <label className="v2-discovery-search">
+        <label className="v2-discovery-search" htmlFor={inputId}>
             <Search size={18} />
             <input
+                id={inputId}
+                name={name || inputId}
                 aria-label="Tìm kiếm"
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
@@ -163,7 +167,7 @@ export function BottomCallout() {
                 <h2>Nếu vẫn chưa thấy CLB phù hợp, xem nhiều hơn tại đây.</h2>
                 <p>Khám phá toàn bộ câu lạc bộ để tìm cộng đồng phù hợp với sở thích của bạn.</p>
             </div>
-            <Link className="v2-discovery-button" to="/v2/clubs">
+            <Link className="v2-discovery-button" to="/clubs">
                 Xem tất cả câu lạc bộ <ArrowUpRight size={18} />
             </Link>
         </section>

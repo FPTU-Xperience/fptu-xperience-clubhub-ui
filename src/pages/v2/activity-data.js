@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { includesIgnoreDiacritics } from '../../utils/text-search.js';
 import { mapActivityResources } from '../../components/v2/activity-detail/activity-resources-data.js';
 import { usePublicMediaRevision } from '../../services/use-public-media-revision.js';
 import { activityPublication, isActivityPublic } from './activity-publication.js';
@@ -25,7 +26,7 @@ export function mapActivityDetailItem(raw = {}) {
     const status = legacyStatus === 'SCHEDULED' && timeline.status
         ? timeline.status
         : legacyStatus === 'SCHEDULED' ? 'UPCOMING' : legacyStatus;
-    if (!raw.id || !['UPCOMING', 'LIVE', 'COMPLETED', 'CANCELLED'].includes(status)) return null;
+    if (!raw.id || !['UPCOMING', 'LIVE', 'COMPLETED', 'CANCELLED', 'POSTPONED'].includes(status)) return null;
     return {
         ...activityPublication(raw),
         id: String(raw.id),
@@ -166,17 +167,17 @@ export function sortActivitiesNewestFirst(items) {
 }
 
 export function filterActivityFeed(items, query = '', status = 'ALL', tag = '', category = 'ALL') {
-    const needle = String(query).trim().toLocaleLowerCase('vi');
+    const needle = String(query).trim();
     return sortActivitiesNewestFirst(
         items.filter(
             (item) =>
                 (status === 'ALL' || item.status === status) &&
                 (category === 'ALL' || matchesTag(item, `activity-category:${category}`)) &&
                 matchesTag(item, tag) &&
-                (!needle ||
-                    `${item.clubName} ${item.title} ${item.description} ${item.location} ${tagSearchText(item)}`
-                        .toLocaleLowerCase('vi')
-                        .includes(needle)),
+                includesIgnoreDiacritics(
+                    `${item.clubName} ${item.title} ${item.description} ${item.location} ${tagSearchText(item)}`,
+                    needle,
+                ),
         ),
     );
 }
