@@ -39,7 +39,7 @@ function AuthenticatedV2App() {
     const { profileImages, profileResult } = usePersonalMedia();
 
     const workspace = location.pathname.startsWith('/my-clubs/') || /^\/ctsv\/clubs\/[^/]+\/workspace(?:\/|$)/.test(location.pathname);
-    const directory = ['/clubs', '/activities'].includes(location.pathname.replace(/\/$/, ''));
+    const directory = ['/', '/clubs', '/activities'].includes(location.pathname.replace(/\/$/, '') || '/');
 
     return (
         <EntityMediaProvider api={api}>

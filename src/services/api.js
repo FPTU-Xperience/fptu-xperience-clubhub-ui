@@ -578,7 +578,7 @@ class ApiService {
     }
 
     async getReportingDeadlines() {
-        return this.request('/api/reporting-deadlines');
+        return this.request('/api/deadlines/me');
     }
 
     async createReport(data) {

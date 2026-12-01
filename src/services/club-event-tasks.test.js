@@ -88,3 +88,21 @@ test('event tasks keep authorized event-manager assignments and reject mismatche
     api.request = async (path) => (path.includes('activity-recruitments') ? empty : staffing(99, []));
     assert.equal((await loadClubEventTasks(api, 2, 20)).warnings.length, 1);
 });
+
+test('legacy activities without sourceApplicationId skip staffing lookup to avoid expected 404s', async () => {
+    const empty = { page: 1, totalItems: 0, totalPages: 0, items: [] };
+    const calledPaths = [];
+    const api = {
+        getActivities: async () => [
+            { id: 1002, clubId: 2, title: 'Legacy event', publicationStatus: 'LEGACY', sourceApplicationId: null },
+        ],
+        request: async (path) => {
+            calledPaths.push(path);
+            return empty;
+        },
+    };
+    const result = await loadClubEventTasks(api, 2, 20);
+    assert.deepEqual(result.items, []);
+    assert.deepEqual(result.warnings, []);
+    assert.equal(calledPaths.some((path) => path.includes('/staffing')), false);
+});

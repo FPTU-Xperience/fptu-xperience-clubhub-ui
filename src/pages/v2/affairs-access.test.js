@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adminAppUrl, getAdminAppUrl, getAdminClubUrl, isAffairsViewer } from './affairs-access.js';
+import { adminAppUrl, getAdminAppUrl, getAdminClubUrl, getAdminSectionUrl, isAffairsViewer } from './affairs-access.js';
 
 test('only platform staff get observation navigation and bypass student onboarding', () => {
     for (const role of ['ADMIN', 'SYSTEM_ADMIN', 'STUDENT_AFFAIRS_ADMIN']) {
@@ -36,4 +36,12 @@ test('club handoff targets the existing Admin club detail query within HashRoute
     assert.equal(getAdminClubUrl(12), 'https://fptux-admin-ui.pages.dev/#/ctsv/clubs?club=12');
     assert.equal(getAdminClubUrl(12, { development: true }), 'http://localhost:5174/#/ctsv/clubs?club=12');
     assert.equal(getAdminClubUrl(null), null);
+});
+
+test('section handoff targets HashRouter Admin sections cleanly', () => {
+    assert.equal(getAdminSectionUrl('/ctsv/activities'), 'https://fptux-admin-ui.pages.dev/#/ctsv/activities');
+    assert.equal(
+        getAdminSectionUrl('/ctsv/activities?view=quests', { development: true }),
+        'http://localhost:5174/#/ctsv/activities?view=quests',
+    );
 });

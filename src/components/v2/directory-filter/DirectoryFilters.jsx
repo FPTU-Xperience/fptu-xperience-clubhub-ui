@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { SearchField } from '../DiscoveryLayout';
 import './DirectoryFilters.scss';
@@ -15,6 +16,7 @@ export default function DirectoryFilters({
     onCategoryChange,
     onRecruitingChange,
 }) {
+    const recruitingId = useId();
     return (
         <>
             <div className="v2-filter-bar">
@@ -48,9 +50,12 @@ export default function DirectoryFilters({
                 {showRecruiting && (
                     <label
                         className={`v2-checkbox ${!recruitmentAvailable ? 'is-disabled' : ''}`}
+                        htmlFor={recruitingId}
                         title={!recruitmentAvailable ? 'Dữ liệu tuyển thành viên đang được cập nhật' : ''}
                     >
                         <input
+                            id={recruitingId}
+                            name="onlyRecruiting"
                             type="checkbox"
                             checked={onlyRecruiting}
                             disabled={!recruitmentAvailable}

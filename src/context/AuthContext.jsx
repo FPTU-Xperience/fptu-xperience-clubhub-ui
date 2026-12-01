@@ -53,6 +53,7 @@ export function AuthProvider({ children }) {
   const [authError, setAuthError] = useState('');
 
   const accessSequence = useRef(0);
+  const hasAuthenticatedSessionRef = useRef(false);
   const loadClubAccess = useCallback(async (actor) => {
     const ticket = ++accessSequence.current;
     const sessionId = session.read()?.id;
@@ -79,6 +80,11 @@ export function AuthProvider({ children }) {
       loadUser: () => api.getCurrentUser(),
       onUser: (actor, pending) => {
         const currentUser = actor ? toAuthUser(actor) : null;
+        if (currentUser) {
+          hasAuthenticatedSessionRef.current = true;
+        } else if (!pending && !session.isExpired?.()) {
+          hasAuthenticatedSessionRef.current = false;
+        }
         setUser(currentUser);
         setIsAuthenticated(Boolean(currentUser));
         setLoading(pending);
@@ -89,7 +95,14 @@ export function AuthProvider({ children }) {
           loadClubAccess(currentUser);
         }
       },
-      onError: (error) => setAuthError(error?.message || 'Không thể xác minh tài khoản sau đăng nhập. Vui lòng thử lại.'),
+      onError: (error) => {
+        if (!hasAuthenticatedSessionRef.current && error?.status === 401) {
+          session.acknowledgeExpiry?.();
+          setAuthError('');
+          return;
+        }
+        setAuthError(error?.message || 'Không thể xác minh tài khoản sau đăng nhập. Vui lòng thử lại.');
+      },
     });
   }, [loadClubAccess]);
 
@@ -125,6 +138,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     if (AUTH_BYPASS_ENABLED) return;
 
+    hasAuthenticatedSessionRef.current = false;
     await api.logout();
   }, []);
 

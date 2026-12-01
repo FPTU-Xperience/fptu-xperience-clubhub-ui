@@ -1,6 +1,6 @@
 import { Link, Outlet } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
-import { getAdminAppUrl, isAffairsViewer } from '../affairs-access';
+import { getAdminSectionUrl, isAffairsViewer } from '../affairs-access';
 
 export function AffairsAccess({ user }) {
     return isAffairsViewer(user) ? (
@@ -15,32 +15,38 @@ export function AffairsAccess({ user }) {
 const sections = {
     activities: {
         title: 'Hoạt động cấp trường',
-        description: 'Quan sát các hoạt động do nhà trường tổ chức và nội dung hiển thị cho sinh viên.',
-        emptyTitle: 'Hoạt động cấp trường chưa khả dụng',
-        emptyDescription: 'Hiện chưa thể hiển thị riêng danh sách hoạt động cấp trường.',
+        description: 'Quan sát hoạt động dành cho sinh viên và mở không gian quản trị CTSV để duyệt hồ sơ hoặc cấu hình hoạt động.',
+        emptyTitle: 'Mở quản lý hoạt động tại FPTUX Admin',
+        emptyDescription: 'Bạn có thể xem hoạt động đang hiển thị trên ClubHub hoặc chuyển sang FPTUX Admin để điều phối hoạt động.',
+        adminHash: '/ctsv/activities',
+        adminLabel: 'Quản lý hoạt động tại FPTUX Admin ↗',
         link: '/activities',
         linkLabel: 'Xem tất cả hoạt động',
     },
     rewards: {
-        title: 'Phần thưởng cấp trường',
-        description: 'Quan sát danh mục phần thưởng và điều kiện nhận dành cho sinh viên toàn trường.',
-        emptyTitle: 'Phần thưởng cấp trường chưa khả dụng',
-        emptyDescription: 'Danh mục và điều kiện nhận thưởng sẽ hiển thị khi được hệ thống cung cấp.',
+        title: 'Phần thưởng & nhiệm vụ cấp trường',
+        description: 'Theo dõi và quản lý nhiệm vụ, chiến dịch phần thưởng dành cho sinh viên toàn trường tại FPTUX Admin.',
+        emptyTitle: 'Mở quản lý phần thưởng tại FPTUX Admin',
+        emptyDescription: 'Danh mục nhiệm vụ, chiến dịch và chính sách thưởng được quản trị tập trung tại FPTUX Admin.',
+        adminHash: '/ctsv/activities?view=quests',
+        adminLabel: 'Mở Nhiệm vụ & Phần thưởng tại FPTUX Admin ↗',
     },
     admin: {
         title: 'Trang quản trị',
         description: 'Xét duyệt hồ sơ và thực hiện nghiệp vụ quản lý tại FPTUX Admin.',
         emptyTitle: 'Liên kết trang quản trị chưa khả dụng',
         emptyDescription: 'Bạn có thể tiếp tục truy cập FPTUX Admin bằng địa chỉ do nhà trường cung cấp.',
+        adminHash: '',
+        adminLabel: 'Mở FPTUX Admin ↗',
     },
 };
 
 export default function AffairsPage({ section }) {
     const content = sections[section];
-    const adminUrl =
-        section === 'admin'
-            ? getAdminAppUrl({ override: import.meta.env.VITE_ADMIN_APP_URL, development: import.meta.env.DEV })
-            : null;
+    const adminUrl = getAdminSectionUrl(content.adminHash, {
+        override: import.meta.env.VITE_ADMIN_APP_URL,
+        development: import.meta.env.DEV,
+    });
     return (
         <div className="v2-public-content v2-activities-page">
             <header>
@@ -49,8 +55,8 @@ export default function AffairsPage({ section }) {
                 <p>{content.description}</p>
             </header>
             {adminUrl ? (
-                <a className="v2-button" href={adminUrl} target="_blank" rel="noopener noreferrer">
-                    Mở FPTUX Admin ↗
+                <a className="v2-button primary" href={adminUrl} target="_blank" rel="noopener noreferrer">
+                    {content.adminLabel}
                 </a>
             ) : (
                 <PageState status="empty" title={content.emptyTitle} description={content.emptyDescription} />

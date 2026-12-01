@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { includesIgnoreDiacritics } from '../../utils/text-search.js';
 import { usePublicMediaRevision } from '../../services/use-public-media-revision.js';
 import { matchesTag, readDiscoveryTags, tagSearchText } from '../../services/discovery-tags.js';
 import { loadStudentRecommendations, prioritizeRecommendedItems } from '../../services/student-read-api.js';
@@ -81,14 +82,12 @@ export function mapClubPublicDetail(raw = {}, viewerAccess = []) {
 }
 
 export function filterClubDirectory(entries, criteria = {}) {
-    const query = String(criteria.query || '')
-        .trim()
-        .toLocaleLowerCase('vi');
+    const query = String(criteria.query || '').trim();
     const category = criteria.category || 'ALL';
     return entries.filter((entry) => {
-        const text = `${entry.name} ${entry.code} ${entry.category} ${entry.description} ${tagSearchText(entry)}`.toLocaleLowerCase('vi');
+        const text = `${entry.name} ${entry.code} ${entry.category} ${entry.description} ${tagSearchText(entry)}`;
         return (
-            (!query || text.includes(query)) &&
+            includesIgnoreDiacritics(text, query) &&
             (category === 'ALL' || entry.category === category) &&
             matchesTag(entry, criteria.tag) &&
             (!criteria.recruitingOnly || entry.isRecruiting === true)

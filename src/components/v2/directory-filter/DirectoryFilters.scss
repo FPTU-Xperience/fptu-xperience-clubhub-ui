@@ -25,9 +25,12 @@
 
 .v2-filter-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 15px;
+    min-width: 0;
+    max-width: 100%;
     margin: 20px 0;
 }
 
@@ -141,7 +144,10 @@
 
 .v2-tabs {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    min-width: 0;
+    max-width: 100%;
     gap: 5px;
 }
 .v2-tabs button {
