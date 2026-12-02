@@ -21,6 +21,7 @@ try {
             const request = route.request();
             const path = new URL(request.url()).pathname.replace('/__tabs_api', '');
             const fulfill = body => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+            if (path === '/api/activities/1/contest') return fulfill({ activityId: 1, enabled: false, version: '00000000-0000-0000-0000-000000000000', canManage: false });
             if (path === '/api/v2/activities/1') {
                 const number = ++counts.detail;
                 const slow = slowNext; slowNext = false;
