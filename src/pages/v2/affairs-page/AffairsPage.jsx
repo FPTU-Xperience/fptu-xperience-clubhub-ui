@@ -71,7 +71,7 @@ export default function AffairsPage({ section }) {
                     {content.linkLabel}
                 </Link>
             )}</div>
-            {section !== 'admin' && <AffairsCatalog key={`${user?.id}:${section}`} api={api} sessionKey={user?.id} section={section} adminUrl={adminUrl} />}
+            {section !== 'admin' && <AffairsCatalog key={`${user?.id}:${section}`} api={api} sessionKey={user?.id} section={section} adminUrl={adminUrl} campusCode={user?.campusCode} />}
         </div>
     );
 }

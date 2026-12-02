@@ -18,7 +18,7 @@ const labels = {
 const date = (value) =>
     value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa đặt lịch';
 
-export default function AffairsCatalog({ api, sessionKey, section, adminUrl }) {
+export default function AffairsCatalog({ api, sessionKey, section, adminUrl, campusCode }) {
     const [result, setResult] = useState({ loading: true }),
         [revision, refresh] = useState(0);
     const [filters, setFilters] = useState({ semester: '', status: '', search: '' });
@@ -27,7 +27,7 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl }) {
         let active = true;
         setResult({ loading: true });
         select(null);
-        loadAffairsCatalog(api, section)
+        loadAffairsCatalog(api, section, campusCode)
             .then((rows) => {
                 if (active) setResult({ rows });
             })
@@ -37,7 +37,7 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl }) {
         return () => {
             active = false;
         };
-    }, [api, sessionKey, section, revision]);
+    }, [api, sessionKey, section, campusCode, revision]);
     const rows = result.rows || [],
         visible = filterAffairsCatalog(rows, filters);
     const semesters = [...new Set(rows.map((row) => row.semesterId || row.semesterCode).filter(Boolean))]
