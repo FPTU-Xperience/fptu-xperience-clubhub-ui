@@ -1,7 +1,8 @@
 import { questPages } from '../../../services/student-quests.js';
 
-export function loadAffairsCatalog(api, section) {
-    return questPages(api, section === 'activities' ? '/api/activities/campus' : '/api/v1/quests?recommended=false');
+export function loadAffairsCatalog(api, section, campusCode) {
+    const campus = campusCode && campusCode !== 'GLOBAL' ? `&campusCode=${encodeURIComponent(campusCode)}` : '';
+    return questPages(api, section === 'activities' ? '/api/activities/campus' : `/api/v1/quests?recommended=false${campus}`);
 }
 
 export function filterAffairsCatalog(rows, { semester = '', status = '', search = '' }) {
