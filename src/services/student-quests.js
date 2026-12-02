@@ -3,6 +3,8 @@ export async function questPages(api, path) {
     for (let page = 1; page <= 1000; page++) {
         const separator = path.includes('?') ? '&' : '?';
         const result = await api.request(`${path}${separator}page=${page}&pageSize=100`);
+        // Older campus API revisions return an array even when paging is requested.
+        if (page === 1 && path.startsWith('/api/activities/campus') && Array.isArray(result)) return result;
         if (!Array.isArray(result?.items) || result.page !== page || !Number.isInteger(result.totalPages))
             throw new Error('Danh sách nhiệm vụ từ máy chủ không hợp lệ.');
         items.push(...result.items);
