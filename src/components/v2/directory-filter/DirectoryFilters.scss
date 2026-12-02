@@ -192,3 +192,45 @@
     min-height: 0;
     accent-color: var(--v2-orange);
 }
+
+.v2-directory-panel {
+    min-width: 0;
+    margin: 0 0 24px;
+    padding: 24px;
+    border: 1px solid var(--v2-line, #e2e8f0);
+    border-radius: 16px;
+    background: #fff;
+}
+.v2-directory-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+    h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; font-weight: 650; }
+    button { border: 0; border-radius: 8px; padding: 8px 12px; background: #fff7ed; color: #9a3412; font: inherit; font-size: 13px; cursor: pointer; }
+    button:disabled { color: #64748b; background: #f1f5f9; cursor: default; }
+}
+.v2-directory-panel-search {
+    margin-bottom: 20px;
+    .v2-discovery-search { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; }
+    input { flex: 1; min-width: 0; width: 0; }
+}
+.v2-directory-panel-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 20px 16px;
+    .v2-directory-filter-select { gap: 8px; font-size: 13px; line-height: 1.5; }
+    select, input { box-sizing: border-box; width: 100%; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--v2-line, #cbd5e1); border-radius: 8px; background: #fff; color: var(--v2-ink, #172033); font: inherit; }
+}
+.v2-directory-panel :is(button, input, select):focus-visible { outline: 2px solid #f97316; outline-offset: 3px; }
+.v2-directory-panel-advanced { margin-top: 20px; border-top: 1px solid var(--v2-line, #e2e8f0); padding-top: 16px; }
+.v2-directory-panel-advanced > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #9a3412; padding: 4px 0; }
+.v2-directory-panel-advanced[open] > summary { margin-bottom: 20px; }
+.v2-directory-panel-advanced > summary:focus-visible { outline: 2px solid #f97316; outline-offset: 3px; }
+.v2-directory-warning { margin: 0 0 20px; color: #9f1239; line-height: 1.6; }
+@media (max-width: 600px) {
+    .v2-directory-panel { padding: 16px; }
+    .v2-directory-panel-fields { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}

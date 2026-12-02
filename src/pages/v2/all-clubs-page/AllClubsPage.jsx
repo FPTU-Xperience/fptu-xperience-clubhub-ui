@@ -8,7 +8,8 @@ import { EmptyState, SearchField } from '../../../components/v2/DiscoveryLayout'
 import PageState from '../../../components/v2/PageState';
 import { DiscoveryTagFilter } from '../../../components/v2/DiscoveryTagFields';
 import { discoveryTagLabel } from '../../../services/discovery-tags';
-import { prioritizeRecommendedItems } from '../../../services/student-read-api';
+import DirectoryFilterPanel from '../../../components/v2/directory-filter/DirectoryFilterPanel';
+import { refineClubDirectory } from '../directory-options';
 import {
     filterClubDirectory,
     orderDirectoryCategories,
@@ -17,8 +18,9 @@ import {
     useRecommendedClubIds,
 } from '../discover-data';
 
+const recruitmentOptions = [['ALL', 'Tất cả trạng thái'], ['OPEN', 'Đang tuyển thành viên'], ['CLOSED', 'Chưa mở tuyển'], ['UNKNOWN', 'Chưa có thông tin tuyển']];
 const PAGE_SIZE = 12;
-const defaultFilters = { query: '', category: 'ALL', onlyRecruiting: false, tag: '' };
+const defaultFilters = { query: '', category: 'ALL', onlyRecruiting: false, tag: '', recruitment: 'ALL', sort: 'recommended' };
 
 export default function AllClubsPage({ api, sessionKey }) {
     const [list, setList] = useListQuery({ ...defaultFilters, page: 1 });
@@ -35,13 +37,12 @@ export default function AllClubsPage({ api, sessionKey }) {
         () => orderDirectoryCategories([...new Set(entries.map((club) => club.category).filter(Boolean))]),
         [entries],
     );
-    const recruitmentAvailable = entries.length > 0 && entries.every((club) => club.hasRecruitmentStatus);
     const clubs = useMemo(
-        () => prioritizeRecommendedItems(
+        () => refineClubDirectory(
             filterClubDirectory(entries, { query, category, recruitingOnly: onlyRecruiting, tag }),
-            recommendations.data,
+            list, recommendations.data,
         ),
-        [entries, recommendations.data, query, category, onlyRecruiting, tag],
+        [entries, recommendations.data, query, category, onlyRecruiting, tag, list.recruitment, list.sort],
     );
     const pagination = useMemo(() => paginateClubDirectory(clubs, page, PAGE_SIZE), [clubs, page]);
     const activeFilters = [
@@ -49,6 +50,7 @@ export default function AllClubsPage({ api, sessionKey }) {
         category !== 'ALL' && { key: 'category', label: category,
             onRemove: () => setList({ category: 'ALL', tag: legacyCategory ? '' : tag }) },
         tag && { key: 'tag', label: discoveryTagLabel(entries, tag), onRemove: () => setList('tag', '') },
+        list.recruitment !== 'ALL' && { key: 'recruitment', label: recruitmentOptions.find(([key]) => key === list.recruitment)?.[1] || list.recruitment, onRemove: () => setList('recruitment', 'ALL') },
         onlyRecruiting && { key: 'onlyRecruiting', label: 'Đang tuyển thành viên', onRemove: () => setList('onlyRecruiting', false) },
     ].filter(Boolean);
 
@@ -65,22 +67,19 @@ export default function AllClubsPage({ api, sessionKey }) {
                     <p>Tìm một cộng đồng phù hợp với sở thích và nhịp sống của bạn.</p>
                 </header>
                 <PageState status={result.status} onRetry={result.retry}>
-                    <div className="v2-filter-bar v2-directory-toolbar">
-                        <SearchField value={query} onChange={(value) => setList('query', value)} placeholder="Tìm câu lạc bộ..." />
+                    <DirectoryFilterPanel active={activeFilters.length > 0 || list.sort !== defaultFilters.sort} onReset={() => setList(defaultFilters)}
+                        search={<SearchField value={query} onChange={(value) => setList('query', value)} placeholder="Tên CLB, mã CLB hoặc sở thích…" />}>
                         <DirectoryFilterSelect label="Lĩnh vực CLB" value={category}
                             options={[[ 'ALL', 'Tất cả lĩnh vực'], ...categories.map((item) => [item, item])]}
                             onChange={(value) => setList({ category: value, tag: legacyCategory ? '' : tag })} />
                         <DiscoveryTagFilter items={entries} value={tag}
                             onChange={(value) => setList({ category, tag: value })} />
-                        <label
-                            className={`v2-checkbox ${recruitmentAvailable ? '' : 'is-disabled'}`}
-                            title={recruitmentAvailable ? undefined : 'Dữ liệu tuyển thành viên đang được cập nhật'}
-                        >
-                            <input type="checkbox" checked={onlyRecruiting} disabled={!recruitmentAvailable}
-                                onChange={(event) => setList('onlyRecruiting', event.target.checked)} />
-                            Đang tuyển thành viên
-                        </label>
-                    </div>
+                        <DirectoryFilterSelect label="Tuyển thành viên" value={onlyRecruiting ? 'OPEN' : list.recruitment}
+                            options={recruitmentOptions} onChange={(value) => setList({ recruitment: value, onlyRecruiting: false })} />
+                        <DirectoryFilterSelect label="Sắp xếp" value={list.sort}
+                            options={[["recommended", "Đề xuất cho bạn"], ["name", "Tên CLB: A → Z"], ["name-desc", "Tên CLB: Z → A"]]}
+                            onChange={(value) => setList('sort', value)} />
+                    </DirectoryFilterPanel>
                     <ActiveDirectoryFilters filters={activeFilters} onReset={() => setList(defaultFilters)} />
                     <p className="v2-directory-label" role="status">{clubs.length} câu lạc bộ phù hợp</p>
                     {clubs.length ? (

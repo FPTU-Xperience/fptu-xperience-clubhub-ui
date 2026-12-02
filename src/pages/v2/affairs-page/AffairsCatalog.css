@@ -118,3 +118,17 @@
     border-color: #f97316;
     color: #c2410c;
 }
+.affairs-catalog-toolbar label { min-width: 0; line-height: 1.5; }
+.affairs-catalog-grid article { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.v2-affairs-page .affairs-catalog-grid :is(h2, p) { margin: 0; }
+.v2-affairs-page .affairs-catalog-count { margin: 24px 0 16px; line-height: 1.6; }
+.v2-affairs-page .affairs-catalog-detail :is(h2, p) { margin: 16px 0; }
+.affairs-catalog-grid article > .affairs-catalog-meta { align-self: stretch; }
+.affairs-catalog-grid article > .v2-button { margin-top: auto; }
+.affairs-catalog-grid article > .affairs-catalog-manage { margin: 12px 0 0; padding: 8px 0; }
+.affairs-catalog :is(button, a, input, select):focus-visible { outline: 2px solid #f97316; outline-offset: 3px; }
+@media (max-width: 600px) {
+    .v2-affairs-page { padding-top: 24px; }
+    .affairs-catalog-toolbar, .affairs-catalog-grid article, .affairs-catalog-detail { padding: 20px; }
+    .affairs-page-actions > a { width: 100%; justify-content: center; text-align: center; }
+}
