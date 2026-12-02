@@ -111,8 +111,16 @@ try {
     await browser.close();
 }
 
+async function openAdvancedFilters(page) {
+    const details = page.locator('.v2-directory-panel-advanced');
+    if (await details.count() && !(await details.evaluate(el => el.open)))
+        await details.locator('summary').click();
+}
+
 async function checkDiscovery(page, errors) {
     await page.goto(`${base}/v2/activities?tag=${encodeURIComponent(workshop.id)}`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: activity.title }).waitFor();
+    await openAdvancedFilters(page);
     const categories = page.getByRole('combobox', { name: 'Thể loại hoạt động' });
     const tagFilter = page.getByRole('combobox', { name: 'Tag', exact: true });
     await page.getByRole('heading', { name: activity.title }).waitFor();
@@ -124,6 +132,7 @@ async function checkDiscovery(page, errors) {
     await page.getByRole('heading', { name: other.title }).waitFor({ state: 'detached' });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: activity.title }).waitFor();
+    await openAdvancedFilters(page);
     assert.equal(await categories.inputValue(), 'workshop');
     await categories.selectOption('ALL');
     await page.getByRole('heading', { name: other.title }).waitFor();
@@ -171,11 +180,11 @@ async function checkDiscovery(page, errors) {
     assert.equal(await tagFilter.getByRole('option', { name: technology.label }).count(), 0);
     await clubCategories.selectOption('ALL');
     await page.getByRole('heading', { name: 'CLB đối chứng' }).waitFor();
-    await page.getByRole('checkbox', { name: 'Đang tuyển thành viên' }).check();
+    await page.getByRole('combobox', { name: 'Tuyển thành viên' }).selectOption('OPEN');
     await tagFilter.selectOption(tag.id);
     await page.getByRole('heading', { name: 'CLB đối chứng' }).waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Bỏ bộ lọc Đang tuyển thành viên' }).click();
-    assert.equal(await page.getByRole('checkbox', { name: 'Đang tuyển thành viên' }).isChecked(), false);
+    assert.equal(await page.getByRole('combobox', { name: 'Tuyển thành viên' }).inputValue(), 'ALL');
     assert.equal(await tagFilter.inputValue(), tag.id);
     await page.getByRole('button', { name: 'Xóa tất cả bộ lọc' }).click();
     await page.getByRole('heading', { name: 'CLB đối chứng' }).waitFor();
@@ -191,13 +200,17 @@ async function checkDiscovery(page, errors) {
     const headingStyles = [];
     for (const path of ['clubs', 'activities']) {
         await page.goto(`${base}/v2/${path}`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('heading', { name: /Tất cả/ }).waitFor();
+        await openAdvancedFilters(page);
         await tagFilter.waitFor();
-        const toolbar = await page.locator('.v2-directory-toolbar').boundingBox();
+        const toolbar = await page.locator('.v2-directory-panel').boundingBox();
         assert.ok(toolbar.x >= 0 && toolbar.x + toolbar.width <= 390);
         await tagFilter.selectOption(tag.id);
         await page.getByRole('button', { name: `Bỏ bộ lọc ${tag.label}` }).waitFor();
-        assert.deepEqual(await page.locator('.v2-directory-toolbar').boundingBox(), toolbar);
-        assert.equal(await page.locator('.v2-directory-toolbar').evaluate((element) =>
+        const appliedToolbar = await page.locator('.v2-directory-panel').boundingBox();
+        assert.equal(appliedToolbar.x, toolbar.x);
+        assert.equal(appliedToolbar.width, toolbar.width);
+        assert.equal(await page.locator('.v2-directory-panel').evaluate((element) =>
             element.scrollWidth <= element.clientWidth), true);
         headingStyles.push(await page.locator('.v2-page-heading-title').evaluate((element) => {
             const { fontSize, fontWeight, lineHeight, marginBlock, letterSpacing } = getComputedStyle(element);
