@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
+import ActivityCard from '../../../components/v2/activity-card/ActivityCard';
+import V2Modal from '../../../components/v2/common/modal/V2Modal';
+import { ArrowUpRight, Search, RotateCw } from 'lucide-react';
+import AffairsQuestCard from './AffairsQuestCard';
 import { filterAffairsCatalog, loadAffairsCatalog } from './affairs-catalog';
 import './AffairsCatalog.css';
 
@@ -14,6 +18,10 @@ const labels = {
     published: 'Đã công bố',
     paused: 'Tạm dừng',
     completed: 'Đã hoàn tất',
+    Scheduled: 'Đã lên lịch',
+    Completed: 'Đã hoàn tất',
+    Cancelled: 'Đã hủy',
+    Postponed: 'Tạm hoãn',
 };
 const date = (value) =>
     value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa đặt lịch';
@@ -44,6 +52,18 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
         .sort()
         .reverse();
     const statuses = [...new Set(rows.map((row) => row.publicationStatus || row.status))];
+    const managementLink = (row) =>
+        adminUrl && (
+            <a
+                className="affairs-manage-link"
+                href={section === 'activities' ? `${adminUrl}&activity=${encodeURIComponent(row.id)}` : adminUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Quản lý ${row.title} tại Admin`}
+            >
+                Quản lý <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
+        );
     const change = (key, value) => {
         setFilters((current) => ({ ...current, [key]: value }));
         select(null);
@@ -55,13 +75,18 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
         >
             <div className="affairs-catalog-toolbar">
                 <label>
-                    Tìm kiếm
-                    <input
-                        type="search"
-                        value={filters.search}
-                        onChange={(e) => change('search', e.target.value)}
-                        placeholder="Tên, mô tả hoặc mã…"
-                    />
+                    <span>Tìm kiếm</span>
+                    <span className="affairs-search-field">
+                        <Search size={17} aria-hidden="true" />
+                        <input
+                            type="search"
+                            value={filters.search}
+                            onChange={(e) => change('search', e.target.value)}
+                            placeholder={
+                                section === 'activities' ? 'Tên hoạt động hoặc mã…' : 'Tên nhiệm vụ hoặc từ khóa…'
+                            }
+                        />
+                    </span>
                 </label>
                 <label>
                     Học kỳ
@@ -83,8 +108,8 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                         ))}
                     </select>
                 </label>
-                <button className="v2-button" onClick={() => refresh((n) => n + 1)}>
-                    Tải lại danh sách
+                <button className="v2-button" aria-label="Tải lại danh sách" onClick={() => refresh((n) => n + 1)}>
+                    <RotateCw size={16} aria-hidden="true" /> Tải lại
                 </button>
             </div>
             {result.loading ? (
@@ -104,91 +129,92 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                             description="Thử đổi học kỳ hoặc trạng thái. Hoạt động đã tạo cần thuộc đúng cơ sở của tài khoản."
                         />
                     ) : (
-                        <div className="affairs-catalog-grid">
-                            {visible.map((row) => (
-                                <article key={row.id}>
-                                    <div className="affairs-catalog-meta">
-                                        <span>{row.semesterId || row.semesterCode}</span>
-                                        <span className="affairs-catalog-badge">
-                                            {labels[row.publicationStatus || row.status] || row.status}
-                                        </span>
-                                    </div>
-                                    <h2>{row.title}</h2>
-                                    <p className="affairs-catalog-description">{row.description}</p>
-                                    {section === 'activities' ? (
-                                        <>
-                                            <p>{date(row.startTimeUtc)}</p>
-                                            <p>
-                                                {row.location} · {row.clubId ? row.clubName : 'Công tác sinh viên'}
-                                            </p>
-                                        </>
-                                    ) : (
-                                        <p>
-                                            {row.joinedCount} lượt tham gia · {row.completedCount} hoàn thành đã xác
-                                            minh
-                                        </p>
-                                    )}
-                                    <button className="v2-button" onClick={() => select(row)}>
-                                        Xem chi tiết
-                                    </button>
-                                    {adminUrl && (
-                                        <a
-                                            className="affairs-catalog-manage"
-                                            href={`${adminUrl}&activity=${encodeURIComponent(row.id)}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                        >
-                                            Quản lý tại Admin ↗
-                                        </a>
-                                    )}
-                                </article>
-                            ))}
+                        <div
+                            className={
+                                section === 'activities'
+                                    ? 'v2-event-grid affairs-activities-grid'
+                                    : 'affairs-quests-grid'
+                            }
+                        >
+                            {visible.map((row) =>
+                                section === 'activities' ? (
+                                    <ActivityCard
+                                        key={row.id}
+                                        activity={{
+                                            ...row,
+                                            startTime: row.startTimeUtc,
+                                            clubName: row.clubId ? row.clubName : 'Công tác sinh viên',
+                                            status: row.publicationStatus === 'DRAFT' ? 'DRAFT' : row.status,
+                                        }}
+                                        onOpen={() => select(row)}
+                                        publicationLabel={[
+                                            row.semesterId,
+                                            ['PUBLISHED', 'CLOSED'].includes(row.publicationStatus) &&
+                                                labels[row.publicationStatus],
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                        secondaryAction={managementLink(row)}
+                                    />
+                                ) : (
+                                    <AffairsQuestCard
+                                        key={row.id}
+                                        quest={row}
+                                        statusLabel={labels[row.status] || row.status}
+                                        onOpen={() => select(row)}
+                                        managementLink={managementLink(row)}
+                                    />
+                                ),
+                            )}
                         </div>
                     )}
                 </>
             )}
             {selected && (
-                <section className="affairs-catalog-detail" aria-label="Chi tiết">
-                    <button className="v2-button" onClick={() => select(null)}>
-                        Đóng chi tiết
-                    </button>
-                    <h2>{selected.title}</h2>
-                    <p>{selected.description}</p>
-                    {section === 'activities' ? (
-                        <>
-                            <p>
-                                {date(selected.startTimeUtc)} — {date(selected.endTimeUtc)}
-                            </p>
-                            <p>{selected.location}</p>
-                            <p>
-                                Trạng thái hoạt động: {selected.status} · Công bố:{' '}
-                                {labels[selected.publicationStatus] || selected.publicationStatus}
-                            </p>
-                            {selected.publicationStatus !== 'DRAFT' && (
-                                <Link to={`/activities/${selected.id}`}>Xem trang dành cho sinh viên</Link>
-                            )}
-                        </>
-                    ) : (
-                        <>
-                            <p>
-                                Hạn: {selected.deadline || 'Không giới hạn'} · {selected.campusCode}
-                            </p>
-                            {selected.criteria ? (
+                <V2Modal
+                    title={selected.title}
+                    onClose={() => select(null)}
+                    className="affairs-detail-modal"
+                    footer={managementLink(selected)}
+                >
+                    <div className="affairs-catalog-detail">
+                        <p>{selected.description}</p>
+                        {section === 'activities' ? (
+                            <>
                                 <p>
-                                    Tiêu chí: {selected.criteria.targetPillar} · ít nhất{' '}
-                                    {selected.criteria.minimumVerifiedContributions} đóng góp và{' '}
-                                    {selected.criteria.minimumAllocatedPoints} điểm phân bổ đã xác minh.
+                                    {date(selected.startTimeUtc)} — {date(selected.endTimeUtc)}
                                 </p>
-                            ) : (
-                                <p>Chưa cấu hình tiêu chí xác minh; cần hoàn tất tại Admin trước khi công bố.</p>
-                            )}
-                            <p>
-                                XP được ghi nhận từ hoạt động nguồn; nhiệm vụ không cộng thêm XP hay tự trao quà vật
-                                phẩm.
-                            </p>
-                        </>
-                    )}
-                </section>
+                                <p>{selected.location}</p>
+                                <p>
+                                    Trạng thái hoạt động: {labels[selected.status] || selected.status} · Công bố:{' '}
+                                    {labels[selected.publicationStatus] || selected.publicationStatus}
+                                </p>
+                                {selected.publicationStatus !== 'DRAFT' && (
+                                    <Link to={`/activities/${selected.id}`}>Xem trang dành cho sinh viên</Link>
+                                )}
+                            </>
+                        ) : (
+                            <>
+                                <p>
+                                    Hạn: {selected.deadline || 'Không giới hạn'} · {selected.campusCode}
+                                </p>
+                                {selected.criteria ? (
+                                    <p>
+                                        Tiêu chí: {selected.criteria.targetPillar} · ít nhất{' '}
+                                        {selected.criteria.minimumVerifiedContributions} đóng góp và{' '}
+                                        {selected.criteria.minimumAllocatedPoints} điểm phân bổ đã xác minh.
+                                    </p>
+                                ) : (
+                                    <p>Chưa cấu hình tiêu chí xác minh; cần hoàn tất tại Admin trước khi công bố.</p>
+                                )}
+                                <p>
+                                    XP được ghi nhận từ hoạt động nguồn; nhiệm vụ không cộng thêm XP hay tự trao quà vật
+                                    phẩm.
+                                </p>
+                            </>
+                        )}
+                    </div>
+                </V2Modal>
             )}
         </section>
     );
