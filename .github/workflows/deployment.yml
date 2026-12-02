@@ -180,6 +180,9 @@ jobs:
                   node "${RUNNER_TEMP}/clubhub-pages-deploy/node_modules/wrangler/bin/wrangler.js" pages deploy ./dist \
                     --project-name="${PROJECT_NAME}" --branch="${PRODUCTION_BRANCH}" --commit-dirty=true
 
+            - name: Wait for this release's HTML, styles and lazy JavaScript
+              run: node scripts/wait-for-production-assets.mjs
+
             - name: Verify deployed activity registration rendering with isolated API traffic
               run: node scripts/deployed-activity-registration-check.mjs
 
