@@ -25,6 +25,7 @@ import ActivityFinalRoles from '../../../../../components/v2/activity-detail/Act
 import CertificateDefinitions from '../../../../../components/v2/activity-detail/CertificateDefinitions';
 import CampusActivityOperations from '../../../../../components/v2/activity-detail/CampusActivityOperations';
 import ActivityStaffingPanel from '../../../../../components/v2/activity-detail/ActivityStaffingPanel';
+import ActivityContest, { useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
 import { DiscoveryTagEditor } from '../../../../../components/v2/DiscoveryTagFields';
 import './ActivityEditing.scss';
 
@@ -36,6 +37,7 @@ const tabs = [
     ['recruitment', 'Tuyển dụng'],
     ['attendance', 'Điểm danh'],
     ['recap', 'Recap'],
+    ['contest', 'Bảng xếp hạng'],
 ];
 const localDateTime = (value) => {
     const date = new Date(value || '');
@@ -66,6 +68,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     const canContent = manager || clubCapability(scope, 'event.content.write');
     const canStaff = manager || clubCapability(scope, 'event.staff.assign');
     const specialist = canContent || canStaff;
+    const contest = useActivityContest(api, specialist ? activityId : null, sessionKey);
     const location = useLocation();
     const [tab, setTab] = useState('overview');
     const result = useActivityDetail(api, sessionKey, activityId, !specialist, specialist ? 0 : tab);
@@ -304,7 +307,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         activity={displayed}
                         preview={Boolean(coverUrl || coreDraft)}
                         tabs={tabs.filter(([key]) =>
-                            (key !== 'attendance' || manager) && (key !== 'recap' || activity.status === 'COMPLETED')
+                            (key !== 'attendance' || manager) && (key !== 'recap' || activity.status === 'COMPLETED') && (key !== 'contest' || contest.data?.enabled)
                         )}
                         tab={tab}
                         onTabChange={setTab}
@@ -368,6 +371,8 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         }
                     >
                         {tab === 'overview' && <ActivityOverview activity={displayed} />}
+                        {tab === 'overview' && canContent && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} settings />}
+                        {tab === 'contest' && contest.data?.enabled && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} settings={canContent} />}
                         {tab === 'overview' && canContent && activity.version && (
                             <DiscoveryTagEditor
                                 key={`${activity.id}:${activity.version}`}

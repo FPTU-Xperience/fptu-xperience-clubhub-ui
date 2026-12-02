@@ -15,6 +15,7 @@ import { applicationPermission } from '../../activity-application/activity-appli
 import WorkspaceTabLayout from './WorkspaceTabLayout';
 import { sortActivitiesNewestFirst } from '../../activity-data';
 import ActivityHandoverInbox from './activities/ActivityHandoverInbox';
+import ActivityApplicationInbox from './activities/ActivityApplicationInbox';
 import ActivityCertificates from '../../../../components/v2/activity-detail/ActivityCertificates';
 import api from '../../../../services/api';
 
@@ -69,6 +70,8 @@ export default function ActivitiesTab({ manager = false, readOnly = false, dashb
     const pageItems = visibleActivities.slice((currentPage - 1) * 12, currentPage * 12);
     return (
         <>
+            {manager && !readOnly && clubId && <ActivityApplicationInbox
+                key={`${clubId}:${semester?.id}`} api={api} clubId={clubId} clubCode={workspace.clubCode} semester={semester} />}
             {manager && !readOnly && clubId && <ActivityHandoverInbox key={clubId} clubId={clubId}
                 clubCode={workspace.clubCode} onSaved={dashboard.retry} />}
             {!readOnly && clubId && <ActivityCertificates key={`certificates-${clubId}`} api={api} clubId={clubId} />}

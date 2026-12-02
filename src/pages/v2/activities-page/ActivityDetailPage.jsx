@@ -17,6 +17,7 @@ import ClubNavigationLinks from '../../../components/v2/common/ClubNavigationLin
 import ActivityStaffingPanel from '../../../components/v2/activity-detail/ActivityStaffingPanel';
 import StudentSessionSources from '../../../components/v2/activity-detail/StudentSessionSources';
 import ActivityRecap from '../../../components/v2/activity-detail/ActivityRecap';
+import ActivityContest, { useActivityContest } from '../../../components/v2/activity-detail/ActivityContest';
 import { useDiscoveryInteraction } from '../../../services/discovery-interactions';
 
 const tabs = [
@@ -28,6 +29,7 @@ const tabs = [
     ['attendance', 'Điểm danh của tôi'],
 ];
 export function PublicActivityProfile({ activity, clubCode, sessionKey, api, onChanged, workspaceRead = false, activeTab, onTabChange, refreshing = false }) {
+    const contest = useActivityContest(api, activity.id, sessionKey);
     const [localTab, setLocalTab] = useState('overview');
     const tab = activeTab ?? localTab;
     const setTab = onTabChange ?? setLocalTab;
@@ -39,11 +41,13 @@ export function PublicActivityProfile({ activity, clubCode, sessionKey, api, onC
     const campusActivity = !activity.clubId;
     const campusRecap = campusActivity && activity.status === 'COMPLETED' && activity.isRegistered;
     const interaction = useDiscoveryInteraction(workspaceRead ? null : api, 'activity', activity.id, activity.discoveryTags?.length > 0);
-    const availableTabs = campusActivity ? tabs.filter(([id]) => !['assignments', 'recruitment', 'attendance'].includes(id)) : tabs;
+    const baseTabs = campusActivity ? tabs.filter(([id]) => !['assignments', 'recruitment', 'attendance'].includes(id)) : tabs;
+    const availableTabs = contest.data?.enabled ? [...baseTabs, ['contest', 'Bảng xếp hạng']] : baseTabs;
     return (
         <ActivityProfileLayout activity={activity} identityRef={interaction.ref} tabs={campusRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs} tab={tab} onTabChange={setTab} actions={clubLink} registrationActions={<StudentActivityActions api={api} activity={activity} onChanged={onChanged} disabled={refreshing} compact />}>
             {refreshing ? <PageState status="loading" /> : <>
             {tab === 'overview' && <ActivityOverview activity={activity} clubLink={clubLink} />}
+            {tab === 'contest' && contest.data?.enabled && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} />}
             {tab === 'recap' && campusRecap && <ActivityRecap api={api} activityId={activity.id} />}
             {tab === 'documents' && <ActivityResources resources={resources} kind="DOCUMENT" />}
             {tab === 'media' && <ActivityResources resources={resources} kind="MEDIA" />}

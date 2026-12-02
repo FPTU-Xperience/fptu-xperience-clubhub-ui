@@ -113,7 +113,8 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const canUpdate = applicationPermission(access, 'activity.edit');
     const canEdit = requestedId ? canUpdate : applicationPermission(access, 'activity.create');
     const canSubmit = applicationPermission(access, 'activity.application.submit');
-    const backTo = base ? `${base}/activities` : '/my-clubs';
+    const viewedSemester = new URLSearchParams(location.search).get('semester');
+    const backTo = base ? `${base}/activities${viewedSemester ? `?${new URLSearchParams({ semester: viewedSemester })}` : ''}` : '/v2/my-clubs';
     const total = applicationEstimate(draft);
     const submitted = receipt?.status === 'SUBMITTED';
     const resumeQuery = new URLSearchParams(location.search);
@@ -338,8 +339,15 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                         triển khai
                     </p>
                 </div>
-                <span className="v2-application-badge">{submitted ? 'Chờ CTSV duyệt lần 1' : 'Bản nháp kế hoạch'}</span>
+                <span className="v2-application-badge">{submitted ? 'Chờ CTSV duyệt' : receipt?.status === 'REVISION_REQUESTED' ? 'Cần bổ sung hồ sơ' : 'Bản nháp kế hoạch'}</span>
             </header>
+            {receipt?.status === 'REVISION_REQUESTED' && (
+                <section className="v2-report-editor-card" role="status">
+                    <h2>CTSV yêu cầu bổ sung</h2>
+                    <p>{receipt.reviewReason || 'Xem ý kiến trong lịch sử hồ sơ trước khi cập nhật.'}</p>
+                    <p>Sửa nội dung trên hồ sơ #{receipt.id} rồi gửi duyệt lại.</p>
+                </section>
+            )}
             <div className="v2-application-approval-path" aria-label="Hai bước duyệt">
                 <span>
                     <strong>1. CTSV duyệt kế hoạch</strong>Action, nhân sự và hạn mức Xperience Point
