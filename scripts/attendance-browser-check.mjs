@@ -276,11 +276,11 @@ try {
         await page.getByText('Đã lưu thay đổi phiên điểm danh.', { exact: true }).waitFor();
         assert.equal(creates, 1);
         console.log('created', width);
-        await page.getByRole('button', { name: 'Lấy mã xác thực phiên #1', exact: true }).click();
+        await page.getByRole('button', { name: 'Tạo QR điểm danh phiên #1', exact: true }).click();
         await page.getByLabel('Mã do máy chủ cấp', { exact: true }).waitFor();
         await page.getByLabel('Mã do máy chủ cấp', { exact: true }).waitFor({ state: 'hidden' });
         assert.equal(challenges, 1, 'No automatic challenge polling');
-        await page.getByRole('button', { name: 'Lấy mã xác thực phiên #1', exact: true }).click();
+        await page.getByRole('button', { name: 'Tạo QR điểm danh phiên #1', exact: true }).click();
         const qrImage = page.getByAltText('Mã QR điểm danh phiên 1', { exact: true });
         try {
             await qrImage.waitFor();
@@ -411,7 +411,7 @@ try {
         await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
         await page.getByText('Campus · Trực tiếp · Đã hủy', { exact: true }).waitFor();
         assert.equal(cancelCalls, 1);
-        assert.equal(await page.getByRole('button', { name: 'Lấy mã xác thực phiên #1', exact: true }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: 'Tạo QR điểm danh phiên #1', exact: true }).count(), 0);
         blocked = true;
         await page.getByRole('button', { name: 'Tải lại phiên điểm danh', exact: true }).click();
         await page.getByText('Chưa thể tạo phiên:', { exact: false }).waitFor();
