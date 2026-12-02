@@ -19,11 +19,11 @@ const statusFilters = [
     ['LIVE', 'Đang diễn ra'],
 ];
 const categoryFilters = [['ALL', 'Tất cả thể loại'], ...ACTIVITY_TAG_CATEGORIES];
-const defaultFilters = { query: '', category: 'ALL', status: 'ALL', tag: '' };
+const defaultFilters = { query: '', category: 'ALL', status: 'ALL', tag: '', scope: 'all' };
 
 export default function ActivitiesPage({ api, sessionKey }) {
     const [list, setList] = useListQuery({ ...defaultFilters, page: 1 });
-    const { query, status, page } = list;
+    const { query, status, page, scope } = list;
     const legacyCategory = ACTIVITY_TAG_CATEGORIES.find(([code]) => list.tag === `activity-category:${code}`)?.[0];
     const category = list.category === 'ALL' && legacyCategory ? legacyCategory : list.category;
     const tag = legacyCategory ? '' : list.tag;
@@ -32,10 +32,11 @@ export default function ActivitiesPage({ api, sessionKey }) {
     const navigate = useNavigate();
     const items = useMemo(
         () => prioritizeRecommendedItems(
-            filterActivityFeed(result.data || [], query, status, tag, category),
+            filterActivityFeed(result.data || [], query, status, tag, category)
+                .filter((row) => scope !== 'campus' || !row.clubId),
             recommendations.data.map(({ activity }) => activity.id),
         ),
-        [result.data, recommendations.data, query, status, tag, category],
+        [result.data, recommendations.data, query, status, tag, category, scope],
     );
     const totalPages = Math.max(1, Math.ceil(items.length / 12));
     const currentPage = Math.min(page, totalPages);
@@ -60,6 +61,8 @@ export default function ActivitiesPage({ api, sessionKey }) {
                     onChange={(value) => setList({ category: value, tag })} />
                 <DirectoryFilterSelect label="Trạng thái hoạt động" value={status} options={statusFilters}
                     onChange={(value) => setList('status', value)} />
+                <DirectoryFilterSelect label="Đơn vị tổ chức" value={scope} options={[["all", "Tất cả đơn vị"], ["campus", "Hoạt động cấp trường"]]}
+                    onChange={(value) => setList('scope', value)} />
                 <DiscoveryTagFilter items={result.data || []} value={tag}
                     onChange={(value) => setList({ category, tag: value })} />
             </div>

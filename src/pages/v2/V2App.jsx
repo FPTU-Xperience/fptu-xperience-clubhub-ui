@@ -17,6 +17,7 @@ import { usePersonalMedia } from '../../components/media/PersonalMediaContext';
 import { EntityMediaProvider } from '../../components/media/EntityMediaContext';
 import V2Access from './V2Access';
 import AffairsPage, { AffairsAccess } from './affairs-page/AffairsPage';
+import StudentQuests from './affairs-page/StudentQuests';
 import AffairsClubWorkspace from './affairs-page/AffairsClubWorkspace';
 import ReportDetailPage from './report-detail-page/ReportDetailPage';
 import ReportEditorPage from './report-detail-page/ReportEditorPage';
@@ -66,6 +67,7 @@ function AuthenticatedV2App() {
                         <Route index element={<DiscoverPage api={api} sessionKey={sessionKey} campus={campusLabel(user?.campusCode) || 'FPTU'} />} />
                         <Route path="clubs" element={<AllClubsPage api={api} sessionKey={sessionKey} />} />
                         <Route path="activities" element={<ActivitiesPage api={api} sessionKey={sessionKey} />} />
+                        <Route path="quests" element={<StudentQuests key={sessionKey} api={api} sessionKey={sessionKey} />} />
                         <Route
                             path="activities/:activityId"
                             element={<ActivityDetailPage api={api} sessionKey={sessionKey} />}

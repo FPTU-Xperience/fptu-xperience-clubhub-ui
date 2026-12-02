@@ -41,7 +41,7 @@ export function PublicActivityProfile({ activity, clubCode, sessionKey, api, onC
     const campusActivity = !activity.clubId;
     const campusRecap = campusActivity && activity.status === 'COMPLETED' && activity.isRegistered;
     const interaction = useDiscoveryInteraction(workspaceRead ? null : api, 'activity', activity.id, activity.discoveryTags?.length > 0);
-    const baseTabs = campusActivity ? tabs.filter(([id]) => !['assignments', 'recruitment', 'attendance'].includes(id)) : tabs;
+    const baseTabs = campusActivity ? tabs.filter(([id]) => !['assignments', 'recruitment'].includes(id)) : tabs;
     const availableTabs = contest.data?.enabled ? [...baseTabs, ['contest', 'Bảng xếp hạng']] : baseTabs;
     return (
         <ActivityProfileLayout activity={activity} identityRef={interaction.ref} tabs={campusRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs} tab={tab} onTabChange={setTab} actions={clubLink} registrationActions={<StudentActivityActions api={api} activity={activity} onChanged={onChanged} disabled={refreshing} compact />}>
