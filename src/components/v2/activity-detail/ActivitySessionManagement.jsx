@@ -548,7 +548,7 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                                             disabled={busy}
                                             onClick={() => issueChallenge(row)}
                                         >
-                                            Lấy mã xác thực phiên #{row.id}
+                                            Tạo QR điểm danh phiên #{row.id}
                                         </button>
                                     )}
                                     {row.capabilities?.canClose === true && (
@@ -581,7 +581,7 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                     </div>
                     {challenge && (
                         <div>
-                            <h3>Mã xác thực phiên #{challenge.sessionId}</h3>
+                            <h3>QR điểm danh phiên #{challenge.sessionId}</h3>
                             <AttendanceQrDisplay activityId={activity.id} challenge={challenge} />
                             <label>
                                 Mã do máy chủ cấp
