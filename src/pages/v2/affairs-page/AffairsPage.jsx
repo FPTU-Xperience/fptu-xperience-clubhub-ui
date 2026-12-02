@@ -1,6 +1,8 @@
 import { Link, Outlet } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import { getAdminSectionUrl, isAffairsViewer } from '../affairs-access';
+import { useAuth } from '../../../context/AuthContext';
+import AffairsCatalog from './AffairsCatalog';
 
 export function AffairsAccess({ user }) {
     return isAffairsViewer(user) ? (
@@ -18,10 +20,10 @@ const sections = {
         description: 'Quan sát hoạt động dành cho sinh viên và mở không gian quản trị CTSV để duyệt hồ sơ hoặc cấu hình hoạt động.',
         emptyTitle: 'Mở quản lý hoạt động tại FPTUX Admin',
         emptyDescription: 'Bạn có thể xem hoạt động đang hiển thị trên ClubHub hoặc chuyển sang FPTUX Admin để điều phối hoạt động.',
-        adminHash: '/ctsv/activities',
+        adminHash: '/ctsv/activities?view=school',
         adminLabel: 'Quản lý hoạt động tại FPTUX Admin ↗',
-        link: '/activities',
-        linkLabel: 'Xem tất cả hoạt động',
+        link: '/activities?scope=campus',
+        linkLabel: 'Xem hoạt động cấp trường',
     },
     rewards: {
         title: 'Phần thưởng & nhiệm vụ cấp trường',
@@ -30,6 +32,8 @@ const sections = {
         emptyDescription: 'Danh mục nhiệm vụ, chiến dịch và chính sách thưởng được quản trị tập trung tại FPTUX Admin.',
         adminHash: '/ctsv/activities?view=quests',
         adminLabel: 'Mở Nhiệm vụ & Phần thưởng tại FPTUX Admin ↗',
+        link: '/quests',
+        linkLabel: 'Xem nhiệm vụ và tiến độ tham gia',
     },
     admin: {
         title: 'Trang quản trị',
@@ -42,19 +46,20 @@ const sections = {
 };
 
 export default function AffairsPage({ section }) {
+    const { api, user } = useAuth();
     const content = sections[section];
     const adminUrl = getAdminSectionUrl(content.adminHash, {
         override: import.meta.env.VITE_ADMIN_APP_URL,
         development: import.meta.env.DEV,
     });
     return (
-        <div className="v2-public-content v2-activities-page">
+        <div className="v2-public-content v2-activities-page v2-affairs-page">
             <header>
                 <span className="v2-eyebrow">CÔNG TÁC SINH VIÊN</span>
                 <h1>{content.title}</h1>
                 <p>{content.description}</p>
             </header>
-            {adminUrl ? (
+            <div className="affairs-page-actions">{adminUrl ? (
                 <a className="v2-button primary" href={adminUrl} target="_blank" rel="noopener noreferrer">
                     {content.adminLabel}
                 </a>
@@ -65,7 +70,8 @@ export default function AffairsPage({ section }) {
                 <Link className="v2-button" to={content.link}>
                     {content.linkLabel}
                 </Link>
-            )}
+            )}</div>
+            {section !== 'admin' && <AffairsCatalog key={`${user?.id}:${section}`} api={api} sessionKey={user?.id} section={section} adminUrl={adminUrl} />}
         </div>
     );
 }
