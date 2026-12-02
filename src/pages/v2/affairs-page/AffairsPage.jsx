@@ -17,21 +17,22 @@ export function AffairsAccess({ user }) {
 const sections = {
     activities: {
         title: 'Hoạt động cấp trường',
-        description: 'Quan sát hoạt động dành cho sinh viên và mở không gian quản trị CTSV để duyệt hồ sơ hoặc cấu hình hoạt động.',
+        description: 'Theo dõi lịch hoạt động, bản nháp và các chương trình dành cho sinh viên tại cơ sở.',
         emptyTitle: 'Mở quản lý hoạt động tại FPTUX Admin',
-        emptyDescription: 'Bạn có thể xem hoạt động đang hiển thị trên ClubHub hoặc chuyển sang FPTUX Admin để điều phối hoạt động.',
+        emptyDescription:
+            'Bạn có thể xem hoạt động đang hiển thị trên ClubHub hoặc chuyển sang FPTUX Admin để điều phối hoạt động.',
         adminHash: '/ctsv/activities?view=school',
-        adminLabel: 'Quản lý hoạt động tại FPTUX Admin ↗',
+        adminLabel: 'Quản lý hoạt động ↗',
         link: '/activities?scope=campus',
         linkLabel: 'Xem hoạt động cấp trường',
     },
     rewards: {
         title: 'Phần thưởng & nhiệm vụ cấp trường',
-        description: 'Theo dõi và quản lý nhiệm vụ, chiến dịch phần thưởng dành cho sinh viên toàn trường tại FPTUX Admin.',
+        description: 'Khám phá nhiệm vụ, theo dõi lượt tham gia và những đóng góp đã được xác minh.',
         emptyTitle: 'Mở quản lý phần thưởng tại FPTUX Admin',
         emptyDescription: 'Danh mục nhiệm vụ, chiến dịch và chính sách thưởng được quản trị tập trung tại FPTUX Admin.',
         adminHash: '/ctsv/activities?view=quests',
-        adminLabel: 'Mở Nhiệm vụ & Phần thưởng tại FPTUX Admin ↗',
+        adminLabel: 'Quản lý nhiệm vụ & phần thưởng ↗',
         link: '/quests',
         linkLabel: 'Xem nhiệm vụ và tiến độ tham gia',
     },
@@ -59,19 +60,30 @@ export default function AffairsPage({ section }) {
                 <h1>{content.title}</h1>
                 <p>{content.description}</p>
             </header>
-            <div className="affairs-page-actions">{adminUrl ? (
-                <a className="v2-button primary" href={adminUrl} target="_blank" rel="noopener noreferrer">
-                    {content.adminLabel}
-                </a>
-            ) : (
-                <PageState status="empty" title={content.emptyTitle} description={content.emptyDescription} />
+            <div className="affairs-page-actions">
+                {adminUrl ? (
+                    <a className="v2-button primary" href={adminUrl} target="_blank" rel="noopener noreferrer">
+                        {content.adminLabel}
+                    </a>
+                ) : (
+                    <PageState status="empty" title={content.emptyTitle} description={content.emptyDescription} />
+                )}
+                {content.link && (
+                    <Link className="v2-button" to={content.link}>
+                        {content.linkLabel}
+                    </Link>
+                )}
+            </div>
+            {section !== 'admin' && (
+                <AffairsCatalog
+                    key={`${user?.id}:${section}`}
+                    api={api}
+                    sessionKey={user?.id}
+                    section={section}
+                    adminUrl={adminUrl}
+                    campusCode={user?.campusCode}
+                />
             )}
-            {content.link && (
-                <Link className="v2-button" to={content.link}>
-                    {content.linkLabel}
-                </Link>
-            )}</div>
-            {section !== 'admin' && <AffairsCatalog key={`${user?.id}:${section}`} api={api} sessionKey={user?.id} section={section} adminUrl={adminUrl} campusCode={user?.campusCode} />}
         </div>
     );
 }

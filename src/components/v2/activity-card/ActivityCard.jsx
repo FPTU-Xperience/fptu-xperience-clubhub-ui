@@ -13,9 +13,11 @@ const statuses = {
     LIVE: ['live', 'Đang diễn ra'],
     COMPLETED: ['completed', 'Đã hoàn thành'],
     CANCELLED: ['cancelled', 'Đã hủy'],
+    DRAFT: ['draft', 'Bản nháp'],
+    POSTPONED: ['cancelled', 'Tạm hoãn'],
 };
 
-export default function ActivityCard({ activity: input, onOpen, variant = 'poster', publicationLabel, interactionApi }) {
+export default function ActivityCard({ activity: input, onOpen, variant = 'poster', publicationLabel, interactionApi, secondaryAction }) {
     const activity = useEntityMedia('activity', input);
     const interaction = useDiscoveryInteraction(interactionApi, 'activity', activity.id, activity.discoveryTags?.length > 0);
     const [failedImage, setFailedImage] = useState(null);
@@ -113,6 +115,7 @@ export default function ActivityCard({ activity: input, onOpen, variant = 'poste
                         <span>Xem chi tiết</span>
                         <ArrowUpRight size={18} />
                     </button>
+                    {secondaryAction}
                 </div>
             </div>
         </article>
