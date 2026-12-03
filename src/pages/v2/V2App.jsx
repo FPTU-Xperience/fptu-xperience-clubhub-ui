@@ -1,3 +1,4 @@
+import CampusRewardCatalog from './affairs-page/CampusRewardCatalog';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../../context/AuthContext';
 import { ThemeProvider } from '../../context/ThemeContext';
@@ -67,6 +68,7 @@ function AuthenticatedV2App() {
                         <Route index element={<DiscoverPage api={api} sessionKey={sessionKey} campus={campusLabel(user?.campusCode) || 'FPTU'} />} />
                         <Route path="clubs" element={<AllClubsPage api={api} sessionKey={sessionKey} />} />
                         <Route path="activities" element={<ActivitiesPage api={api} sessionKey={sessionKey} />} />
+                        <Route path="rewards" element={<CampusRewardCatalog key={sessionKey} standalone />} />
                         <Route path="quests" element={<StudentQuests key={sessionKey} api={api} sessionKey={sessionKey} />} />
                         <Route
                             path="activities/:activityId"

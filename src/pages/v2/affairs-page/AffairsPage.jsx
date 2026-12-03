@@ -1,3 +1,4 @@
+import CampusRewardCatalog from './CampusRewardCatalog';
 import { Outlet } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import { getAdminSectionUrl, isAffairsViewer } from '../affairs-access';
@@ -28,7 +29,7 @@ const sections = {
         linkLabel: 'Xem hoạt động cấp trường',
     },
     rewards: {
-        title: 'Phần thưởng & nhiệm vụ cấp trường',
+        title: 'Phần thưởng cấp trường',
         description: 'Khám phá nhiệm vụ, theo dõi lượt tham gia và những đóng góp đã được xác minh.',
         emptyTitle: 'Mở quản lý phần thưởng tại FPTUX Admin',
         emptyDescription: 'Danh mục nhiệm vụ, chiến dịch và chính sách thưởng được quản trị tập trung tại FPTUX Admin.',
@@ -71,7 +72,8 @@ export default function AffairsPage({ section }) {
                     )}
                 </div>
             )}
-            {section !== 'admin' && (
+            {section === 'rewards' && <CampusRewardCatalog />}
+            {section === 'activities' && (
                 <AffairsCatalog
                     key={`${user?.id}:${section}`}
                     api={api}

@@ -11,6 +11,7 @@ const navigation = [
     ['/clubs', 'Câu lạc bộ'],
     ['/activities', 'Hoạt động'],
     ['/quests', 'Nhiệm vụ cấp trường'],
+    ['/rewards', 'Phần thưởng cấp trường'],
 ];
 
 const personalNavigation = [

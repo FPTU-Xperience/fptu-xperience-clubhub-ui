@@ -1,7 +1,7 @@
 export const creditGuid = (value) => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 const same = (a, b) => String(a) === String(b);
 const validCosmetic = (value) => {
-    if (!creditGuid(value?.cosmeticId) || !Number.isSafeInteger(Number(value.issuerClubId)) || Number(value.issuerClubId) < 1 ||
+    if (!creditGuid(value?.cosmeticId) || !Number.isSafeInteger(Number(value.issuerClubId)) || Number(value.issuerClubId) < 0 ||
         !['COLOR', 'SHAPE', 'FRAME'].includes(value.kind) || typeof value.label !== 'string' || !value.definition) return false;
     if (value.kind === 'COLOR') return ['background', 'secondary', 'accent', 'ink'].every((key) => /^#[0-9a-f]{6}$/i.test(value.definition[key]));
     try { const url = new URL(value.definition.assetUrl); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; }
