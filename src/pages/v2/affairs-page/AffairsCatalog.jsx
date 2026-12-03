@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import ActivityCard from '../../../components/v2/activity-card/ActivityCard';
-import V2Modal from '../../../components/v2/common/modal/V2Modal';
+import AffairsQuestDetail from './AffairsQuestDetail';
 import { ArrowUpRight, Search, RotateCw } from 'lucide-react';
 import AffairsQuestCard from './AffairsQuestCard';
 import { filterAffairsCatalog, loadAffairsCatalog } from './affairs-catalog';
@@ -23,10 +23,9 @@ const labels = {
     Cancelled: 'Đã hủy',
     Postponed: 'Tạm hoãn',
 };
-const date = (value) =>
-    value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa đặt lịch';
 
 export default function AffairsCatalog({ api, sessionKey, section, adminUrl, campusCode }) {
+    const navigate = useNavigate();
     const [result, setResult] = useState({ loading: true }),
         [revision, refresh] = useState(0);
     const [filters, setFilters] = useState({ semester: '', status: '', search: '' });
@@ -146,7 +145,7 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                                             clubName: row.clubId ? row.clubName : 'Công tác sinh viên',
                                             status: row.publicationStatus === 'DRAFT' ? 'DRAFT' : row.status,
                                         }}
-                                        onOpen={() => select(row)}
+                                        onOpen={() => navigate(`/activities/${row.id}?from=ctsv`)}
                                         publicationLabel={[
                                             row.semesterId,
                                             ['PUBLISHED', 'CLOSED'].includes(row.publicationStatus) &&
@@ -171,50 +170,13 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                 </>
             )}
             {selected && (
-                <V2Modal
-                    title={selected.title}
+                <AffairsQuestDetail
+                    key={selected.id}
+                    quest={selected}
+                    api={api}
+                    adminUrl={adminUrl}
                     onClose={() => select(null)}
-                    className="affairs-detail-modal"
-                    footer={managementLink(selected)}
-                >
-                    <div className="affairs-catalog-detail">
-                        <p>{selected.description}</p>
-                        {section === 'activities' ? (
-                            <>
-                                <p>
-                                    {date(selected.startTimeUtc)} — {date(selected.endTimeUtc)}
-                                </p>
-                                <p>{selected.location}</p>
-                                <p>
-                                    Trạng thái hoạt động: {labels[selected.status] || selected.status} · Công bố:{' '}
-                                    {labels[selected.publicationStatus] || selected.publicationStatus}
-                                </p>
-                                {selected.publicationStatus !== 'DRAFT' && (
-                                    <Link to={`/activities/${selected.id}`}>Xem trang dành cho sinh viên</Link>
-                                )}
-                            </>
-                        ) : (
-                            <>
-                                <p>
-                                    Hạn: {selected.deadline || 'Không giới hạn'} · {selected.campusCode}
-                                </p>
-                                {selected.criteria ? (
-                                    <p>
-                                        Tiêu chí: {selected.criteria.targetPillar} · ít nhất{' '}
-                                        {selected.criteria.minimumVerifiedContributions} đóng góp và{' '}
-                                        {selected.criteria.minimumAllocatedPoints} điểm phân bổ đã xác minh.
-                                    </p>
-                                ) : (
-                                    <p>Chưa cấu hình tiêu chí xác minh; cần hoàn tất tại Admin trước khi công bố.</p>
-                                )}
-                                <p>
-                                    XP được ghi nhận từ hoạt động nguồn; nhiệm vụ không cộng thêm XP hay tự trao quà vật
-                                    phẩm.
-                                </p>
-                            </>
-                        )}
-                    </div>
-                </V2Modal>
+                />
             )}
         </section>
     );

@@ -23,6 +23,15 @@ export async function loadStudentActivityFeed(api, clubId) {
 
 export async function loadStudentActivityDetail(api, activityId) {
     const detail = await api.request(`/api/v2/activities/${encodeURIComponent(activityId)}`);
+    return withActivityResources(api, activityId, detail);
+}
+
+export async function loadManagedActivityDetail(api, activityId) {
+    const detail = await api.getActivity(activityId);
+    return withActivityResources(api, activityId, detail);
+}
+
+async function withActivityResources(api, activityId, detail) {
     try {
         const gallery = await api.request(`/api/activities/${encodeURIComponent(activityId)}/resources`);
         if (!Array.isArray(gallery?.items) || gallery.availability !== 'AVAILABLE')

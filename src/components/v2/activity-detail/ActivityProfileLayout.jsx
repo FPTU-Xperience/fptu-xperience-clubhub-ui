@@ -6,6 +6,7 @@ import { DiscoveryTagSection } from '../DiscoveryTagFields';
 import './ActivityProfileLayout.scss';
 
 const statuses = {
+    DRAFT: ['draft', 'Bản nháp · Chưa công bố'],
     UPCOMING: ['upcoming', 'Sắp diễn ra'],
     SCHEDULED: ['upcoming', 'Sắp diễn ra'],
     LIVE: ['live', 'Đang diễn ra'],
