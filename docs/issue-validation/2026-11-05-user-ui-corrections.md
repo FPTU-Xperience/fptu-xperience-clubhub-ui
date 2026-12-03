@@ -69,3 +69,8 @@ The final mobile-spacing release at `cab63c4` failed the QR image roundtrip in b
 User correction: school gifts behave like club cosmetics, but students cannot claim them. Replaced the CTSV rewards surface that showed quests with the real campus reward catalog. Kept quests separate. Added a student rewards route, shared club gift previews, filters, detailed conditions and the Admin management link. Preserved the existing school activity/public layout and club navigation links. Reward inventory accepts school-issued cosmetics alongside club items; availability and ownership remain API-authorized.
 
 Contest school flow: the school Contest settings link to conditional school rewards; the public standings link filters the catalog by activity. Admin Contest JSON serialization was corrected after the live school demo failed to save; enabling Contest then succeeded against the real API.
+
+
+## 2026-12-03 - Revamp Trang CLB and editable rules
+
+User requested a complete club-page refresh, removal of the generic repeated benefits block, and editing for every useful public field. Replaced boilerplate with actual introductions, programs, joining requirements, rules, meeting details, public leaders and official contact links. Public content and workspace preview share a component. Added short introduction, joining requirements, rules and HTTPS official links to the authorized, versioned public-profile endpoint and workspace editor. Kept schedule, contact, events and operational planning fields. Unpublished rules are stated as missing; the join modal reads saved rules instead of invented club-specific text.

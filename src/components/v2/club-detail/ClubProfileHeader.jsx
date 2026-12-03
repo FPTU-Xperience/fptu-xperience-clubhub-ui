@@ -2,7 +2,8 @@ import GraphicBanner from '../../media/GraphicBanner';
 import { defaultGraphicBanner } from '../../media/graphic-banner';
 import { useEntityMedia } from '../../media/EntityMediaContext';
 import { useState } from 'react';
-import { CalendarDays, MapPin } from 'lucide-react';
+import { MapPin, Users } from 'lucide-react';
+import { campusLabel } from '../../../pages/v2/profile-options';
 import { Pill } from '../DiscoveryLayout';
 import './ClubProfileHeader.scss';
 
@@ -47,19 +48,24 @@ export default function ClubProfileHeader({ club: input, children }) {
                         </Pill>
                     </div>
                     <h1>{club.fullName || club.name}</h1>
-                    <p>{club.tagline}</p>
+                    {club.tagline && <p>{club.tagline}</p>}
                 </div>
                 <div className="v2-club-detail-actions">{children}</div>
             </header>
             <div className="v2-club-profile-quick-facts">
-                <span>
-                    <CalendarDays size={16} aria-hidden="true" />
-                    {club.scheduleLabel || 'Lịch sinh hoạt đang cập nhật'}
-                </span>
-                <span>
-                    <MapPin size={16} aria-hidden="true" />
-                    {club.locationLabel || 'Địa điểm đang cập nhật'}
-                </span>
+                {club.campusCode && (
+                    <span>
+                        <MapPin size={16} aria-hidden="true" />
+                        {campusLabel(club.campusCode)}
+                    </span>
+                )}
+                {club.memberCount !== null && club.memberCount !== undefined && (
+                    <span>
+                        <Users size={16} aria-hidden="true" />
+                        {club.memberCount} thành viên
+                    </span>
+                )}
+                {club.code && <span>Mã CLB · {club.code}</span>}
             </div>
         </>
     );

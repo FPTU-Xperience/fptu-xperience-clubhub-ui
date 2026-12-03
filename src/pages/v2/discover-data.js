@@ -6,7 +6,10 @@ import { loadStudentRecommendations, prioritizeRecommendedItems } from '../../se
 
 const firstDefined = (...values) => values.find((value) => value !== undefined && value !== null);
 const rows = (value) => (Array.isArray(value) ? value : value?.items || value?.content || []);
-const normalizedClubCode = (value) => String(value || '').trim().toUpperCase();
+const normalizedClubCode = (value) =>
+    String(value || '')
+        .trim()
+        .toUpperCase();
 
 function notFoundClubCodeError() {
     const error = new Error('Không tìm thấy câu lạc bộ.');
@@ -41,7 +44,7 @@ export function mapClubDirectoryEntry(raw = {}) {
         isRecruiting: recruitmentValue === undefined ? null : Boolean(recruitmentValue),
         destination: raw.code ? `/clubs/${encodeURIComponent(String(raw.code))}` : '/clubs',
         fullName: String(firstDefined(raw.fullName, raw.name, raw.code, 'Câu lạc bộ')),
-        tagline: String(firstDefined(raw.tagline, raw.purpose, 'Cùng học hỏi, kết nối và trưởng thành.')),
+        tagline: String(firstDefined(raw.tagline, '')),
         tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [category, raw.code].filter(Boolean),
         discoveryTags: readDiscoveryTags(raw.discoveryTags),
         mark: String(firstDefined(raw.mark, raw.code, raw.name, 'CLB'))
@@ -53,18 +56,50 @@ export function mapClubDirectoryEntry(raw = {}) {
     };
 }
 
+export function safeClubPublicUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch {
+        return '';
+    }
+}
+
 export function mapClubPublicDetail(raw = {}, viewerAccess = []) {
     const entry = mapClubDirectoryEntry(raw);
     const access = Array.isArray(viewerAccess)
         ? viewerAccess.find((item) => String(firstDefined(item.clubId, item.id, '')) === entry.id)
         : null;
+    // Reduce authorized management responses to the same public projection.
+    const approvedMembers = Array.isArray(raw.members)
+        ? raw.members.filter((x) => String(x.status || '').toUpperCase() === 'APPROVED')
+        : null;
+    const publicLeaders = Array.isArray(raw.publicLeaders)
+        ? raw.publicLeaders
+        : [
+              ...(Array.isArray(raw.managers)
+                  ? raw.managers
+                        .filter((x) => x.isActive)
+                        .map((x) => ({ displayName: x.managerName, roleLabel: 'Chủ nhiệm' }))
+                  : []),
+              ...(approvedMembers || [])
+                  .filter((x) => String(x.role || '').toUpperCase() === 'TREASURER')
+                  .map((x) => ({ displayName: x.fullName, roleLabel: 'Thủ quỹ' })),
+          ];
     return {
         ...entry,
         coverImageUrl: firstDefined(raw.coverImageUrl, raw.coverUrl, ''),
-        locationLabel: firstDefined(raw.locationText, raw.location, raw.expectedLocation, ''),
-        memberCount: Number.isFinite(raw.memberCount) ? raw.memberCount : null,
-        publicLeaders: Array.isArray(raw.publicLeaders)
-            ? raw.publicLeaders.map((leader) => ({
+        locationLabel: firstDefined(raw.locationLabel, raw.locationText, raw.location, raw.expectedLocation, ''),
+        campusCode: String(raw.campusCode || ''),
+        membershipRequirements: typeof raw.membershipRequirements === 'string' ? raw.membershipRequirements : '',
+        rules: typeof raw.rules === 'string' ? raw.rules : '',
+        majorEvents: typeof raw.majorEvents === 'string' ? raw.majorEvents : '',
+        websiteUrl: safeClubPublicUrl(raw.websiteUrl),
+        socialUrl: safeClubPublicUrl(raw.socialUrl),
+        memberCount: Number.isFinite(raw.memberCount) ? raw.memberCount : (approvedMembers?.length ?? null),
+        publicLeaders: Array.isArray(publicLeaders)
+            ? publicLeaders.map((leader) => ({
                   displayName: String(firstDefined(leader.displayName, leader.name, 'Đang cập nhật')),
                   roleLabel: String(firstDefined(leader.roleLabel, leader.role, 'Ban chủ nhiệm')),
               }))
@@ -193,9 +228,11 @@ export function useClubDirectory(api, sessionKey) {
 export function useRecommendedClubIds(api, sessionKey) {
     return useRequest(
         () => loadStudentRecommendations(api, 'clubs'),
-        (value) => value.items.filter((item) => Number.isInteger(item.rank) && item.rank > 0 && item.club?.clubId > 0)
-            .sort((left, right) => left.rank - right.rank)
-            .map((item) => String(item.club.clubId)),
+        (value) =>
+            value.items
+                .filter((item) => Number.isInteger(item.rank) && item.rank > 0 && item.club?.clubId > 0)
+                .sort((left, right) => left.rank - right.rank)
+                .map((item) => String(item.club.clubId)),
         [api, sessionKey],
     );
 }

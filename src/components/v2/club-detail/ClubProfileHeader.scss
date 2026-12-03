@@ -1,7 +1,7 @@
 .v2-club-profile-cover {
     position: relative;
     width: 100%;
-    aspect-ratio: 12 / 5;
+    aspect-ratio: 16 / 5;
     overflow: hidden;
     border-radius: 18px;
     background: #174650;
@@ -133,7 +133,9 @@
     align-items: center;
     gap: 8px;
 
-    .v2-button { flex-shrink: 0; }
+    .v2-button {
+        flex-shrink: 0;
+    }
 }
 
 @media (max-width: 900px) {
@@ -168,4 +170,35 @@
         margin-left: 16px;
         margin-right: 16px;
     }
+}
+
+.v2-club-profile-cover {
+    border: 1px solid #e2e8f0;
+    background: #f1f5f9;
+}
+.v2-club-profile-identity {
+    padding-bottom: 16px;
+}
+.v2-club-profile-name p {
+    font-size: 14px;
+    line-height: 1.7;
+    max-width: 650px;
+}
+.v2-club-profile-quick-facts {
+    font-size: 12px;
+    padding-top: 10px;
+    margin-bottom: 0;
+}
+@media (max-width: 640px) {
+    .v2-club-profile-cover {
+        aspect-ratio: 16 / 7;
+    }
+    .v2-club-profile-quick-facts {
+        margin-left: 0;
+        gap: 12px 18px;
+    }
+}
+
+.v2-club-profile-cover {
+    max-height: 280px;
 }

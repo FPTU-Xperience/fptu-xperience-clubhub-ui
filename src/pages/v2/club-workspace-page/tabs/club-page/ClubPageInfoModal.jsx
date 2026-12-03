@@ -31,7 +31,9 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
             active = false;
         };
     }, [api]);
-    const [draft, setDraft] = useState(() => Object.fromEntries(fields.map(({ name }) => [name, String(club[name] ?? '')])));
+    const [draft, setDraft] = useState(() =>
+        Object.fromEntries(fields.map(({ name }) => [name, String(club[name] ?? '')])),
+    );
     const [activeTab, setActiveTab] = useState(tabs[0].id);
     const [validation, setValidation] = useState('');
     const controls = useRef({});
@@ -114,7 +116,7 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
                             <div className="club-page-info-fields">
                                 {fields
                                     .filter(({ name }) => tab.fields.includes(name))
-                                    .map(({ name, label, options, multiline, ...constraints }) => {
+                                    .map(({ name, label, options, multiline, hint, ...constraints }) => {
                                         if (name === 'category' && api)
                                             options = categories || { [draft.category]: draft.category };
                                         if (name === 'scheduleLabel')
@@ -165,10 +167,21 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
                                                         ))}
                                                     </select>
                                                 ) : multiline ? (
-                                                    <textarea {...props} rows={name === 'description' ? 6 : 3} />
+                                                    <textarea
+                                                        {...props}
+                                                        rows={
+                                                            name === 'rules'
+                                                                ? 12
+                                                                : name === 'description' ||
+                                                                    name === 'membershipRequirements'
+                                                                  ? 6
+                                                                  : 3
+                                                        }
+                                                    />
                                                 ) : (
                                                     <input {...props} />
                                                 )}
+                                                {hint && <small className="club-page-field-hint">{hint}</small>}
                                                 {multiline && (
                                                     <small>
                                                         {draft[name].length}/{constraints.maxLength} ký tự

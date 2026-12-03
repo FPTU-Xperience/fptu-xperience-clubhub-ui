@@ -1,0 +1,236 @@
+.club-public-content {
+    margin-top: 28px;
+    min-width: 0;
+    color: #17324f;
+}
+.club-public-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0 0 18px;
+    margin-bottom: 28px;
+}
+.club-public-navigation a {
+    padding: 8px 0;
+    color: #475569;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+.club-public-navigation a:hover {
+    color: #c2410c;
+}
+.club-public-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 28px;
+    align-items: start;
+}
+.club-public-main,
+.club-public-sidebar {
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+}
+.club-public-panel {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 28px;
+    min-width: 0;
+    scroll-margin-top: 28px;
+}
+.club-public-panel header {
+    margin-bottom: 20px;
+}
+.club-public-panel header > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    font-weight: 700;
+    color: #64748b;
+    margin-bottom: 10px;
+}
+.club-public-panel h2 {
+    font-size: 20px;
+    line-height: 1.4;
+    letter-spacing: -0.02em;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.club-public-panel p {
+    margin: 0;
+}
+.club-public-prose {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.9;
+    color: #475569;
+}
+.club-public-empty {
+    font-size: 13px;
+    line-height: 1.8;
+    color: #64748b;
+}
+.club-public-panel .discovery-tag-section {
+    margin-top: 20px;
+}
+.club-public-sidebar .club-public-panel {
+    padding: 24px;
+}
+.club-public-sidebar h2 {
+    font-size: 16px;
+    margin-bottom: 22px;
+}
+.club-public-fact {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 20px;
+    min-width: 0;
+}
+.club-public-fact > svg {
+    color: #94a3b8;
+    flex-shrink: 0;
+    margin-top: 3px;
+}
+.club-public-fact > div {
+    min-width: 0;
+}
+.club-public-fact small {
+    display: block;
+    color: #64748b;
+    font-size: 11px;
+    margin-bottom: 6px;
+}
+.club-public-fact p,
+.club-public-fact a {
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.club-public-fact a {
+    color: #17324f;
+    text-decoration: none;
+}
+.club-public-fact a:hover {
+    text-decoration: underline;
+}
+.club-public-links {
+    display: grid;
+    gap: 10px;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #edf2f7;
+}
+.club-public-links a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    color: #c2410c;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.6;
+}
+.club-public-leaders {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 18px;
+}
+.club-public-leaders li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.club-public-initial {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff3e8;
+    color: #9a3412;
+    width: 38px;
+    height: 38px;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+.club-public-leaders strong {
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+.club-public-leaders small {
+    display: block;
+    color: #64748b;
+    font-size: 11px;
+    margin-top: 2px;
+}
+.club-public-content a:focus-visible {
+    outline: 2px solid #f97316;
+    outline-offset: 4px;
+    border-radius: 3px;
+}
+.club-public-rules {
+    border-top: 3px solid #f2d5bd;
+}
+.club-page-preview .club-public-columns {
+    grid-template-columns: minmax(0, 1fr) 270px;
+}
+.club-page-preview .club-public-content {
+    margin-top: 20px;
+}
+.club-page-preview .club-public-panel {
+    padding: 22px;
+}
+.club-page-preview .club-public-panel h2 {
+    font-size: 18px;
+}
+@media (max-width: 1000px) {
+    .club-public-columns,
+    .club-page-preview .club-public-columns {
+        grid-template-columns: 1fr;
+    }
+    .club-public-sidebar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 640px) {
+    .club-public-content {
+        margin-top: 20px;
+    }
+    .club-public-columns {
+        gap: 20px;
+    }
+    .club-public-main,
+    .club-public-sidebar {
+        gap: 18px;
+        grid-template-columns: 1fr;
+    }
+    .club-public-panel,
+    .club-public-sidebar .club-public-panel {
+        padding: 22px;
+    }
+    .club-public-panel h2 {
+        font-size: 18px;
+    }
+    .club-public-navigation {
+        gap: 6px 20px;
+        margin-bottom: 20px;
+        padding-bottom: 12px;
+    }
+    .club-public-navigation a {
+        font-size: 13px;
+    }
+}
