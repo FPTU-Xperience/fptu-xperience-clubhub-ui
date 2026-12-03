@@ -133,6 +133,8 @@ try {
                 assert.equal(body.majorEvents, 'Annual festival');
                 assert.equal(body.equipmentNeeds, 'Microphones');
                 assert.equal(body.advisorNeeded, true);
+                assert.equal(body.rules, 'Respect other members.\nRecord attendance honestly.');
+                assert.equal(body.membershipRequirements, 'Open to students who can attend weekly.');
                 Object.assign(club, body, { version: versions[2] });
                 delete club.expectedVersion;
                 return send(club);
@@ -201,13 +203,19 @@ try {
         ])
             await page.getByLabel(label, { exact: true }).fill(value);
         await page.getByLabel('Nhu cầu cố vấn', { exact: true }).selectOption('true');
+        await page.getByRole('tab', { name: 'Tham gia & nội quy', exact: true }).click();
+        await page.getByLabel('Nội quy CLB', { exact: true }).fill('Respect other members.\nRecord attendance honestly.');
+        await page.getByLabel('Điều kiện và cách tham gia', { exact: true }).fill('Open to students who can attend weekly.');
         await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
         await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
         await page.getByText('Đã cập nhật thông tin trang CLB.', { exact: true }).waitFor();
         assert.equal(patches, 1);
         await page.reload();
         await page.getByRole('button', { name: 'Mở workspace đã duyệt', exact: true }).click();
-        await page.getByText('Thiết bị: Microphones', { exact: true }).waitFor();
+        await page.getByText('Open to students who can attend weekly.', { exact: true }).waitFor();
+        await page.getByText('Respect other members.\nRecord attendance honestly.', { exact: true }).waitFor();
+        await page.getByText('Thông tin phục vụ vận hành CLB', { exact: true }).click();
+        await page.getByText('Thiết bị cần thiết: Microphones', { exact: true }).waitFor();
         await page.screenshot({ path: 'TestResults/formation/workspace-' + width + '.png', fullPage: true });
         assert.deepEqual(errors, []);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
