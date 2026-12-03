@@ -1,7 +1,7 @@
-import { ArrowLeft, CalendarDays, Mail, MapPin, Phone, Users } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams, useLocation } from 'react-router-dom';
-import { Pill } from '../../../components/v2/DiscoveryLayout';
+import ClubPublicContent, { ClubRulesContent } from '../../../components/v2/club-detail/ClubPublicContent';
 import V2Modal from '../../../components/v2/common/modal/V2Modal';
 import PageState from '../../../components/v2/PageState';
 import { useClubDetail } from '../discover-data';
@@ -10,7 +10,6 @@ import { isPendingClubInvitation } from '../../../services/club-invitations';
 import ClubProfileHeader from '../../../components/v2/club-detail/ClubProfileHeader';
 import { isAffairsViewer } from '../affairs-access';
 import ClubHeaderActions from '../../../components/v2/club-detail/ClubHeaderActions';
-import { DiscoveryTagSection } from '../../../components/v2/DiscoveryTagFields';
 import { useDiscoveryInteraction } from '../../../services/discovery-interactions';
 import './ClubDetailPage.scss';
 
@@ -38,7 +37,12 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
     const profileResult = useProfile(viewer, sessionKey, api);
     const club = result.data;
     const affairs = isAffairsViewer(viewer);
-    const interaction = useDiscoveryInteraction(affairs ? null : api, 'club', club?.id, club?.discoveryTags?.length > 0);
+    const interaction = useDiscoveryInteraction(
+        affairs ? null : api,
+        'club',
+        club?.id,
+        club?.discoveryTags?.length > 0,
+    );
     const [joinOpen, setJoinOpen] = useState(false);
     const [rulesOpen, setRulesOpen] = useState(false);
     const [form, setForm] = useState(() => joinProfile(viewer));
@@ -142,79 +146,7 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
                                 onJoin={openJoin}
                             />
                         </ClubProfileHeader>
-                        <div className="v2-detail-columns">
-                            <div>
-                                <section ref={interaction.ref} className="v2-panel">
-                                    <span className="v2-eyebrow">CHÚNG MÌNH LÀ AI?</span>
-                                    <h2>Một nơi để cùng nhau phát triển.</h2>
-                                    <p className="v2-body-large">
-                                        {club.description || 'Thông tin giới thiệu đang được cập nhật.'}
-                                    </p>
-                                    <DiscoveryTagSection tags={club.discoveryTags} />
-                                    {!club.discoveryTags.length && club.tags.length > 0 && (
-                                        <div className="v2-inline">
-                                            {club.tags.map((tag) => (
-                                                <Pill key={tag}>{tag}</Pill>
-                                            ))}
-                                        </div>
-                                    )}
-                                </section>
-                                <section className="v2-panel">
-                                    <h2>Bạn sẽ tìm thấy gì ở đây?</h2>
-                                    <div className="v2-benefits">
-                                        {[
-                                            [
-                                                '01',
-                                                'Học từ trải nghiệm',
-                                                'Thử sức trong các hoạt động và dự án có đầu ra cụ thể.',
-                                            ],
-                                            [
-                                                '02',
-                                                'Những người bạn đồng hành',
-                                                'Kết nối với các thành viên cùng sở thích.',
-                                            ],
-                                            ['03', 'Ghi nhận từng đóng góp', 'Lưu lại vai trò, sản phẩm và tiến bộ.'],
-                                        ].map(([number, title, text]) => (
-                                            <div key={number}>
-                                                <span>{number}</span>
-                                                <h3>{title}</h3>
-                                                <p>{text}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </section>
-                            </div>
-                            <aside>
-                                <section className="v2-panel">
-                                    <h3>Hẹn gặp bạn tại CLB</h3>
-                                    <Info
-                                        icon={CalendarDays}
-                                        label="Lịch sinh hoạt"
-                                        value={club.scheduleLabel || 'Đang cập nhật'}
-                                    />
-                                    <Info
-                                        icon={MapPin}
-                                        label="Địa điểm"
-                                        value={club.locationLabel || 'Đang cập nhật'}
-                                    />
-                                    <Info
-                                        icon={Users}
-                                        label="Thành viên"
-                                        value={
-                                            club.memberCount === null
-                                                ? 'Đang cập nhật'
-                                                : `${club.memberCount} thành viên`
-                                        }
-                                    />
-                                    {club.contact.email && (
-                                        <Info icon={Mail} label="Email" value={club.contact.email} />
-                                    )}
-                                    {club.contact.phone && (
-                                        <Info icon={Phone} label="Điện thoại" value={club.contact.phone} />
-                                    )}
-                                </section>
-                            </aside>
-                        </div>
+                        <ClubPublicContent club={club} exposureRef={interaction.ref} />
                     </>
                 )}
             </PageState>
@@ -382,20 +314,11 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
             {rulesOpen && (
                 <V2Modal title={`Quy định tham gia ${club?.name || 'câu lạc bộ'}`} onClose={closeRules}>
                     <article className="v2-club-rules">
-                        <p>
-                            Quy định này áp dụng cho hồ sơ gia nhập CLB và có thể được ban chủ nhiệm làm rõ thêm khi
-                            duyệt hồ sơ.
-                        </p>
+                        <ClubRulesContent rules={club?.rules} />
+                        <h3>Cam kết chung khi đăng ký</h3>
                         <ol>
-                            <li>Thông tin trong hồ sơ cần chính xác và thuộc về chính người nộp.</li>
-                            <li>Thành viên tôn trọng mọi người, nội quy trường và quy chế của CLB.</li>
-                            <li>
-                                Thành viên chủ động phản hồi, tham gia đúng cam kết và báo sớm khi không thể tham dự.
-                            </li>
-                            <li>
-                                Ban chủ nhiệm có thể từ chối hoặc kết thúc tư cách thành viên khi có vi phạm nghiêm
-                                trọng.
-                            </li>
+                            <li>Thông tin trong hồ sơ chính xác và thuộc về chính người nộp.</li>
+                            <li>Chủ động phản hồi và thực hiện cam kết tham gia khi được CLB chấp nhận.</li>
                         </ol>
                         <footer>
                             <button className="v2-button v2-button--primary" type="button" onClick={closeRules}>
@@ -405,18 +328,6 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
                     </article>
                 </V2Modal>
             )}
-        </div>
-    );
-}
-
-function Info({ icon: Icon, label, value }) {
-    return (
-        <div className="v2-info-row">
-            <Icon />
-            <div>
-                <small>{label}</small>
-                <strong>{value}</strong>
-            </div>
         </div>
     );
 }

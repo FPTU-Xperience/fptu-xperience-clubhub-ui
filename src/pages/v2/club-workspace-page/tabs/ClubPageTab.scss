@@ -285,7 +285,8 @@
         gap: 6px;
         padding-bottom: 12px;
         border-bottom: 1px solid #e2e8f0;
-        overflow-x: auto;
+        flex-wrap: wrap;
+        overflow-x: visible;
     }
     .club-page-info-tabs button {
         flex-shrink: 0;
@@ -495,4 +496,37 @@
     .club-page-modal-form .club-page-info-fields {
         grid-template-columns: 1fr;
     }
+}
+
+.club-page-operational {
+    margin-top: 24px;
+    padding: 20px;
+    background: #f8fafc;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: #64748b;
+}
+.club-page-operational summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.club-page-tagline {
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.club-page-modal-form .club-page-info-fields input,
+.club-page-modal-form .club-page-info-fields textarea,
+.club-page-modal-form .club-page-info-fields select {
+    font-weight: 400;
+}
+.club-page-modal-form .club-page-info-fields > label > .club-page-field-hint {
+    text-align: left;
+    line-height: 1.65;
+}
+.club-page-preview .club-public-panel h2 {
+    text-transform: none;
+    letter-spacing: -0.02em;
 }

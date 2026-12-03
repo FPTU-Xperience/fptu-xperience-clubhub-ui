@@ -1,8 +1,10 @@
+import { displayClubSchedule } from './club-schedule-data';
+import ClubPublicContent from '../../../../../components/v2/club-detail/ClubPublicContent';
+import { mapClubPublicDetail } from '../../../discover-data';
 import GraphicBanner from '../../../../../components/media/GraphicBanner';
 import { defaultGraphicBanner } from '../../../../../components/media/graphic-banner';
-import { Camera, CalendarDays, Mail, Pencil, Phone } from 'lucide-react';
+import { Camera, Pencil } from 'lucide-react';
 import { CLUB_CATEGORY_LABELS } from './club-page-fields';
-import { displayClubSchedule } from './club-schedule-data';
 
 function EditButton({ label, onClick, disabled }) {
     return (
@@ -20,6 +22,7 @@ function EditButton({ label, onClick, disabled }) {
 }
 
 export default function ClubPagePreview({ club, logo, cover, manager, canMedia = manager, onEdit, disabled = false }) {
+    const advisorNeeded = club.advisorNeeded === true || club.advisorNeeded === 'true';
     return (
         <article className="club-page-preview" aria-label="Xem trước trang CLB">
             <div className="club-page-preview-heading">
@@ -73,6 +76,7 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
                             <span className="club-page-category">
                                 {CLUB_CATEGORY_LABELS[club.category] || club.category || 'Câu lạc bộ'}
                             </span>
+                            {club.tagline && <p className="club-page-tagline">{club.tagline}</p>}
                             <div className="club-page-name-row">
                                 <h2>{club.name}</h2>
                                 {manager && (
@@ -85,56 +89,17 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
                             </div>
                         </div>
                     </div>
-                    <div className="club-page-preview-details">
-                        <section className="club-page-about">
-                            <header>
-                                <h3>Giới thiệu CLB</h3>
-                            </header>
-                            <p>
-                                {club.description ||
-                                    'Chưa có thông tin giới thiệu. Hãy chia sẻ câu chuyện và những điều CLB hướng tới.'}
-                            </p>
-                        </section>
-                        <div className="club-page-sidebar">
-                            <section>
-                                <h3>Thông tin bổ sung</h3>
-                                <p>Địa điểm: {club.expectedLocation || 'Chưa cập nhật'}</p>
-                                <p>Sự kiện dự kiến: {club.majorEvents || 'Chưa cập nhật'}</p>
-                                <p>Thiết bị: {club.equipmentNeeds || 'Chưa cập nhật'}</p>
-                                <p>Cố vấn: {club.advisorNeeded === true || club.advisorNeeded === 'true' ? 'Cần hỗ trợ' : 'Chưa yêu cầu'}</p>
-                            </section>
-                            <section>
-                                <header>
-                                    <h3>Liên hệ</h3>
-                                </header>
-                                <dl>
-                                    <div>
-                                        <dt>
-                                            <Mail size={16} aria-hidden="true" />
-                                            Email
-                                        </dt>
-                                        <dd>{club.contactEmail || 'Chưa cập nhật'}</dd>
-                                    </div>
-                                    <div>
-                                        <dt>
-                                            <Phone size={16} aria-hidden="true" />
-                                            Điện thoại
-                                        </dt>
-                                        <dd>{club.contactPhone || 'Chưa cập nhật'}</dd>
-                                    </div>
-                                </dl>
-                            </section>
-                            <section>
-                                <header>
-                                    <h3>
-                                        <CalendarDays size={18} aria-hidden="true" />
-                                        Lịch sinh hoạt
-                                    </h3>
-                                </header>
-                                <p>{displayClubSchedule(club.scheduleLabel) || 'Chưa cập nhật lịch sinh hoạt.'}</p>
-                            </section>
-                        </div>
-                    </div>
+                    <ClubPublicContent
+                        club={mapClubPublicDetail({ ...club, scheduleLabel: displayClubSchedule(club.scheduleLabel) })}
+                        preview
+                    />
+                    {(club.equipmentNeeds || advisorNeeded) && (
+                        <details className="club-page-operational">
+                            <summary>Thông tin phục vụ vận hành CLB</summary>
+                            {club.equipmentNeeds && <p>Thiết bị cần thiết: {club.equipmentNeeds}</p>}
+                            {advisorNeeded && <p>CLB có nhu cầu cố vấn hoặc người hướng dẫn.</p>}
+                        </details>
+                    )}
                 </div>
             </div>
         </article>
