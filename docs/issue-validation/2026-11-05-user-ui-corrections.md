@@ -62,3 +62,10 @@ The final mobile-spacing release at `cab63c4` failed the QR image roundtrip in b
 - Independent live check confirmed CI entry `/assets/index-DbO0QsXV.js` and its URL return 200, API `/health` returns 200, protected roles/governance/wallet routes return 401 anonymously, and session GET with exact Origin `http://localhost:5173` returns 204. A first comparison against the separate Windows local-build hash failed; final parity uses the successful CI build and its workflow's downloaded-bundle hash comparison, not an assumption that separate builds are byte-identical.
 - Local browser work after the port instruction used only the existing localhost:5173 server. No additional local fixture/preview ports were started. The explicit memory note is saved at `C:/Users/grisg/.codex/memories/extensions/ad_hoc/notes/2026-11-05-clubhub-ui-corrections-localhost-5173.md`.
 - Evidence boundary: authenticated-flow browser tests intercept all synthetic API traffic; they validate real application rendering/actions against isolated contracts and are not real-account acceptance. No injected DOM fixes, production demo persistence or changes to immutable governance snapshots were used. The original IDE checkout and unrelated user changes were preserved.
+
+
+## 2026-12-03 - School gifts and automatic reward rules
+
+User correction: school gifts behave like club cosmetics, but students cannot claim them. Replaced the CTSV rewards surface that showed quests with the real campus reward catalog. Kept quests separate. Added a student rewards route, shared club gift previews, filters, detailed conditions and the Admin management link. Preserved the existing school activity/public layout and club navigation links. Reward inventory accepts school-issued cosmetics alongside club items; availability and ownership remain API-authorized.
+
+Contest school flow: the school Contest settings link to conditional school rewards; the public standings link filters the catalog by activity. Admin Contest JSON serialization was corrected after the live school demo failed to save; enabling Contest then succeeded against the real API.

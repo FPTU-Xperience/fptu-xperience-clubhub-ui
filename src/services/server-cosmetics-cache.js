@@ -7,7 +7,7 @@ export function acceptServerCosmetics(userId, items) {
         if (!['color', 'shape', 'frame'].includes(kind)) throw new Error('Vật phẩm chưa có loại được hỗ trợ.');
         const key = `${kind}:${value.cosmeticId}`;
         catalog.set(value.cosmeticId, { ...value.definition, id: value.cosmeticId, key, kind,
-            label: value.label, clubId: String(value.issuerClubId), free: false, server: true });
+            label: value.label, campusReward: Number(value.issuerClubId) === 0, clubId: String(value.issuerClubId), free: false, server: true });
         owned.push(key);
     }
     inventories.set(String(userId), { owned, wallets: {}, source: 'SERVER' });
