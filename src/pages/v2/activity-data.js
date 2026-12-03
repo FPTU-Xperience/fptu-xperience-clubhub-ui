@@ -10,6 +10,7 @@ import {
     loadStudentActivityFeed,
     loadStudentActivitySchedule,
     loadStudentActivityDetail,
+    loadManagedActivityDetail,
     loadStudentRecommendations,
     prioritizeRecommendedItems,
 } from '../../services/student-read-api.js';
@@ -71,9 +72,9 @@ export function mapActivityFeedItem(raw = {}) {
     return item && isActivityPublic(item) && ['UPCOMING', 'LIVE'].includes(item.status) ? item : null;
 }
 
-export function useActivityDetail(api, sessionKey, activityId, student = false, refreshKey = 0) {
+export function useActivityDetail(api, sessionKey, activityId, student = false, refreshKey = 0, management = false) {
     const mediaRevision = usePublicMediaRevision('activity');
-    const identity = `${sessionKey}:${activityId}:${student}`;
+    const identity = `${sessionKey}:${activityId}:${student}:${management}`;
     const [version, setVersion] = useState(0);
     const [result, setResult] = useState({ identity, refreshKey, status: 'loading', data: null });
     useEffect(() => {
@@ -88,7 +89,7 @@ export function useActivityDetail(api, sessionKey, activityId, student = false, 
             data: previous.identity === identity ? previous.data : null,
         }));
         Promise.resolve()
-            .then(() => (student ? loadStudentActivityDetail(api, id) : api.getActivity(id)))
+            .then(() => (student ? loadStudentActivityDetail(api, id) : management ? loadManagedActivityDetail(api, id) : api.getActivity(id)))
             .then(
                 (raw) => {
                     const activity = mapActivityDetailItem(raw);
@@ -113,7 +114,7 @@ export function useActivityDetail(api, sessionKey, activityId, student = false, 
         return () => {
             active = false;
         };
-    }, [api, activityId, sessionKey, version, mediaRevision, student, refreshKey]);
+    }, [api, activityId, sessionKey, version, mediaRevision, student, refreshKey, management]);
     const current = result.identity === identity && result.refreshKey === refreshKey ? result : {
         status: 'loading', data: result.identity === identity ? result.data : null,
     };

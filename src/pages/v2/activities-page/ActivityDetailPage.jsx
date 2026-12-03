@@ -1,7 +1,7 @@
 import { activityWorkspacePath } from '../../../services/activity-club-navigation';
 import StudentActivityActions from '../../../components/v2/activity-detail/StudentActivityActions';
 import { useMyClubSelection, useMyApprovedMemberships } from '../my-clubs-data';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { useActivityDetail } from '../activity-data';
 import { isActivityPublic } from '../activity-publication';
@@ -19,6 +19,9 @@ import StudentSessionSources from '../../../components/v2/activity-detail/Studen
 import ActivityRecap from '../../../components/v2/activity-detail/ActivityRecap';
 import ActivityContest, { useActivityContest } from '../../../components/v2/activity-detail/ActivityContest';
 import { useDiscoveryInteraction } from '../../../services/discovery-interactions';
+import { useAuth } from '../../../context/AuthContext';
+import { isAffairsViewer, getAdminSectionUrl } from '../affairs-access';
+import { ArrowUpRight } from 'lucide-react';
 
 const tabs = [
     ['overview', 'Tổng quan'],
@@ -28,47 +31,112 @@ const tabs = [
     ['recruitment', 'Tuyển dụng'],
     ['attendance', 'Điểm danh của tôi'],
 ];
-export function PublicActivityProfile({ activity, clubCode, sessionKey, api, onChanged, workspaceRead = false, activeTab, onTabChange, refreshing = false }) {
+export function PublicActivityProfile({
+    activity,
+    clubCode,
+    sessionKey,
+    api,
+    onChanged,
+    workspaceRead = false,
+    activeTab,
+    onTabChange,
+    refreshing = false,
+    observation = false,
+    managementAction,
+}) {
     const contest = useActivityContest(api, activity.id, sessionKey);
     const [localTab, setLocalTab] = useState('overview');
     const tab = activeTab ?? localTab;
     const setTab = onTabChange ?? setLocalTab;
-    const resources = workspaceRead ? activity.resources : publicActivityResources(activity.resources);
+    const resources = workspaceRead || observation ? activity.resources : publicActivityResources(activity.resources);
     const membership = useMyClubSelection(api, sessionKey);
     const approvedMemberships = useMyApprovedMemberships(api, sessionKey);
-    const workspacePath = activityWorkspacePath(activity.clubId, membership, approvedMemberships);
+    const workspacePath =
+        activityWorkspacePath(activity.clubId, membership, approvedMemberships) ||
+        (observation && clubCode ? `/ctsv/clubs/${encodeURIComponent(clubCode)}/workspace` : null);
     const clubLink = <ClubNavigationLinks clubCode={clubCode} workspacePath={workspacePath} />;
     const campusActivity = !activity.clubId;
     const campusRecap = campusActivity && activity.status === 'COMPLETED' && activity.isRegistered;
-    const interaction = useDiscoveryInteraction(workspaceRead ? null : api, 'activity', activity.id, activity.discoveryTags?.length > 0);
-    const baseTabs = campusActivity ? tabs.filter(([id]) => !['assignments', 'recruitment'].includes(id)) : tabs;
+    const interaction = useDiscoveryInteraction(
+        workspaceRead || observation ? null : api,
+        'activity',
+        activity.id,
+        activity.discoveryTags?.length > 0,
+    );
+    const baseTabs = tabs.filter(
+        ([id]) =>
+            (!campusActivity || !['assignments', 'recruitment'].includes(id)) &&
+            (!observation || !['attendance', 'assignments', 'recruitment'].includes(id)),
+    );
     const availableTabs = contest.data?.enabled ? [...baseTabs, ['contest', 'Bảng xếp hạng']] : baseTabs;
     return (
-        <ActivityProfileLayout activity={activity} identityRef={interaction.ref} tabs={campusRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs} tab={tab} onTabChange={setTab} actions={clubLink} registrationActions={<StudentActivityActions api={api} activity={activity} onChanged={onChanged} disabled={refreshing} compact />}>
-            {refreshing ? <PageState status="loading" /> : <>
-            {tab === 'overview' && <ActivityOverview activity={activity} clubLink={clubLink} />}
-            {tab === 'contest' && contest.data?.enabled && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} />}
-            {tab === 'recap' && campusRecap && <ActivityRecap api={api} activityId={activity.id} />}
-            {tab === 'documents' && <ActivityResources resources={resources} kind="DOCUMENT" />}
-            {tab === 'media' && <ActivityResources resources={resources} kind="MEDIA" />}
-            {['media', 'documents'].includes(tab) && activity.resourceAvailability !== 'AVAILABLE' && (
-                <p role="status">Chưa tải được nguồn tài nguyên hoặc bạn chưa có quyền xem.</p>
-            )}
-            {['assignments', 'recruitment'].includes(tab) && (
-                <ActivityStaffingPanel key={`${sessionKey}:${activity.id}:${tab}`} activityId={activity.id} mode={tab} />
-            )}
-            {tab === 'attendance' && (
-                <div className="v2-activity-profile-panel">
-                    <ActivityAttendance key={`${sessionKey}:${activity.id}`} activity={activity} manager={false} />
-                    <StudentSessionSources
-                        key={`sessions:${sessionKey}:${activity.id}`}
+        <ActivityProfileLayout
+            activity={activity}
+            identityRef={interaction.ref}
+            tabs={campusRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs}
+            tab={tab}
+            onTabChange={setTab}
+            actions={
+                <>
+                    {clubLink}
+                    {managementAction}
+                </>
+            }
+            registrationActions={
+                !observation && (
+                    <StudentActivityActions
                         api={api}
-                        activityId={activity.id}
+                        activity={activity}
                         onChanged={onChanged}
+                        disabled={refreshing}
+                        compact
                     />
-                </div>
+                )
+            }
+        >
+            {refreshing ? (
+                <PageState status="loading" />
+            ) : (
+                <>
+                    {tab === 'overview' && <ActivityOverview activity={activity} clubLink={clubLink} />}
+                    {tab === 'contest' && contest.data?.enabled && (
+                        <ActivityContest
+                            api={api}
+                            activityId={activity.id}
+                            clubId={activity.clubId}
+                            contest={contest}
+                        />
+                    )}
+                    {tab === 'recap' && campusRecap && <ActivityRecap api={api} activityId={activity.id} />}
+                    {tab === 'documents' && <ActivityResources resources={resources} kind="DOCUMENT" />}
+                    {tab === 'media' && <ActivityResources resources={resources} kind="MEDIA" />}
+                    {['media', 'documents'].includes(tab) && activity.resourceAvailability !== 'AVAILABLE' && (
+                        <p role="status">Chưa tải được nguồn tài nguyên hoặc bạn chưa có quyền xem.</p>
+                    )}
+                    {['assignments', 'recruitment'].includes(tab) && (
+                        <ActivityStaffingPanel
+                            key={`${sessionKey}:${activity.id}:${tab}`}
+                            activityId={activity.id}
+                            mode={tab}
+                        />
+                    )}
+                    {tab === 'attendance' && (
+                        <div className="v2-activity-profile-panel">
+                            <ActivityAttendance
+                                key={`${sessionKey}:${activity.id}`}
+                                activity={activity}
+                                manager={false}
+                            />
+                            <StudentSessionSources
+                                key={`sessions:${sessionKey}:${activity.id}`}
+                                api={api}
+                                activityId={activity.id}
+                                onChanged={onChanged}
+                            />
+                        </div>
+                    )}
+                </>
             )}
-            </>}
         </ActivityProfileLayout>
     );
 }
@@ -76,19 +144,40 @@ export function PublicActivityProfile({ activity, clubCode, sessionKey, api, onC
 export default function ActivityDetailPage({ api, sessionKey }) {
     const { activityId } = useParams();
     const location = useLocation();
+    useEffect(() => {
+        window.scrollTo({ top: 0 });
+    }, [activityId]);
+    const { user } = useAuth();
+    const observation = isAffairsViewer(user);
+    const fromAffairs = observation && new URLSearchParams(location.search).get('from') === 'ctsv';
     const [selection, setSelection] = useState({ activityId, tab: 'overview' });
     const tab = selection.activityId === activityId ? selection.tab : 'overview';
-    const result = useActivityDetail(api, sessionKey, activityId, true, tab);
-    const activity = result.data;
+    const result = useActivityDetail(api, sessionKey, activityId, !observation, tab, observation);
+    const activity =
+        result.data && observation && result.data.publicationStatus === 'DRAFT'
+            ? { ...result.data, status: 'DRAFT' }
+            : result.data;
     const directory = useClubDirectory(api, sessionKey);
     const clubCode =
         directory.data?.find((club) => String(club.id) === String(activity?.clubId))?.code || activity?.clubCode || '';
+    const adminUrl =
+        observation &&
+        activity &&
+        getAdminSectionUrl(
+            `/ctsv/activities?view=${fromAffairs || !activity.clubId ? 'school' : 'club'}&activity=${encodeURIComponent(activity.id)}`,
+            { override: import.meta.env.VITE_ADMIN_APP_URL, development: import.meta.env.DEV },
+        );
+    const managementAction = adminUrl && (
+        <a className="v2-button affairs-admin-button" href={adminUrl} target="_blank" rel="noopener noreferrer">
+            Quản lý ở Admin <ArrowUpRight size={17} aria-hidden="true" />
+        </a>
+    );
     return (
         <div className="v2-public-content v2-activity-detail-page">
-            <Link className="v2-text-link" to={`/activities${location.search}`}>
-                ← Quay lại hoạt động
+            <Link className="v2-text-link" to={fromAffairs ? '/ctsv/activities' : `/activities${location.search}`}>
+                ← Quay lại {fromAffairs ? 'hoạt động cấp trường' : 'hoạt động'}
             </Link>
-            {activity && !isActivityPublic(activity) ? (
+            {activity && !observation && !isActivityPublic(activity) ? (
                 <PageState
                     status="not-found"
                     title="Hoạt động chưa công khai"
@@ -99,6 +188,8 @@ export default function ActivityDetailPage({ api, sessionKey }) {
                     key={`${sessionKey}:${activity.id}`}
                     activity={activity}
                     clubCode={clubCode}
+                    observation={observation}
+                    managementAction={managementAction}
                     sessionKey={sessionKey}
                     api={api}
                     activeTab={tab}
