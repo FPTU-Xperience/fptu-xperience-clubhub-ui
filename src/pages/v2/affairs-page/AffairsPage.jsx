@@ -1,8 +1,9 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import { getAdminSectionUrl, isAffairsViewer } from '../affairs-access';
 import { useAuth } from '../../../context/AuthContext';
 import AffairsCatalog from './AffairsCatalog';
+import '../../../components/v2/directory-filter/DirectoryFilters.scss';
 
 export function AffairsAccess({ user }) {
     return isAffairsViewer(user) ? (
@@ -55,25 +56,21 @@ export default function AffairsPage({ section }) {
     });
     return (
         <div className="v2-public-content v2-activities-page v2-affairs-page">
-            <header>
-                <span className="v2-eyebrow">CÔNG TÁC SINH VIÊN</span>
-                <h1>{content.title}</h1>
-                <p>{content.description}</p>
+            <header className="v2-page-heading">
+                <h1 className="v2-page-heading-title">{content.title}</h1>
+                {section === 'admin' && <p>{content.description}</p>}
             </header>
-            <div className="affairs-page-actions">
-                {adminUrl ? (
-                    <a className="v2-button primary" href={adminUrl} target="_blank" rel="noopener noreferrer">
-                        {content.adminLabel}
-                    </a>
-                ) : (
-                    <PageState status="empty" title={content.emptyTitle} description={content.emptyDescription} />
-                )}
-                {content.link && (
-                    <Link className="v2-button" to={content.link}>
-                        {content.linkLabel}
-                    </Link>
-                )}
-            </div>
+            {section === 'admin' && (
+                <div className="affairs-page-actions">
+                    {adminUrl ? (
+                        <a className="v2-button primary" href={adminUrl} target="_blank" rel="noopener noreferrer">
+                            {content.adminLabel}
+                        </a>
+                    ) : (
+                        <PageState status="empty" title={content.emptyTitle} description={content.emptyDescription} />
+                    )}
+                </div>
+            )}
             {section !== 'admin' && (
                 <AffairsCatalog
                     key={`${user?.id}:${section}`}
