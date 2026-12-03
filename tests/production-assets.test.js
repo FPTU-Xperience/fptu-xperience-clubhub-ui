@@ -22,3 +22,28 @@ test('SPA fallback HTML or stale bytes cannot satisfy asset readiness', async ()
             { headers: { 'content-type': 'text/html' } }),
     }), /asset is not ready/);
 });
+
+test('fresh root and assets do not hide a stale deep-link HTML response', async () => {
+    const index = '<script src="/assets/app.js"></script>';
+    const assets = new Map([['/assets/app.js', Buffer.from('entry')]]);
+    let scheduleReads = 0;
+    await waitForProductionAssets({ base: 'https://example.invalid', index, assets, routes: ['/my-schedule'],
+        attempts: 2, intervalMs: 0, fetchImpl: async (url) => {
+            const parsed = new URL(url);
+            if (parsed.pathname === '/my-schedule') {
+                assert.equal(parsed.search, '', 'Check the actual browser URL without bypassing its cache key');
+                return new Response(++scheduleReads === 1 ? '<script src="old.js"></script>' : index);
+            }
+            if (parsed.pathname === '/') return new Response(index);
+            return new Response(assets.get(parsed.pathname), { headers: { 'content-type': 'application/javascript' } });
+        } });
+    assert.equal(scheduleReads, 2);
+});
+
+test('a persistently stale SPA route prevents release readiness', async () => {
+    await assert.rejects(waitForProductionAssets({ base: 'https://example.invalid',
+        index: '<script src="/assets/app.js"></script>', assets: new Map([['/assets/app.js', Buffer.from('entry')]]),
+        routes: ['/my-schedule'], attempts: 1,
+        fetchImpl: async (url) => new Response(new URL(url).pathname === '/my-schedule' ? '<html>old release</html>' : '<script src="/assets/app.js"></script>'),
+    }), /Production route has not reached this release: \/my-schedule/);
+});
