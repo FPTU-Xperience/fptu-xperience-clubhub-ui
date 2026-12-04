@@ -173,7 +173,7 @@ export default function ContributionDetails({ api, id, reviewer = false, onClose
                                 Yêu cầu nâng vai trò / kết quả
                             </button>
                         )}
-                        {reviewer &&
+                        {reviewer && !own &&
                             !own &&
                             row.status === 'SUBMITTED' &&
                             ['APPROVE', 'REJECT', 'REQUEST_REVISION'].map((decision) => (
@@ -200,7 +200,7 @@ export default function ContributionDetails({ api, id, reviewer = false, onClose
                                     }
                                 </button>
                             ))}
-                        {reviewer &&
+                        {reviewer && !own &&
                             !own &&
                             row.status === 'APPROVED' &&
                             ['CORRECT', 'REVOKE'].map((kind) => (
@@ -221,7 +221,7 @@ export default function ContributionDetails({ api, id, reviewer = false, onClose
                                     {kind === 'CORRECT' ? 'Ghi điều chỉnh' : 'Thu hồi bằng bút toán đảo'}
                                 </button>
                             ))}
-                        {reviewer &&
+                        {reviewer && !own &&
                             !own &&
                             detail.roleUpgradeRequests
                                 ?.filter((upgrade) => upgrade.status === 'SUBMITTED')

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
+import ManualAttendanceRequest from '../experience/ManualAttendanceRequest';
 import V2Modal from '../common/modal/V2Modal';
 import { AttendanceQrInput } from './AttendanceQr';
 import {
@@ -22,6 +22,7 @@ export default function StudentSessionSources({ api, activityId, onChanged }) {
     const identity = `${user?.id}:${activityId}:${page}`;
     const state = result.identity === identity ? result : {};
     const [selected, setSelected] = useState(null),
+        [manualSession, setManualSession] = useState(null),
         [challenge, setChallenge] = useState(''),
         [location, setLocation] = useState(null);
     const [busy, setBusy] = useState(false),
@@ -40,6 +41,7 @@ export default function StudentSessionSources({ api, activityId, onChanged }) {
         setBusy(false);
         setState({});
         setSelected(null);
+        setManualSession(null);
         setError('');
         setLocation(null);
         setChallenge('');
@@ -176,9 +178,9 @@ export default function StudentSessionSources({ api, activityId, onChanged }) {
                                     </button>
                                 )}
                                 {row.sourceActions?.manualAttendance === 'REQUIRES_SUBMISSION_VALIDATION' && (
-                                    <p>
-                                        <Link to="/personal-experience">Gửi minh chứng để đề nghị xác nhận</Link>
-                                    </p>
+                                    <button type="button" className="v2-button" onClick={() => setManualSession({ id: row.id, identity })}>
+                                        Yêu cầu xác nhận điểm danh
+                                    </button>
                                 )}
                             </article>
                         ))}
@@ -209,6 +211,11 @@ export default function StudentSessionSources({ api, activityId, onChanged }) {
             <button className="v2-button" disabled={busy} onClick={() => setRevision((value) => value + 1)}>
                 Tải lại phiên
             </button>
+            {manualSession?.identity === identity && (
+                <V2Modal title="Yêu cầu xác nhận điểm danh" onClose={() => setManualSession(null)}>
+                    <ManualAttendanceRequest api={api} activityId={activityId} sessionId={manualSession.id} onClose={() => setManualSession(null)} />
+                </V2Modal>
+            )}
             {selected?.context === identity && (
                 <V2Modal title="Điểm danh phiên tham gia" onClose={() => !busy && setSelected(null)}>
                     <form className="v2-session-form" onSubmit={submit}>

@@ -69,6 +69,7 @@ export default function VerificationQueue({ api, clubId }) {
         [page, setPage] = useState(1),
         [attempt, retry] = useState(0),
         [selected, setSelected] = useState(null);
+    const [contributionId, setContributionId] = useState('');
     useEffect(() => {
         let active = true;
         setResult(null);
@@ -114,6 +115,12 @@ export default function VerificationQueue({ api, clubId }) {
             </button>
             {data && (
                 <>
+                    <form onSubmit={(event) => { event.preventDefault(); setSelected(contributionId.trim()); }}>
+                        <label>Tra hồ sơ đóng góp theo mã
+                            <input value={contributionId} onChange={(event) => setContributionId(event.target.value)} required pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" />
+                        </label>
+                        <button className="v2-button" type="submit">Mở hồ sơ</button>
+                    </form>
                     <h3>Đóng góp</h3>
                     {!data.items?.length && <p>Không có đóng góp chờ duyệt ở trang này.</p>}
                     {data.items?.map((row) => (
