@@ -1,3 +1,5 @@
+import VerificationQueue from '../../../components/v2/experience/VerificationQueue';
+import ContributionDetails from '../../../components/v2/experience/ContributionDetails';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Download, FileCheck2, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
@@ -411,7 +413,8 @@ function ExperienceDetail({ row, client, api, onBack, semesterId, clubAccess }) 
     const [result, setResult] = useState({ loading: true }),
         [retry, setRetry] = useState(0),
         [error, setError] = useState(''),
-        [editing, setEditing] = useState(false);
+        [editing, setEditing] = useState(false),
+        [roleRequest, setRoleRequest] = useState(false);
     useEffect(() => {
         let active = true;
         setResult({ loading: true });
@@ -440,6 +443,7 @@ function ExperienceDetail({ row, client, api, onBack, semesterId, clubAccess }) 
         );
     const data = result.data,
         record = data.contribution;
+    if (roleRequest) return <ContributionDetails api={api} id={record.id} onClose={() => setRoleRequest(false)} onChanged={() => setRetry(v => v + 1)} />;
     if (editing && record.canUpgradeLegacy) return <ExperienceForm key={`${record.id}:${record.legacyVersion}`} api={api} client={client}
         legacyRecord={record} semesterId={semesterId} clubAccess={clubAccess}
         onBack={() => setEditing(false)} onSubmitted={() => { setEditing(false); setRetry(v => v + 1); }} />;
@@ -472,6 +476,9 @@ function ExperienceDetail({ row, client, api, onBack, semesterId, clubAccess }) 
                 <div className="personal-experience-heading">
                     <h2>{record.title}</h2>
                     <span className="personal-experience-status">{status(record.status)}</span>
+                    {record.status === 'APPROVED' && record.sourceNamespace !== 'LEGACY_DECLARATION' && (
+                        <button type="button" className="v2-button" onClick={() => setRoleRequest(true)}>Đề nghị nâng vai trò</button>
+                    )}
                 </div>
                 <p>{record.message || record.evidenceDescription || 'Chưa có mô tả.'}</p>
                 {record.sourceNamespace === 'LEGACY_DECLARATION' && <p className="personal-experience-notice">
@@ -617,6 +624,7 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
         page = Math.max(1, parseInt(search.get('page'), 10) || 1),
         record = search.get('record'),
         creating = search.get('view') === 'create';
+    const verifying = search.get('view') === 'verification';
     useEffect(() => {
         let active = true;
         setSummary({ loading: true });
@@ -671,7 +679,10 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                     <h1>Trải nghiệm cá nhân</h1>
                     <p>Xem trải nghiệm đã tham gia, gửi trải nghiệm tự khai và theo dõi kết quả xét Xperience Point.</p>
                 </div>
-                {!creating && !record && (
+                {!creating && !record && !verifying && (
+                    <button type="button" className="v2-button" onClick={() => update('view', 'verification')}>Hàng chờ xác minh</button>
+                )}
+                {!creating && !record && !verifying && (
                     <button
                         type="button"
                         className="v2-button v2-button--primary"
@@ -687,7 +698,12 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                     {notice}
                 </p>
             )}
-            {creating ? (
+            {verifying ? (
+                <>
+                    <button type="button" className="v2-button" onClick={back}>Danh sách trải nghiệm</button>
+                    <VerificationQueue api={api} />
+                </>
+            ) : creating ? (
                 <ExperienceForm
                     api={api}
                     client={client}
