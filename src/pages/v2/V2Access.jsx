@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, LogIn, Sparkles } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import StudentOnboarding from '../../components/v2/student-onboarding/StudentOnboarding';
 import { useAuth } from '../../context/AuthContext';
 import { readOnboarding } from './onboarding';
@@ -26,6 +26,9 @@ function LoadingScreen() {
 function V2Login() {
     const { login, loginWithGoogle, authError } = useAuth();
     const navigate = useNavigate();
+    const { pathname, search } = useLocation();
+    const sharedPage = /^\/(?:club|activity)(?:\/[1-9]\d*)?\/?$|^\/reports\/[1-9]\d*\/?$|^\/(?:checkin|my-clubs|study-schedule|profile|personal-experience)\/?$/.test(pathname);
+    const afterLogin = sharedPage ? `${pathname}${search}` : '/';
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [emailExpanded, setEmailExpanded] = useState(false);
@@ -42,14 +45,14 @@ function V2Login() {
             setBusy(true);
             try {
                 await action();
-                navigate('/', { replace: true });
+                navigate(afterLogin, { replace: true });
             } catch (loginError) {
                 setError(loginError.message || 'Không thể đăng nhập. Vui lòng thử lại.');
             } finally {
                 setBusy(false);
             }
         },
-        [navigate],
+        [afterLogin, navigate],
     );
 
     const handleGoogleCredential = useCallback(

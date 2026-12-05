@@ -1,5 +1,5 @@
 import CampusRewardCatalog from './CampusRewardCatalog';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useSearchParams } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import { getAdminSectionUrl, isAffairsViewer } from '../affairs-access';
 import { useAuth } from '../../../context/AuthContext';
@@ -19,24 +19,11 @@ export function AffairsAccess({ user }) {
 const sections = {
     activities: {
         title: 'Hoạt động cấp trường',
-        description: 'Theo dõi lịch hoạt động, bản nháp và các chương trình dành cho sinh viên tại cơ sở.',
-        emptyTitle: 'Mở quản lý hoạt động tại FPTUX Admin',
-        emptyDescription:
-            'Bạn có thể xem hoạt động đang hiển thị trên ClubHub hoặc chuyển sang FPTUX Admin để điều phối hoạt động.',
         adminHash: '/ctsv/activities?view=school',
-        adminLabel: 'Quản lý hoạt động ↗',
-        link: '/activities?scope=campus',
-        linkLabel: 'Xem hoạt động cấp trường',
     },
-    rewards: {
-        title: 'Phần thưởng cấp trường',
-        description: 'Khám phá nhiệm vụ, theo dõi lượt tham gia và những đóng góp đã được xác minh.',
-        emptyTitle: 'Mở quản lý phần thưởng tại FPTUX Admin',
-        emptyDescription: 'Danh mục nhiệm vụ, chiến dịch và chính sách thưởng được quản trị tập trung tại FPTUX Admin.',
+    quests: {
+        title: 'Nhiệm vụ cấp trường',
         adminHash: '/ctsv/activities?view=quests',
-        adminLabel: 'Quản lý nhiệm vụ & phần thưởng ↗',
-        link: '/quests',
-        linkLabel: 'Xem nhiệm vụ và tiến độ tham gia',
     },
     admin: {
         title: 'Trang quản trị',
@@ -50,6 +37,8 @@ const sections = {
 
 export default function AffairsPage({ section }) {
     const { api, user } = useAuth();
+    const [params, setParams] = useSearchParams();
+    const rewards = section === 'quests' && params.get('view') === 'rewards';
     const content = sections[section];
     const adminUrl = getAdminSectionUrl(content.adminHash, {
         override: import.meta.env.VITE_ADMIN_APP_URL,
@@ -72,8 +61,14 @@ export default function AffairsPage({ section }) {
                     )}
                 </div>
             )}
-            {section === 'rewards' && <CampusRewardCatalog />}
-            {section === 'activities' && (
+            {section === 'quests' && (
+                <nav className="v2-tabs" aria-label="Nội dung nhiệm vụ cấp trường">
+                    <button type="button" className={!rewards ? 'active' : ''} aria-pressed={!rewards} onClick={() => setParams({})}>Nhiệm vụ</button>
+                    <button type="button" className={rewards ? 'active' : ''} aria-pressed={rewards} onClick={() => setParams({ view: 'rewards' })}>Phần thưởng</button>
+                </nav>
+            )}
+            {rewards && <CampusRewardCatalog />}
+            {!rewards && section !== 'admin' && (
                 <AffairsCatalog
                     key={`${user?.id}:${section}`}
                     api={api}

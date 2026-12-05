@@ -74,3 +74,11 @@ Contest school flow: the school Contest settings link to conditional school rewa
 ## 2026-12-03 - Revamp Trang CLB and editable rules
 
 User requested a complete club-page refresh, removal of the generic repeated benefits block, and editing for every useful public field. Replaced boilerplate with actual introductions, programs, joining requirements, rules, meeting details, public leaders and official contact links. Public content and workspace preview share a component. Added short introduction, joining requirements, rules and HTTPS official links to the authorized, versioned public-profile endpoint and workspace editor. Kept schedule, contact, events and operational planning fields. Unpublished rules are stated as missing; the join modal reads saved rules instead of invented club-specific text.
+
+## 2026-12-05 - Public Space sharing and Mobile QR
+
+Public club and activity details use the ClubHub modal with a large QR below the title, sharing channels and a copyable URL. Facebook, WhatsApp and Telegram receive the link through their share pages. Instagram opens Direct and copies the link for pasting. ClubHub resolves `/club/:id` and `/activity/:id` to existing details. Mobile scans these links and opens the corresponding screen. In the organizer view, the optional linked `/checkin` QR carries the existing signed attendance payload in its URL fragment. The original attendance QR remains the default, and the check-in API still validates attendance.
+
+## 2026-12-06 - Product launch audit fixes
+
+The launch audit corrections cover entity-specific Admin and ClubHub links, the student inbox, avatar frame synchronization, ClubHub finance pages, and the contest worker queue. Mobile adds scoped club activity browsing, canonical share URLs, valid contact actions, and access to student workflows hosted by ClubHub. Mobile schedule tabs expose a retry when their data source fails.

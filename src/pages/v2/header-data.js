@@ -12,6 +12,9 @@ export function mapHeaderNotification(raw = {}) {
         message: String(firstDefined(raw.message, raw.content, '')),
         createdAt: String(firstDefined(raw.createdAtUtc, raw.createdAt, raw.createdOn, '')),
         isRead: Boolean(firstDefined(raw.isRead, false)),
+        ...(typeof raw.targetPath === 'string' &&
+            /^\/(?:activity\/[1-9]\d*|club\/[1-9]\d*|reports\/[1-9]\d*|personal-experience|my-clubs(?:\?section=(?:applications|nominations))?)$/.test(raw.targetPath)
+            ? { targetPath: raw.targetPath } : {}),
     };
 }
 
@@ -65,7 +68,8 @@ export function loadHeaderNotifications(api, sessionKey, refresh = false) {
     const existing = cache.get(sessionKey);
     if (existing && (!refresh || existing.pending) && (existing.pending || Date.now() - existing.createdAt < 30000)) return existing.promise;
     const entry = { pending: true, createdAt: Date.now() };
-    entry.promise = Promise.resolve().then(() => api.getNotifications(false)).finally(() => { entry.pending = false; });
+    entry.promise = Promise.resolve().then(() => typeof api.getNotificationInbox === 'function'
+        ? api.getNotificationInbox() : api.getNotifications(false)).finally(() => { entry.pending = false; });
     cache.set(sessionKey, entry);
     entry.promise.catch(() => { if (cache.get(sessionKey) === entry) cache.delete(sessionKey); });
     return entry.promise;
@@ -77,6 +81,8 @@ export function useHeaderNotifications(api, sessionKey) {
     const [isOpen, setIsOpen] = useState(false);
     const [version, setVersion] = useState(0);
     const [result, setResult] = useState({ status: 'idle', data: [], error: null });
+    const [mutation, setMutation] = useState(null);
+    const actionInFlight = useRef(null);
 
     useEffect(() => {
         gateRef.current.invalidate();
@@ -95,7 +101,9 @@ export function useHeaderNotifications(api, sessionKey) {
             .then((value) => {
                 if (!gateRef.current.isCurrent(request, sessionKey)) return;
                 const data = selectHeaderNotifications(value);
-                setResult({ sessionKey, status: data.length ? 'populated' : 'empty', data, error: null });
+                const unreadCount = Number.isSafeInteger(value?.unreadCount) && value.unreadCount >= 0
+                    ? value.unreadCount : unwrapHeaderNotifications(value).filter((row) => !row.isRead).length;
+                setResult({ sessionKey, status: data.length ? 'populated' : 'empty', data, unreadCount, error: null });
             })
             .catch((error) => {
                 if (!gateRef.current.isCurrent(request, sessionKey)) return;
@@ -108,7 +116,26 @@ export function useHeaderNotifications(api, sessionKey) {
     const close = useCallback(() => setIsOpen(false), []);
     const retry = useCallback(() => setVersion((current) => current + 1), []);
     const current = result.sessionKey === sessionKey ? result : { status: sessionKey ? 'loading' : 'unauthorized', data: [], error: null };
-    const unreadCount = current.data.filter((item) => !item.isRead).length;
+    const markRead = async (id) => {
+        if (actionInFlight.current?.sessionKey === sessionKey) return;
+        const operation = { sessionKey };
+        actionInFlight.current = operation;
+        setMutation({ sessionKey, busy: true });
+        try {
+            await api.markInboxRead(id);
+            notificationRequests.get(api)?.delete(sessionKey);
+            if (actionInFlight.current === operation) retry();
+        } catch {
+            if (actionInFlight.current === operation)
+                setMutation({ sessionKey, error: 'Không thể cập nhật trạng thái đã đọc. Vui lòng thử lại.' });
+        } finally {
+            if (actionInFlight.current === operation) {
+                actionInFlight.current = null;
+                setMutation((value) => value?.sessionKey === sessionKey ? { ...value, busy: false } : value);
+            }
+        }
+    };
 
-    return { ...current, isOpen, open, close, retry, unreadCount };
+    return { ...current, isOpen, open, close, retry, unreadCount: current.unreadCount ?? 0,
+        markRead, mutation: mutation?.sessionKey === sessionKey ? mutation : null };
 }

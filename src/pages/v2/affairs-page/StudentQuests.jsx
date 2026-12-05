@@ -12,7 +12,7 @@ const states = {
     UNAVAILABLE: 'Chưa tải được tiến độ xác minh',
 };
 
-export default function StudentQuests({ api, sessionKey }) {
+export default function StudentQuests({ api, sessionKey, questId }) {
     const [result, setResult] = useState({ loading: true }),
         [revision, refresh] = useState(0);
     const [busy, setBusy] = useState(null),
@@ -52,14 +52,11 @@ export default function StudentQuests({ api, sessionKey }) {
             setBusy(null);
         }
     };
+    const quests = result.catalog?.filter((quest) => !questId || quest.id === questId) || [];
     return (
-        <section className="v2-public-content campus-quests">
+        <section className="campus-quests" aria-label="Nhiệm vụ trong Hoạt động">
             <header>
-                <h1>Nhiệm vụ & phần thưởng cấp trường</h1>
-                <p>
-                    Tham gia hoạt động và hoàn thành đóng góp đã xác minh. XP được ghi nhận từ hoạt động nguồn; hoàn
-                    thành nhiệm vụ không cộng XP thêm lần nữa.
-                </p>
+                {questId && <Link className="v2-text-link" to="/activities?view=quests">Xem tất cả nhiệm vụ</Link>}
                 <button className="v2-button" onClick={() => refresh((n) => n + 1)} disabled={!!busy}>
                     Tải lại tiến độ
                 </button>
@@ -69,11 +66,11 @@ export default function StudentQuests({ api, sessionKey }) {
                 <PageState status="loading" />
             ) : result.error ? (
                 <PageState status="error" description={result.error} onRetry={() => refresh((n) => n + 1)} />
-            ) : !result.catalog.length ? (
+            ) : !quests.length ? (
                 <PageState status="empty" title="Chưa có nhiệm vụ khả dụng" />
             ) : (
                 <div className="campus-quest-grid">
-                    {result.catalog.map((quest) => {
+                    {quests.map((quest) => {
                         const participation = result.mine.find((row) => row.questId === quest.id);
                         const state = participation?.effectiveStatus;
                         const actionable = participation

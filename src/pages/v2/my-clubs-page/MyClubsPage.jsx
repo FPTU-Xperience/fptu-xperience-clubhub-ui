@@ -1,6 +1,6 @@
 import { ArrowUpRight, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import MyClubCard from '../../../components/v2/my-clubs/MyClubCard';
 import MyMembershipApplications from '../../../components/v2/my-clubs/MyMembershipApplications';
@@ -21,6 +21,12 @@ import './MyClubsPage.scss';
 export default function MyClubsPage({ api, sessionKey }) {
     const { user, hasPermission, refreshClubAccess } = useAuth();
     const canRegister = hasPermission(PERMISSIONS.APPLY_FOR_CLUB);
+    const [params] = useSearchParams();
+    const linkedSection = params.get('section');
+    useEffect(() => {
+        if (['applications', 'nominations', 'formation'].includes(linkedSection))
+            document.getElementById(`my-clubs-${linkedSection}`)?.scrollIntoView({ block: 'start' });
+    }, [linkedSection]);
     const [registrationOpen, setRegistrationOpen] = useState(false);
     const [registrationNotice, setRegistrationNotice] = useState('');
     const [formationRevision, setFormationRevision] = useState(0);
@@ -123,7 +129,10 @@ export default function MyClubsPage({ api, sessionKey }) {
                 }
             />
             {registrationNotice && <p role="status">{registrationNotice}</p>}
-            <EmergencyNominations key={`emergency-${sessionKey}`} api={api} onAccepted={() => { selection.retry(); applications.retry(); refreshClubAccess?.(); }} />
+            <div id="my-clubs-nominations">
+                <EmergencyNominations key={`emergency-${sessionKey}`} api={api} showEmpty={linkedSection === 'nominations'}
+                    onAccepted={() => { selection.retry(); applications.retry(); refreshClubAccess?.(); }} />
+            </div>
             {canRegister && registrationOpen && (
                 <ClubRegistrationModal
                     key={`${sessionKey}:${revising?.id || 'new'}`}
@@ -139,7 +148,15 @@ export default function MyClubsPage({ api, sessionKey }) {
                     }}
                 />
             )}
-            {canRegister && <MyClubFormationApplications key={sessionKey} api={api} userId={user?.id} revision={formationRevision} onRevise={row => { setRevising(row); setRegistrationOpen(true); }} />}
+            <div id="my-clubs-formation">
+                {canRegister && linkedSection === 'formation' && (
+                    <button type="button" className="v2-button" onClick={() => { setRevising(null); setRegistrationOpen(true); }}>
+                        Mở hồ sơ thành lập mới
+                    </button>
+                )}
+                {!canRegister && linkedSection === 'formation' && <p role="status">Tài khoản hiện tại chưa có quyền đăng ký thành lập CLB.</p>}
+                {canRegister && <MyClubFormationApplications key={sessionKey} api={api} userId={user?.id} revision={formationRevision} onRevise={row => { setRevising(row); setRegistrationOpen(true); }} />}
+            </div>
             <PageState
                 status={selection.status}
                 onRetry={selection.retry}
@@ -161,7 +178,7 @@ export default function MyClubsPage({ api, sessionKey }) {
                     </div>
                 ) : null}
             </PageState>
-            <PageState
+            <div id="my-clubs-applications"><PageState
                 status={applications.status}
                 onRetry={applications.retry}
                 title="Đơn tham gia của tôi"
@@ -192,7 +209,7 @@ export default function MyClubsPage({ api, sessionKey }) {
                         {withdrawError}
                     </p>
                 )}
-            </PageState>
+            </PageState></div>
         </div>
     );
 }

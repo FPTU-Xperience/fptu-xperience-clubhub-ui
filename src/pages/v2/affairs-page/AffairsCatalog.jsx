@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import ActivityCard from '../../../components/v2/activity-card/ActivityCard';
 import AffairsQuestDetail from './AffairsQuestDetail';
@@ -26,14 +26,14 @@ const labels = {
 
 export default function AffairsCatalog({ api, sessionKey, section, adminUrl, campusCode }) {
     const navigate = useNavigate();
+    const [params, setParams] = useSearchParams();
+    const requestedQuest = section === 'quests' ? params.get('quest') : null;
     const [result, setResult] = useState({ loading: true }),
         [revision, refresh] = useState(0);
     const [filters, setFilters] = useState({ semester: '', status: '', search: '' });
-    const [selected, select] = useState(null);
     useEffect(() => {
         let active = true;
         setResult({ loading: true });
-        select(null);
         loadAffairsCatalog(api, section, campusCode)
             .then((rows) => {
                 if (active) setResult({ rows });
@@ -47,6 +47,13 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
     }, [api, sessionKey, section, campusCode, revision]);
     const rows = result.rows || [],
         visible = filterAffairsCatalog(rows, filters);
+    const selected = rows.find((row) => String(row.id) === requestedQuest);
+    const selectQuest = (id) => {
+        const next = new URLSearchParams(params);
+        if (id == null) next.delete('quest');
+        else next.set('quest', String(id));
+        setParams(next, { replace: id == null });
+    };
     const semesters = [...new Set(rows.map((row) => row.semesterId || row.semesterCode).filter(Boolean))]
         .sort()
         .reverse();
@@ -65,7 +72,7 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
         );
     const change = (key, value) => {
         setFilters((current) => ({ ...current, [key]: value }));
-        select(null);
+        if (requestedQuest) selectQuest(null);
     };
     return (
         <section
@@ -122,11 +129,14 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                         bản nháp và đã công bố
                     </p>
                     {!visible.length ? (
-                        <PageState
-                            status="empty"
-                            title="Chưa có dữ liệu phù hợp"
-                            description="Thử đổi học kỳ hoặc trạng thái. Hoạt động đã tạo cần thuộc đúng cơ sở của tài khoản."
-                        />
+                        <>
+                            <PageState status="empty" title="Chưa có dữ liệu phù hợp" description="Thử đổi học kỳ hoặc trạng thái." />
+                            {adminUrl && !rows.length && (
+                                <a className="v2-button" href={adminUrl} target="_blank" rel="noopener noreferrer">
+                                    Quản lý ở Admin <ArrowUpRight size={15} aria-hidden="true" />
+                                </a>
+                            )}
+                        </>
                     ) : (
                         <div
                             className={
@@ -160,7 +170,7 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                                         key={row.id}
                                         quest={row}
                                         statusLabel={labels[row.status] || row.status}
-                                        onOpen={() => select(row)}
+                                        onOpen={() => selectQuest(row.id)}
                                         managementLink={managementLink(row)}
                                     />
                                 ),
@@ -169,13 +179,16 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                     )}
                 </>
             )}
+            {requestedQuest && result.rows && !selected && (
+                <p role="status">Nhiệm vụ được liên kết không còn khả dụng trong phạm vi đang xem.</p>
+            )}
             {selected && (
                 <AffairsQuestDetail
                     key={selected.id}
                     quest={selected}
                     api={api}
                     adminUrl={adminUrl}
-                    onClose={() => select(null)}
+                    onClose={() => selectQuest(null)}
                 />
             )}
         </section>

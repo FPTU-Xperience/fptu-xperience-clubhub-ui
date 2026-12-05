@@ -21,6 +21,7 @@ export function refineActivityDirectory(items, filters, recommendedIds = []) {
         const day = localDay(item.startTime);
         return (filters.scope !== 'campus' || !item.clubId)
             && (filters.scope !== 'club' || Boolean(item.clubId))
+            && (filters.scope !== 'internal' || Boolean(item.clubId) && item.isInternal === true)
             && (!filters.organizer || item.clubId === filters.organizer)
             && (filters.registration !== 'open' || item.canRegister === true)
             && (filters.registration !== 'joined' || item.isRegistered === true)

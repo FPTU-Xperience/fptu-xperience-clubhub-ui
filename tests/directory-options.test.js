@@ -12,12 +12,13 @@ test('recruitment filters preserve unknown status and explicit name sorting over
 
 const events = [
     { id: 'school', clubId: '', startTime: '2026-12-01T18:00:00Z', canRegister: true },
-    { id: 'club', clubId: '9', startTime: '2026-12-02T16:59:59Z', isRegistered: true },
+    { id: 'club', clubId: '9', isInternal: true, startTime: '2026-12-02T16:59:59Z', isRegistered: true },
     { id: 'next', clubId: '10', startTime: '2026-12-02T17:00:00Z', canRegister: false },
 ];
 test('activity dates include both endpoints in Vietnam time and combine with eligibility and organizer', () => {
     assert.deepEqual(refineActivityDirectory(events, { from: '2026-12-02', to: '2026-12-02' }).map(x => x.id), ['school', 'club']);
     assert.deepEqual(refineActivityDirectory(events, { scope: 'campus', registration: 'open' }).map(x => x.id), ['school']);
+    assert.deepEqual(refineActivityDirectory(events, { scope: 'internal' }).map(x => x.id), ['club']);
     assert.deepEqual(refineActivityDirectory(events, { scope: 'club', organizer: '9', registration: 'joined' }).map(x => x.id), ['club']);
     assert.deepEqual(refineActivityDirectory(events, { from: '2026-12-03', to: '2026-12-02' }), []);
 });

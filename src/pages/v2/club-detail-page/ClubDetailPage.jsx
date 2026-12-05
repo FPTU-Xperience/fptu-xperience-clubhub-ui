@@ -10,6 +10,7 @@ import { isPendingClubInvitation } from '../../../services/club-invitations';
 import ClubProfileHeader from '../../../components/v2/club-detail/ClubProfileHeader';
 import { isAffairsViewer } from '../affairs-access';
 import ClubHeaderActions from '../../../components/v2/club-detail/ClubHeaderActions';
+import PublicShareButton from '../../../components/v2/common/PublicShareButton';
 import { useDiscoveryInteraction } from '../../../services/discovery-interactions';
 import './ClubDetailPage.scss';
 
@@ -145,6 +146,7 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
                                 acceptingInvitation={acceptingInvitation}
                                 onJoin={openJoin}
                             />
+                            <PublicShareButton kind="club" id={club.id} />
                         </ClubProfileHeader>
                         <ClubPublicContent club={club} exposureRef={interaction.ref} />
                     </>
