@@ -38,7 +38,7 @@ export function useActivityContest(api, activityId, identity = '') {
     return { ...result, retry: () => retry((value) => value + 1) };
 }
 
-export default function ActivityContest({ api, activityId, clubId, contest, settings = false }) {
+export default function ActivityContest({ api, activityId, clubId, contest, settings = false, onShowRewards }) {
     const { data, error, retry } = contest;
     const [form, setForm] = useState(empty);
     const [catalog, setCatalog] = useState([]);
@@ -293,7 +293,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                                             Phần thưởng được CTSV cấu hình theo điều kiện thứ hạng và tự động trao sau
                                             khi chốt kết quả.
                                         </p>
-                                        <Link to={`/rewards?activity=${activityId}`}>
+                                        <Link to={`/activities/${activityId}?tab=rewards`}>
                                             Xem phần thưởng của hoạt động →
                                         </Link>
                                     </section>
@@ -307,8 +307,8 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
             )}
             {data.enabled && (
                 <>
-                    {Number(clubId) === 0 && !settings && (
-                        <Link to={`/rewards?activity=${activityId}`}>Xem phần thưởng của hoạt động →</Link>
+                    {!settings && onShowRewards && (
+                        <button className="v2-button" type="button" onClick={onShowRewards}>Xem phần thưởng của hoạt động</button>
                     )}
                     <p role="status">
                         {data.awardedAt

@@ -1,0 +1,118 @@
+.v2-public-share-dialog {
+    width: min(464px, 100%);
+
+    .v2-modal-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+        scrollbar-gutter: auto;
+    }
+}
+
+.v2-share-qr {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    margin: 0;
+    color: #64748b;
+    font-size: 0.875rem;
+    text-align: center;
+
+    img,
+    .v2-share-qr-placeholder {
+        width: min(256px, 100%);
+        height: auto;
+        aspect-ratio: 1;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        background: #fff;
+    }
+
+    .v2-share-qr-placeholder {
+        display: grid;
+        place-items: center;
+    }
+}
+
+.v2-share-channels {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 16px;
+
+    ul {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    a {
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+        color: inherit;
+        text-decoration: none;
+        font-size: 0.75rem;
+        font-weight: 600;
+        border-radius: 8px;
+
+        span {
+            display: grid;
+            place-items: center;
+            width: 42px;
+            height: 42px;
+            border: 1px solid #f4d7c4;
+            border-radius: 50%;
+            background: #fff7ed;
+            color: #c2410c;
+        }
+
+        &:hover span { background: #ffedd5; }
+    }
+}
+
+.v2-share-channels h3,
+.v2-share-copy label {
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+
+.v2-public-share-dialog .v2-share-channels > h3 {
+    margin: 0 0 12px;
+}
+
+.v2-share-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 4px 4px 4px 10px;
+    border: 1px solid #d8e0eb;
+    border-radius: 10px;
+    color: #64748b;
+
+    input {
+        flex: 1;
+        width: 0;
+        min-width: 0;
+        border: 0;
+        background: transparent;
+        color: #334155;
+        font: inherit;
+        font-size: 0.875rem;
+    }
+
+    .v2-button { flex-shrink: 0; }
+}
+
+.v2-share-facebook-mark {
+    font: bold 24px/1 Arial, sans-serif;
+}
+
+.v2-share-copy .v2-share-notice {
+    min-height: 1.3em;
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 0.8125rem;
+}

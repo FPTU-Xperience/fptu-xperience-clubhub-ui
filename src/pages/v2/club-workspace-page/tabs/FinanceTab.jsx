@@ -9,6 +9,7 @@ import V2Modal from '../../../../components/v2/common/modal/V2Modal';
 import { clubCapability, clubLeadership } from '../../../../services/club-capabilities';
 
 const money = (amount) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(amount);
+const PAGE_SIZE = 20;
 
 export default function FinanceTab({ workspace, readOnly }) {
     const clubId = workspace?.clubId;
@@ -24,17 +25,21 @@ export default function FinanceTab({ workspace, readOnly }) {
     const [notice, setNotice] = useState('');
     const lock = useRef(false);
     const { semester } = useWorkspaceSemester();
+    const scopeKey = `${clubId}:${semester?.id ?? ''}`;
+    const [pagination, setPagination] = useState({ scopeKey, page: 1 });
+    const page = pagination.scopeKey === scopeKey ? pagination.page : 1;
+    const goToPage = (next) => setPagination({ scopeKey, page: next });
     const load = useCallback(async (id) => {
         const [proposals, transactions] = await Promise.allSettled([
-            api.getBudgetProposals({ clubId: id, page: 1, pageSize: 100 }),
+            api.getBudgetProposals({ clubId: id, page, pageSize: PAGE_SIZE }),
             api.getFinanceTransactions(id),
         ]);
         return {
             proposals: proposals.status === 'fulfilled' ? proposals.value : null,
             transactions: transactions.status === 'fulfilled' ? transactions.value : null,
         };
-    }, [api, semester?.id]);
-    const result = useWorkspaceResource(clubId, load, semester?.id || 'global');
+    }, [api, page, scopeKey]);
+    const result = useWorkspaceResource(clubId, load, `${semester?.id || 'global'}:${page}`);
     const proposals = result.data?.proposals?.items || [];
     const transactions = Array.isArray(result.data?.transactions) ? result.data.transactions : [];
     const open = (mode, proposal = null) => { setError(''); setOperation({ mode, proposal }); };
@@ -112,7 +117,16 @@ export default function FinanceTab({ workspace, readOnly }) {
                             <footer><button type="button" className="v2-button" disabled={busy} onClick={() => setOperation(null)}>Hủy</button><button className="v2-button v2-button--primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Xác nhận'}</button></footer>
                         </form>
                     </V2Modal>}
-                    {result.data?.proposals?.total > proposals.length && <p className="v2-workspace-data-note">Hiển thị {proposals.length}/{result.data.proposals.total} đề xuất đầu tiên.</p>}
+                    {(page > 1 || result.data?.proposals?.total > PAGE_SIZE) && (
+                        <nav className="personal-experience-actions" aria-label="Trang đề xuất ngân sách">
+                            <button type="button" className="v2-button" disabled={page === 1 || busy}
+                                onClick={() => goToPage(page - 1)}>Trang trước</button>
+                            <span>Trang {page}</span>
+                            <button type="button" className="v2-button"
+                                disabled={busy || page * PAGE_SIZE >= (result.data?.proposals?.total || 0)}
+                                onClick={() => goToPage(page + 1)}>Trang sau</button>
+                        </nav>
+                    )}
                     {result.data?.transactions && (
                         <section className="v2-preview-operation v2-workspace-finance-transactions">
                             <header><span>GIAO DỊCH GẦN ĐÂY</span><span>LOẠI</span><span>GIÁ TRỊ</span></header>

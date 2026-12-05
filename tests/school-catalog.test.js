@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { questPages, questAction, loadStudentQuests } from '../src/services/student-quests.js';
 import { filterAffairsCatalog } from '../src/pages/v2/affairs-page/affairs-catalog.js';
+import { loadActivityCampusRewards } from '../src/services/campus-rewards.js';
 
 test('staff school catalog includes newly created drafts and filters canonical semester independently of publication', () => {
     const rows = [
@@ -48,4 +49,29 @@ test('joined quests missing from published catalog retain progress and use parti
     await questAction(api, result.catalog[0], result.mine[0], 'retry-key');
     assert.deepEqual(JSON.parse(calls.at(-1).options.body), { expectedVersion: 'p1' });
     assert.equal(calls.at(-1).options.headers['Idempotency-Key'], 'retry-key');
+});
+
+test('activity rewards use published, directly attached or eligible-quest rewards across all pages', async () => {
+    const reward = (id, fields) => ({ id, label: id, status: 'PUBLISHED', grants: [], canClaim: false, autoAward: true, ...fields });
+    const rows = [
+        [reward('attendance', { activityId: 12, condition: 'ACTIVITY_ATTENDANCE' }),
+            reward('other', { activityId: 99, condition: 'ACTIVITY_ATTENDANCE' }),
+            reward('draft', { status: 'DRAFT', activityId: 12, condition: 'ACTIVITY_ATTENDANCE' })],
+        [reward('rank', { activityId: 12, condition: 'CONTEST_RANK' }),
+            reward('quest', { questId: 'linked', condition: 'QUEST_COMPLETED' }),
+            reward('unrelated-quest', { questId: 'other', condition: 'QUEST_COMPLETED' })],
+    ];
+    const api = { request: async (path) => {
+        const url = new URL(path, 'https://example.invalid');
+        const page = Number(url.searchParams.get('page'));
+        assert.equal(url.searchParams.get('semester'), 'FALL2026');
+        assert.equal(url.searchParams.has('manage'), false);
+        if (url.pathname === '/api/campus-rewards') return { items: rows[page - 1], page, totalPages: 2 };
+        assert.equal(url.searchParams.get('status'), 'published');
+        return { items: [{ id: 'linked', title: 'Nhiệm vụ đã liên kết', eligibleActivityIds: [12] },
+            { id: 'other', title: 'Nhiệm vụ khác', eligibleActivityIds: [99] }], page: 1, totalPages: 1 };
+    } };
+    const { rewards } = await loadActivityCampusRewards(api, '12', 'FALL2026');
+    assert.deepEqual(rewards.map((row) => row.id), ['attendance', 'rank', 'quest']);
+    assert.equal(rewards.at(-1).questTitle, 'Nhiệm vụ đã liên kết');
 });

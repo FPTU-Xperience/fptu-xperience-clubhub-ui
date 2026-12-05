@@ -7,7 +7,7 @@ export function isAffairsViewer(user) {
 
 export const affairsNavigation = [
     ['/ctsv/activities', 'Hoạt động cấp trường'],
-    ['/ctsv/rewards', 'Phần thưởng cấp trường'],
+    ['/ctsv/quests', 'Nhiệm vụ cấp trường'],
     ['/ctsv/admin', 'Trang quản trị'],
 ];
 

@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { attendanceQrPayload, readAttendanceQr } from '../../../services/attendance-qr';
 import { decodeAttendanceQrImage } from '../../../services/attendance-qr-image';
+import { checkInShareLink, checkInSharePayload } from '../../../services/public-share-links';
+
+const shareOrigin = import.meta.env.VITE_CLUBHUB_APP_URL;
 
 export function AttendanceQrDisplay({ activityId, challenge }) {
     const [image, setImage] = useState(null);
-    const payload = attendanceQrPayload(activityId, challenge);
+    const [asLink, setAsLink] = useState(false);
+    const signedPayload = attendanceQrPayload(activityId, challenge);
+    const payload = asLink ? checkInShareLink(activityId, signedPayload, shareOrigin) : signedPayload;
     useEffect(() => {
         let active = true;
         setImage(null);
@@ -13,9 +18,16 @@ export function AttendanceQrDisplay({ activityId, challenge }) {
             .catch(() => { if (active) setImage({ payload, error: true }); });
         return () => { active = false; };
     }, [payload]);
-    return image?.payload === payload && image.url
-        ? <img className="v2-attendance-qr" src={image.url} alt={`Mã QR điểm danh phiên ${challenge.sessionId}`} />
-        : <p role="status">{image?.error ? 'Không tạo được ảnh QR. Dùng mã xác thực bên dưới.' : 'Đang tạo mã QR…'}</p>;
+    return (
+        <>
+            {image?.payload === payload && image.url
+                ? <img className="v2-attendance-qr" src={image.url} alt={`Mã QR điểm danh phiên ${challenge.sessionId}`} />
+                : <p role="status">{image?.error ? 'Không tạo được ảnh QR. Dùng mã xác thực bên dưới.' : 'Đang tạo mã QR…'}</p>}
+            <button type="button" className="v2-button" onClick={() => setAsLink(!asLink)}>
+                {asLink ? 'Dùng QR tương thích' : 'Hiện QR dạng liên kết'}
+            </button>
+        </>
+    );
 }
 
 export function AttendanceQrInput({ activityId, sessionId, onCode }) {
@@ -24,7 +36,7 @@ export function AttendanceQrInput({ activityId, sessionId, onCode }) {
     const video = useRef(null), generation = useRef(0), fileLock = useRef(false), fileUrl = useRef(null);
     useEffect(() => () => { generation.current++; if (fileUrl.current) URL.revokeObjectURL(fileUrl.current); }, [activityId, sessionId]);
     const receive = (text) => {
-        const code = readAttendanceQr(text, activityId, sessionId);
+        const code = readAttendanceQr(checkInSharePayload(text, shareOrigin), activityId, sessionId);
         onCode(code);
         setNotice('Đã đọc mã QR. Kiểm tra phiên, lấy vị trí nếu cần và bấm Xác nhận điểm danh.');
         setError('');

@@ -21,7 +21,7 @@ const conditionText = (row) =>
         : row.condition === 'ACTIVITY_ATTENDANCE'
           ? `Điểm danh đã xác minh tại hoạt động #${row.activityId}. Đăng ký hoạt động chưa đủ điều kiện nhận quà.`
           : 'Hoàn thành nhiệm vụ được liên kết. Hệ thống kiểm tra bằng chứng và tiến độ đã xác minh trước khi trao quà.';
-export default function CampusRewardCatalog({ standalone = false }) {
+export default function CampusRewardCatalog() {
     const { api, user } = useAuth();
     const [searchParams, setSearchParams] = useSearchParams();
     const activityFilter = Number(searchParams.get('activity')) || null;
@@ -72,7 +72,7 @@ export default function CampusRewardCatalog({ standalone = false }) {
             {activityFilter && (
                 <div className="campus-reward-scope">
                     <span>Phần thưởng của hoạt động #{activityFilter}</span>
-                    <button className="v2-button" onClick={() => setSearchParams({})}>
+                    <button className="v2-button" onClick={() => setSearchParams({ view: 'rewards' })}>
                         Xem tất cả phần thưởng
                     </button>
                 </div>
@@ -242,7 +242,7 @@ export default function CampusRewardCatalog({ standalone = false }) {
                                 </Link>
                             )}
                             {selected.questId && (
-                                <Link className="v2-button" to="/quests">
+                                <Link className="v2-button" to={`/ctsv/quests?quest=${encodeURIComponent(selected.questId)}`}>
                                     Xem nhiệm vụ
                                 </Link>
                             )}
@@ -314,14 +314,5 @@ export default function CampusRewardCatalog({ standalone = false }) {
             )}
         </section>
     );
-    return standalone ? (
-        <div className="v2-public-content v2-activities-page">
-            <header className="v2-page-heading">
-                <h1 className="v2-page-heading-title">Phần thưởng cấp trường</h1>
-            </header>
-            {content}
-        </div>
-    ) : (
-        content
-    );
+    return content;
 }

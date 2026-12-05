@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import '../activity-detail/RawFunding.scss';
 
 const statuses = { PENDING: 'Chờ bạn phản hồi', ACCEPTED: 'Đã chấp nhận', DECLINED: 'Đã từ chối', CANCELLED: 'Đề cử đã được thu hồi' };
-export default function EmergencyNominations({ api, onAccepted }) {
+export default function EmergencyNominations({ api, onAccepted, showEmpty = false }) {
     const [state, setState] = useState({});
     const [page, setPage] = useState(1);
     const [revision, setRevision] = useState(0);
@@ -40,9 +40,10 @@ export default function EmergencyNominations({ api, onAccepted }) {
         } catch (issue) { setError(issue.message); if (issue.status === 409) setRevision(x => x + 1); }
         finally { lock.current = false; setBusy(false); }
     };
-    if (state.data?.total === 0 && !notice) return null;
+    if (state.data?.total === 0 && !notice && !showEmpty) return null;
     return <section className="v2-raw-funding-balance" aria-label="Đề cử Chủ nhiệm khẩn cấp">
         <h2>Đề cử Chủ nhiệm</h2>
+        {state.data?.total === 0 && showEmpty && <p>Bạn chưa có đề cử cần phản hồi.</p>}
         {notice && <p role="status">{notice}</p>}
         {(error || state.error) && <p role="alert">{error || state.error.message} <button type="button" disabled={busy} onClick={() => setRevision(x => x + 1)}>Tải lại đề cử</button></p>}
         {!state.data && !state.error && <p role="status">Đang tải đề cử…</p>}

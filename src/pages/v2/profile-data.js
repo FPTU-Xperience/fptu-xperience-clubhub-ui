@@ -422,7 +422,13 @@ export function useProfile(user, sessionKey, api) {
         setResult({ status: 'loading', data: null, error: null });
         Promise.resolve()
             .then(async () => {
-                return canonicalProfileSnapshot(user, readProfile(user), await api.request('/api/users/me/profile'));
+                const [profile, avatarFramePreference] = await Promise.all([
+                    api.request('/api/users/me/profile'),
+                    api.request('/api/users/me/cosmetics/avatar-frame').catch(() => null),
+                ]);
+                const snapshot = canonicalProfileSnapshot(user, readProfile(user), profile);
+                if (avatarFramePreference?.frameId) snapshot.profile.avatarFrame = avatarFramePreference.frameId;
+                return { ...snapshot, avatarFramePreference };
             })
             .then((data) => {
                 if (gate.current.isCurrent(request, sessionKey)) setResult({ status: 'populated', data, error: null });
@@ -468,10 +474,20 @@ export function useProfile(user, sessionKey, api) {
                       body: JSON.stringify(wire),
                   })
                 : null;
+            let avatarFramePreference = result.data.avatarFramePreference;
+            if (Object.hasOwn(patch, 'avatarFrame') && avatarFramePreference?.frameId !== patch.avatarFrame) {
+                const frameId = snapshot.profile.avatarFrame;
+                const current = avatarFramePreference ?? await api.request('/api/users/me/cosmetics/avatar-frame');
+                avatarFramePreference = await api.request('/api/users/me/cosmetics/avatar-frame', {
+                    method: 'PUT',
+                    headers: { 'Idempotency-Key': crypto.randomUUID() },
+                    body: JSON.stringify({ frameId, expectedVersion: current.version }),
+                });
+                if (avatarFramePreference?.frameId !== frameId) throw new Error('Máy chủ chưa xác nhận lựa chọn khung.');
+            }
             if (!gate.current.isCurrent(request, sessionKey)) throw new Error('Phiên chỉnh sửa hồ sơ đã thay đổi.');
-            // Cosmetics have a separate, device-local contract; canonical fields are never imported from old local data.
+            // Keep the other device-specific presentation settings in the existing profile cache.
             const cosmeticFields = [
-                'avatarFrame',
                 'avatarMode',
                 'avatarDesign',
                 'avatarFrameUsePalette',
@@ -500,6 +516,8 @@ export function useProfile(user, sessionKey, api) {
                 }
             }
             const data = response ? canonicalProfileSnapshot(user, snapshot, response) : snapshot;
+            if (avatarFramePreference?.frameId) data.profile.avatarFrame = avatarFramePreference.frameId;
+            data.avatarFramePreference = avatarFramePreference;
             setResult({ status: 'populated', data, error: null });
             return data;
         },

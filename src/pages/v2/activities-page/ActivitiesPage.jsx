@@ -1,7 +1,7 @@
 import DirectoryPagination from '../../../components/v2/directory-pagination/DirectoryPagination';
 import { useListQuery } from '../use-list-query';
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import { SearchField } from '../../../components/v2/DiscoveryLayout';
 import DirectoryFilterSelect from '../../../components/v2/directory-filter/DirectoryFilterSelect';
@@ -11,6 +11,7 @@ import { DiscoveryTagFilter } from '../../../components/v2/DiscoveryTagFields';
 import { ACTIVITY_TAG_CATEGORIES, discoveryTagLabel } from '../../../services/discovery-tags';
 import DirectoryFilterPanel from '../../../components/v2/directory-filter/DirectoryFilterPanel';
 import { refineActivityDirectory } from '../directory-options';
+import StudentQuests from '../affairs-page/StudentQuests';
 import { filterActivityFeed, useActivityFeed, useRecommendedActivities } from '../activity-data';
 import './ActivitiesPage.scss';
 
@@ -21,8 +22,36 @@ const statusFilters = [
 ];
 const categoryFilters = [['ALL', 'Tất cả thể loại'], ...ACTIVITY_TAG_CATEGORIES];
 const defaultFilters = { query: '', category: 'ALL', status: 'ALL', tag: '', scope: 'all', organizer: '', registration: 'all', from: '', to: '', sort: 'recommended' };
+const scopeFilters = [['all', 'Tất cả hoạt động'], ['campus', 'Hoạt động cấp trường'], ['club', 'Hoạt động CLB'], ['internal', 'Nội bộ CLB']];
 
 export default function ActivitiesPage({ api, sessionKey }) {
+    const [params, setParams] = useSearchParams();
+    const quests = params.get('view') === 'quests';
+    const changeView = (showQuests) => {
+        const next = new URLSearchParams(params);
+        if (showQuests) next.set('view', 'quests');
+        else {
+            next.delete('view');
+            next.delete('quest');
+        }
+        setParams(next);
+    };
+    return (
+        <div className="v2-public-content v2-activities-page">
+            <header className="v2-page-heading">
+                <h1 className="v2-page-heading-title">Tất cả hoạt động sắp tới</h1>
+            </header>
+            <nav className="v2-tabs" aria-label="Nội dung Hoạt động">
+                <button type="button" className={!quests ? 'active' : ''} aria-pressed={!quests} onClick={() => changeView(false)}>Hoạt động</button>
+                <button type="button" className={quests ? 'active' : ''} aria-pressed={quests} onClick={() => changeView(true)}>Nhiệm vụ</button>
+            </nav>
+            {quests ? <StudentQuests key={sessionKey} api={api} sessionKey={sessionKey} questId={params.get('quest')} /> :
+                <ActivityDirectory api={api} sessionKey={sessionKey} />}
+        </div>
+    );
+}
+
+function ActivityDirectory({ api, sessionKey }) {
     const [list, setList] = useListQuery({ ...defaultFilters, page: 1 });
     const { query, status, page, scope } = list;
     const legacyCategory = ACTIVITY_TAG_CATEGORIES.find(([code]) => list.tag === `activity-category:${code}`)?.[0];
@@ -51,7 +80,7 @@ export default function ActivitiesPage({ api, sessionKey }) {
             onRemove: () => setList({ category: 'ALL', tag }) },
         status !== 'ALL' && { key: 'status', label: statusFilters.find(([value]) => value === status)?.[1] ?? status,
             onRemove: () => setList('status', 'ALL') },
-        scope !== 'all' && { key: 'scope', label: scope === 'campus' ? 'Hoạt động cấp trường' : 'Hoạt động CLB', onRemove: () => setList({ scope: 'all', organizer: '' }) },
+        scope !== 'all' && { key: 'scope', label: scopeFilters.find(([value]) => value === scope)?.[1], onRemove: () => setList({ scope: 'all', organizer: '' }) },
         list.organizer && { key: 'organizer', label: organizers.find(([id]) => id === list.organizer)?.[1] || 'CLB đã chọn', onRemove: () => setList('organizer', '') },
         list.registration !== 'all' && { key: 'registration', label: list.registration === 'open' ? 'Có thể đăng ký' : 'Đã đăng ký', onRemove: () => setList('registration', 'all') },
         list.from && { key: 'from', label: `Từ ngày: ${list.from}`, onRemove: () => setList('from', '') },
@@ -59,11 +88,7 @@ export default function ActivitiesPage({ api, sessionKey }) {
         tag && { key: 'tag', label: discoveryTagLabel(result.data || [], tag), onRemove: () => setList('tag', '') },
     ].filter(Boolean);
     return (
-        <div className="v2-public-content v2-activities-page">
-            <header className="v2-page-heading">
-                <h1 className="v2-page-heading-title">Tất cả hoạt động sắp tới</h1>
-                <p>Những hoạt động đang diễn ra và sắp tới.</p>
-            </header>
+        <>
             <DirectoryFilterPanel active={activeFilters.length > 0 || list.sort !== defaultFilters.sort} onReset={() => setList(defaultFilters)}
                 search={<SearchField value={query} onChange={(value) => setList('query', value)} placeholder="Tên hoạt động, địa điểm hoặc CLB…" />}
                 advancedActive={Boolean(tag || list.organizer || list.registration !== 'all' || list.from || list.to || list.sort !== 'recommended')}
@@ -71,7 +96,7 @@ export default function ActivitiesPage({ api, sessionKey }) {
                 <DiscoveryTagFilter items={result.data || []} value={tag}
                     onChange={(value) => setList({ category, tag: value })} />
                 {scope !== 'campus' && <DirectoryFilterSelect label="CLB tổ chức" value={list.organizer}
-                    options={[["", "Tất cả CLB"], ...organizers]} onChange={(value) => setList({ organizer: value, scope: value ? 'club' : scope })} />}
+                    options={[["", "Tất cả CLB"], ...organizers]} onChange={(value) => setList({ organizer: value, scope: value && scope === 'all' ? 'club' : scope })} />}
                 <DirectoryFilterSelect label="Đăng ký tham gia" value={list.registration}
                     options={[["all", "Tất cả hoạt động"], ["open", "Có thể đăng ký"], ["joined", "Đã đăng ký"]]}
                     onChange={(value) => setList('registration', value)} />
@@ -87,7 +112,7 @@ export default function ActivitiesPage({ api, sessionKey }) {
                     onChange={(value) => setList({ category: value, tag })} />
                 <DirectoryFilterSelect label="Trạng thái hoạt động" value={status} options={statusFilters}
                     onChange={(value) => setList('status', value)} />
-                <DirectoryFilterSelect label="Đơn vị tổ chức" value={scope} options={[["all", "Tất cả đơn vị"], ["campus", "Hoạt động cấp trường"], ["club", "Hoạt động CLB"]]}
+                <DirectoryFilterSelect label="Phạm vi hoạt động" value={scope} options={scopeFilters}
                     onChange={(value) => setList({ scope: value, organizer: '' })} />
             </DirectoryFilterPanel>
             {invalidRange && <p className="v2-directory-warning" role="alert">Ngày kết thúc cần bằng hoặc sau ngày bắt đầu.</p>}
@@ -119,6 +144,6 @@ export default function ActivitiesPage({ api, sessionKey }) {
             ) : (
                 <PageState status={result.status} onRetry={result.retry} />
             )}
-        </div>
+        </>
     );
 }

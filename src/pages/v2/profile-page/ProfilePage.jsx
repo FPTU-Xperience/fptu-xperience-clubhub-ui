@@ -129,6 +129,12 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
     const indices = experienceIndexValues(experience.radar?.value, user?.id);
     const staged = result.data && profileDraft ? previewProfile(result.data, profileDraft) : result.data;
     const data = staged ? (shared ? toSharedProfile(staged) : staged) : null;
+    const certificatesRequested = searchParams.get('section') === 'certificates';
+    const showCertificates = Boolean(data && !shared && tab === 'overview');
+    useEffect(() => {
+        if (certificatesRequested && showCertificates)
+            document.getElementById('profile-certificates')?.scrollIntoView({ block: 'start' });
+    }, [certificatesRequested, showCertificates]);
     const saveChanges = async () => {
         if (saveLock.current || !profileDraft) return;
         const session = sessionKey;
@@ -392,7 +398,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                     </div>
                     {tab === 'overview' ? (
                         <>
-                            {!shared && <ActivityCertificates api={api} display={certificateDisplay} />}
+                            {!shared && <div id="profile-certificates"><ActivityCertificates api={api} display={certificateDisplay} /></div>}
                             <div className="v2-profile-stats">
                                 <Stat
                                     icon={Sparkles}

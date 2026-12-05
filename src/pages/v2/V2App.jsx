@@ -1,5 +1,4 @@
-import CampusRewardCatalog from './affairs-page/CampusRewardCatalog';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../../context/AuthContext';
 import { ThemeProvider } from '../../context/ThemeContext';
 import Footer from '../../components/v2/common/footer/Footer';
@@ -18,7 +17,6 @@ import { usePersonalMedia } from '../../components/media/PersonalMediaContext';
 import { EntityMediaProvider } from '../../components/media/EntityMediaContext';
 import V2Access from './V2Access';
 import AffairsPage, { AffairsAccess } from './affairs-page/AffairsPage';
-import StudentQuests from './affairs-page/StudentQuests';
 import AffairsClubWorkspace from './affairs-page/AffairsClubWorkspace';
 import ReportDetailPage from './report-detail-page/ReportDetailPage';
 import ReportEditorPage from './report-detail-page/ReportEditorPage';
@@ -32,6 +30,13 @@ import { campusLabel } from './profile-options';
 import usePublicGuide from '../../components/guided-help/usePublicGuide';
 import { isAffairsViewer } from './affairs-access';
 import DiscoveryCaptureProvider from './DiscoveryCaptureProvider';
+import { SharedActivityRoute, SharedCheckInRoute, SharedClubRoute } from './ShareEntryRoutes';
+
+function LegacyRewardsRoute() {
+    const [params] = useSearchParams();
+    const activity = params.get('activity');
+    return <Navigate replace to={/^[1-9]\d*$/.test(activity || '') ? `/activities/${activity}?tab=rewards` : '/activities'} />;
+}
 
 function AuthenticatedV2App() {
     const { user, clubAccess, api } = useAuth();
@@ -61,15 +66,21 @@ function AuthenticatedV2App() {
                             <Route path="clubs" element={<Navigate to="/clubs" replace />} />
                             <Route path="clubs/:clubCode/workspace/*" element={<AffairsClubWorkspace api={api} sessionKey={sessionKey} viewer={user} />} />
                             <Route path="activities" element={<AffairsPage section="activities" />} />
-                            <Route path="rewards" element={<AffairsPage section="rewards" />} />
+                            <Route path="quests" element={<AffairsPage section="quests" />} />
+                            <Route path="rewards" element={<Navigate to="/ctsv/quests?view=rewards" replace />} />
                             <Route path="admin" element={<AffairsPage section="admin" />} />
                             <Route path="*" element={<Navigate to="/clubs" replace />} />
                         </Route>
                         <Route index element={<DiscoverPage api={api} sessionKey={sessionKey} campus={campusLabel(user?.campusCode) || 'FPTU'} />} />
                         <Route path="clubs" element={<AllClubsPage api={api} sessionKey={sessionKey} />} />
                         <Route path="activities" element={<ActivitiesPage api={api} sessionKey={sessionKey} />} />
-                        <Route path="rewards" element={<CampusRewardCatalog key={sessionKey} standalone />} />
-                        <Route path="quests" element={<StudentQuests key={sessionKey} api={api} sessionKey={sessionKey} />} />
+                        <Route path="club" element={<Navigate to="/clubs" replace />} />
+                        <Route path="club/:clubId" element={<SharedClubRoute api={api} sessionKey={sessionKey} />} />
+                        <Route path="activity" element={<Navigate to="/activities" replace />} />
+                        <Route path="activity/:activityId" element={<SharedActivityRoute />} />
+                        <Route path="checkin" element={<SharedCheckInRoute />} />
+                        <Route path="rewards" element={<LegacyRewardsRoute />} />
+                        <Route path="quests" element={<Navigate to="/activities?view=quests" replace />} />
                         <Route
                             path="activities/:activityId"
                             element={<ActivityDetailPage api={api} sessionKey={sessionKey} />}

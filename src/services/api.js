@@ -1194,6 +1194,15 @@ class ApiService {
         return this.request(`/api/notifications${query}`);
     }
 
+    async getNotificationInbox() {
+        return this.request('/api/notifications/inbox');
+    }
+
+    async markInboxRead(id) {
+        const suffix = id == null ? 'read-all' : `${encodeURIComponent(id)}/read`;
+        return this.request(`/api/notifications/inbox/${suffix}`, { method: 'PUT' });
+    }
+
     async markNotificationRead(id) {
         return this.request(`/api/notifications/${id}/read`, { method: 'PUT' });
     }

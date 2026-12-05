@@ -14,10 +14,12 @@ import { publicActivityResources } from '../../../components/v2/activity-detail/
 import '../../../components/v2/activity-card/ActivityCard.scss';
 import './ActivityDetailPage.scss';
 import ClubNavigationLinks from '../../../components/v2/common/ClubNavigationLinks';
+import PublicShareButton from '../../../components/v2/common/PublicShareButton';
 import ActivityStaffingPanel from '../../../components/v2/activity-detail/ActivityStaffingPanel';
 import StudentSessionSources from '../../../components/v2/activity-detail/StudentSessionSources';
 import ActivityRecap from '../../../components/v2/activity-detail/ActivityRecap';
 import ActivityContest, { useActivityContest } from '../../../components/v2/activity-detail/ActivityContest';
+import ActivityRewards from '../../../components/v2/activity-detail/ActivityRewards';
 import { useDiscoveryInteraction } from '../../../services/discovery-interactions';
 import { useAuth } from '../../../context/AuthContext';
 import { isAffairsViewer, getAdminSectionUrl } from '../affairs-access';
@@ -25,6 +27,7 @@ import { ArrowUpRight } from 'lucide-react';
 
 const tabs = [
     ['overview', 'Tổng quan'],
+    ['rewards', 'Phần thưởng'],
     ['documents', 'Tài liệu'],
     ['media', 'Media'],
     ['assignments', 'Phân công'],
@@ -43,6 +46,7 @@ export function PublicActivityProfile({
     refreshing = false,
     observation = false,
     managementAction,
+    shareAction,
 }) {
     const contest = useActivityContest(api, activity.id, sessionKey);
     const [localTab, setLocalTab] = useState('overview');
@@ -56,7 +60,8 @@ export function PublicActivityProfile({
         (observation && clubCode ? `/ctsv/clubs/${encodeURIComponent(clubCode)}/workspace` : null);
     const clubLink = <ClubNavigationLinks clubCode={clubCode} workspacePath={workspacePath} />;
     const campusActivity = !activity.clubId;
-    const campusRecap = campusActivity && activity.status === 'COMPLETED' && activity.isRegistered;
+    const showRecap = activity.status === 'COMPLETED' &&
+        (tab === 'recap' || (campusActivity && activity.isRegistered));
     const interaction = useDiscoveryInteraction(
         workspaceRead || observation ? null : api,
         'activity',
@@ -73,13 +78,14 @@ export function PublicActivityProfile({
         <ActivityProfileLayout
             activity={activity}
             identityRef={interaction.ref}
-            tabs={campusRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs}
+            tabs={showRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs}
             tab={tab}
             onTabChange={setTab}
             actions={
                 <>
                     {clubLink}
                     {managementAction}
+                    {shareAction}
                 </>
             }
             registrationActions={
@@ -99,15 +105,18 @@ export function PublicActivityProfile({
             ) : (
                 <>
                     {tab === 'overview' && <ActivityOverview activity={activity} clubLink={clubLink} />}
+                    {tab === 'rewards' && <ActivityRewards key={`${sessionKey}:${activity.id}`} api={api} activity={activity} contest={contest} />}
                     {tab === 'contest' && contest.data?.enabled && (
                         <ActivityContest
                             api={api}
                             activityId={activity.id}
                             clubId={activity.clubId}
                             contest={contest}
+                            onShowRewards={() => setTab('rewards')}
                         />
                     )}
-                    {tab === 'recap' && campusRecap && <ActivityRecap api={api} activityId={activity.id} />}
+                    {tab === 'recap' && (showRecap ? <ActivityRecap api={api} activityId={activity.id} />
+                        : <PageState status="empty" title="Tổng kết chưa mở" description="Có thể xem tổng kết khi hoạt động đã hoàn thành." />)}
                     {tab === 'documents' && <ActivityResources resources={resources} kind="DOCUMENT" />}
                     {tab === 'media' && <ActivityResources resources={resources} kind="MEDIA" />}
                     {['media', 'documents'].includes(tab) && activity.resourceAvailability !== 'AVAILABLE' && (
@@ -151,7 +160,13 @@ export default function ActivityDetailPage({ api, sessionKey }) {
     const observation = isAffairsViewer(user);
     const fromAffairs = observation && new URLSearchParams(location.search).get('from') === 'ctsv';
     const [selection, setSelection] = useState({ activityId, tab: 'overview' });
-    const tab = selection.activityId === activityId ? selection.tab : 'overview';
+    const params = new URLSearchParams(location.search);
+    const requestedTab = params.get('tab');
+    const linkedTab = requestedTab === 'rewards' || requestedTab === 'recap' || (requestedTab === 'attendance' && !observation)
+        ? requestedTab : 'overview';
+    params.delete('tab');
+    const backSearch = params.size ? `?${params}` : '';
+    const tab = selection.activityId === activityId && selection.locationKey === location.key ? selection.tab : linkedTab;
     const result = useActivityDetail(api, sessionKey, activityId, !observation, tab, observation);
     const activity =
         result.data && observation && result.data.publicationStatus === 'DRAFT'
@@ -164,7 +179,7 @@ export default function ActivityDetailPage({ api, sessionKey }) {
         observation &&
         activity &&
         getAdminSectionUrl(
-            `/ctsv/activities?view=${fromAffairs || !activity.clubId ? 'school' : 'club'}&activity=${encodeURIComponent(activity.id)}`,
+            `/ctsv/activities?view=${!activity.clubId ? 'school' : 'club'}&activity=${encodeURIComponent(activity.id)}`,
             { override: import.meta.env.VITE_ADMIN_APP_URL, development: import.meta.env.DEV },
         );
     const managementAction = adminUrl && (
@@ -174,7 +189,7 @@ export default function ActivityDetailPage({ api, sessionKey }) {
     );
     return (
         <div className="v2-public-content v2-activity-detail-page">
-            <Link className="v2-text-link" to={fromAffairs ? '/ctsv/activities' : `/activities${location.search}`}>
+            <Link className="v2-text-link" to={fromAffairs ? '/ctsv/activities' : `/activities${backSearch}`}>
                 ← Quay lại {fromAffairs ? 'hoạt động cấp trường' : 'hoạt động'}
             </Link>
             {activity && !observation && !isActivityPublic(activity) ? (
@@ -190,10 +205,11 @@ export default function ActivityDetailPage({ api, sessionKey }) {
                     clubCode={clubCode}
                     observation={observation}
                     managementAction={managementAction}
+                    shareAction={isActivityPublic(activity) && <PublicShareButton kind="activity" id={activity.id} />}
                     sessionKey={sessionKey}
                     api={api}
                     activeTab={tab}
-                    onTabChange={(next) => setSelection({ activityId, tab: next })}
+                    onTabChange={(next) => setSelection({ activityId, locationKey: location.key, tab: next })}
                     refreshing={result.status === 'loading'}
                     onChanged={result.retry}
                 />

@@ -1,8 +1,9 @@
 import { Bell, RefreshCw, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import './NotificationPopover.scss';
 
-export default function NotificationPopover({ status, data = [], retry, onClose }) {
+export default function NotificationPopover({ status, data = [], retry, onClose, unreadCount, markRead, mutation }) {
     const closeRef = useRef(null);
     useEffect(() => {
         const previous = document.activeElement;
@@ -26,10 +27,13 @@ export default function NotificationPopover({ status, data = [], retry, onClose 
             </header>
             <div className="v2-notice-toolbar">
                 <p>6 thông báo gần nhất</p>
+                {unreadCount > 0 && <button className="v2-notice-refresh" type="button" disabled={mutation?.busy || loading}
+                    onClick={() => void markRead(null)}>Đọc tất cả</button>}
                 <button className="v2-notice-refresh" type="button" disabled={loading} onClick={retry}>
                     <RefreshCw size={14} aria-hidden="true" /><span>{loading ? 'Đang tải…' : 'Làm mới'}</span>
                 </button>
             </div>
+            {mutation?.error && <p role="alert" className="v2-notice-state">{mutation.error}</p>}
             <div className="v2-notice-body" aria-busy={loading} tabIndex={0} aria-label="Nội dung thông báo">
                 {loading ? <div className="v2-notice-state" role="status">
                     <span className="v2-notice-spinner" aria-hidden="true" /><p>Đang tải thông báo…</p>
@@ -46,6 +50,12 @@ export default function NotificationPopover({ status, data = [], retry, onClose 
                             <time dateTime={notification.createdAt}>{Number.isFinite(Date.parse(notification.createdAt))
                                 ? new Date(notification.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'medium', timeStyle: 'short' }) : 'Chưa rõ thời gian'}</time>
                             <span>{notification.isRead ? 'Đã đọc' : 'Chưa đọc'}</span>
+                        </div>
+                        <div className="v2-notice-card-footer">
+                            {notification.targetPath && <Link className="v2-text-link" to={notification.targetPath}
+                                onClick={() => { if (!notification.isRead) void markRead(notification.id); }}>Mở nội dung</Link>}
+                            {!notification.isRead && <button type="button" className="v2-notice-refresh"
+                                disabled={mutation?.busy} onClick={() => void markRead(notification.id)}>Đánh dấu đã đọc</button>}
                         </div>
                     </li>)}
                 </ul>}

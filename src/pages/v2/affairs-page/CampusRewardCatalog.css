@@ -111,10 +111,13 @@
     align-items: center;
     gap: 4px;
 }
-.campus-reward-card h2 {
+.campus-reward-card :is(h2, h3) {
     font-size: 18px;
     line-height: 1.45;
     margin: 0;
+}
+.campus-reward-art:not(button) {
+    cursor: default;
 }
 .campus-reward-card h2 button {
     font: inherit;
