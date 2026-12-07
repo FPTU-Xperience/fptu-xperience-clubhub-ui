@@ -3,13 +3,24 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import './NotificationPopover.scss';
 
-export default function NotificationPopover({ status, data = [], retry, onClose, unreadCount, markRead, mutation, legacy, refreshError }) {
+export default function NotificationPopover({ status, data = [], retry, onClose, triggerRef, unreadCount, markRead, mutation, legacy, refreshError }) {
+    const panelRef = useRef(null);
     const closeRef = useRef(null);
+    const restoreFocus = useRef(true);
     useEffect(() => {
         const previous = document.activeElement;
         closeRef.current?.focus();
-        return () => { if (previous?.isConnected) previous.focus(); };
+        return () => { if (restoreFocus.current && previous?.isConnected) previous.focus(); };
     }, []);
+    useEffect(() => {
+        const closeOnOutsidePress = (event) => {
+            if (event.button !== 0 || panelRef.current?.contains(event.target) || triggerRef?.current?.contains(event.target)) return;
+            restoreFocus.current = false;
+            onClose();
+        };
+        document.addEventListener('pointerdown', closeOnOutsidePress, true);
+        return () => document.removeEventListener('pointerdown', closeOnOutsidePress, true);
+    }, [onClose, triggerRef]);
     const loading = status === 'loading';
     const messages = {
         empty: 'Bạn chưa có thông báo mới.',
@@ -19,7 +30,7 @@ export default function NotificationPopover({ status, data = [], retry, onClose,
         error: 'Không thể tải thông báo. Vui lòng thử lại.',
     };
     return (
-        <section id="v2-rail-notification-popover" className="v2-rail-notification-popover v2-notice-panel"
+        <section ref={panelRef} id="v2-rail-notification-popover" className="v2-rail-notification-popover v2-notice-panel"
             role="dialog" aria-labelledby="v2-notice-title">
             <header className="v2-notice-heading">
                 <div className="v2-notice-title"><Bell size={19} aria-hidden="true" /><h2 id="v2-notice-title">Thông báo</h2></div>

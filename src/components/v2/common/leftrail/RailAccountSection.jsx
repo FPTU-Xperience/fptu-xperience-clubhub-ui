@@ -11,6 +11,7 @@ export default function RailAccountSection({ user, profile, avatarUrl, api, onSt
     const location = useLocation();
     const navigate = useNavigate();
     const accountMenuRef = useRef(null);
+    const notificationTriggerRef = useRef(null);
     const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
     const { theme, toggleTheme } = useTheme();
     const sessionKey = user?.id || user?.email || null;
@@ -72,6 +73,7 @@ export default function RailAccountSection({ user, profile, avatarUrl, api, onSt
                             </span>
                         </Link>
                         <button
+                            ref={notificationTriggerRef}
                             className="v2-left-rail-notification-button"
                             type="button"
                             aria-label="Mở thông báo"
@@ -139,7 +141,7 @@ export default function RailAccountSection({ user, profile, avatarUrl, api, onSt
             </div>
 
             {notifications.isOpen && (
-                <NotificationPopover {...notifications} onClose={notifications.close} />
+                <NotificationPopover {...notifications} onClose={notifications.close} triggerRef={notificationTriggerRef} />
             )}
         </>
     );

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import NotificationPopover from '../../src/components/v2/common/leftrail/NotificationPopover';
@@ -13,8 +13,19 @@ const data = Array.from({ length: 6 }, (_, index) => ({
     isRead: index % 2 === 1, createdAt: '2026-10-21T07:16:00Z',
     targetPath: index === 0 ? '/reports/42' : undefined,
 }));
-createRoot(document.getElementById('root')).render(<MemoryRouter><div className="v2-app"><aside className="v2-left-rail">
-    <NotificationPopover status={query.get('state') || 'populated'} data={data}
-        markRead={id => { document.body.dataset.read = id; }}
-        retry={() => { document.body.dataset.retried = 'true'; }} onClose={() => { document.body.dataset.closed = 'true'; }} />
-</aside><main className="v2-public-content"><h1>Component validation</h1></main></div></MemoryRouter>);
+function NotificationFixture() {
+    const [open, setOpen] = useState(true);
+    const triggerRef = useRef(null);
+    return <div className="v2-app"><aside className="v2-left-rail">
+        {open && <NotificationPopover status={query.get('state') || 'populated'} data={data} triggerRef={triggerRef}
+            markRead={id => { document.body.dataset.read = id; }}
+            retry={() => { document.body.dataset.retried = 'true'; }} onClose={() => setOpen(false)} />}
+    </aside><main className="v2-public-content"><h1>Component validation</h1>
+        <div style={{ position: 'fixed', top: 8, right: 8, zIndex: 100 }}>
+            <button ref={triggerRef} type="button" aria-expanded={open} onClick={() => setOpen(current => !current)}>Mở thông báo</button>
+            <button type="button" onClick={() => { document.body.dataset.outsideAction = 'true'; }}>Nút bên ngoài</button>
+        </div>
+    </main></div>;
+}
+
+createRoot(document.getElementById('root')).render(<MemoryRouter><NotificationFixture /></MemoryRouter>);
