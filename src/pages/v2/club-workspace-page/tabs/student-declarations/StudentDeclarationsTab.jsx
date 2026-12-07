@@ -6,6 +6,8 @@ import PageState from '../../../../../components/v2/PageState';
 import V2Modal from '../../../../../components/v2/common/modal/V2Modal';
 import WorkspaceTabLayout from '../WorkspaceTabLayout';
 import {
+    clubDeclarationAction,
+    clubDeclarationStageLabel,
     declarationStatus,
     declarationStatusLabel,
     loadClubDeclarationDetail,
@@ -19,7 +21,7 @@ const date = (value) =>
         ? new Date(value).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
         : '—';
 const student = (row) => row.studentName || `Sinh viên #${row.userId ?? row.studentId ?? '—'}`;
-function DeclarationDetail({ api, clubId, item, permissions, onClose }) {
+function DeclarationDetail({ api, clubId, item, permissions, onClose, onChanged }) {
     const [result, setResult] = useState({ loading: true }),
         [retry, setRetry] = useState(0),
         [error, setError] = useState(''),
@@ -56,7 +58,7 @@ function DeclarationDetail({ api, clubId, item, permissions, onClose }) {
                 <div className="club-student-declaration-detail">
                     <header>
                         <h3>{record.title || item.title}</h3>
-                        <span>{declarationStatusLabel(record.status)}</span>
+                        <span>{clubDeclarationStageLabel(record)}</span>
                     </header>
                     <dl>
                         <div>
@@ -125,6 +127,16 @@ function DeclarationDetail({ api, clubId, item, permissions, onClose }) {
                     </div>
                     {!url && !record.evidenceRefs?.length && <p>Chưa có minh chứng được trả về cho bản ghi này.</p>}
                     {error && <p role="alert">{error}</p>}
+                    <ClubDeclarationActions
+                        api={api}
+                        clubId={clubId}
+                        record={record}
+                        permissions={permissions}
+                        onChanged={() => {
+                            setRetry((v) => v + 1);
+                            onChanged();
+                        }}
+                    />
                     <h3>Phản hồi & lịch sử</h3>
                     {result.data.revisions
                         ?.filter((row) => row.status?.startsWith('CLUB_'))
@@ -161,13 +173,6 @@ function DeclarationDetail({ api, clubId, item, permissions, onClose }) {
                     ) : (
                         !record.reviewNote && <p>Chưa có phản hồi xét duyệt trong dữ liệu trả về.</p>
                     )}
-                    <ClubDeclarationActions
-                        api={api}
-                        clubId={clubId}
-                        record={record}
-                        permissions={permissions}
-                        onChanged={() => setRetry((v) => v + 1)}
-                    />
                     <p className="club-student-declaration-notice">
                         Tab này dùng để xem trải nghiệm và minh chứng được cấp quyền. Tham chiếu của CLB không thay thế
                         quyết định ghi nhận Xperience Point của CTSV.
@@ -193,7 +198,6 @@ function StudentDeclarationList({ api, workspace, permissions }) {
     useEffect(() => {
         let active = true;
         setResult({ loading: true });
-        setSelected(null);
         loadClubDeclarations(api, clubId, { page, query, status, period, semester }).then(
             (data) => {
                 if (active) {
@@ -228,7 +232,7 @@ function StudentDeclarationList({ api, workspace, permissions }) {
     return (
         <WorkspaceTabLayout
             title="Trải nghiệm tự khai"
-            description="Theo dõi trải nghiệm sinh viên gắn với CLB, kiểm tra minh chứng và xem kết quả xét duyệt."
+            description="Kiểm tra minh chứng, thông qua hoặc yêu cầu bổ sung, rồi chuyển hồ sơ đủ điều kiện lên CTSV."
             action={
                 <div className="club-student-declaration-actions">
                     {permissions.manage && (
@@ -320,7 +324,7 @@ function StudentDeclarationList({ api, workspace, permissions }) {
                                     <FileCheck2 size={30} />
                                     <h2>Chưa có trải nghiệm tự khai phù hợp</h2>
                                     <p>
-                                        Chưa có hồ sơ gắn với CLB trong phạm vi được cấp quyền, hoặc không khớp bộ lọc.
+                                        Hồ sơ xuất hiện ở đây khi sinh viên chọn gửi qua CLB và khớp bộ lọc hiện tại.
                                     </p>
                                 </div>
                             ) : (
@@ -333,17 +337,27 @@ function StudentDeclarationList({ api, workspace, permissions }) {
                                     <table>
                                         <thead>
                                             <tr>
+                                                <th>Xử lý</th>
                                                 <th>Sinh viên</th>
                                                 <th>Trải nghiệm</th>
                                                 <th>Học kỳ / ngày</th>
                                                 <th>Minh chứng</th>
                                                 <th>Trạng thái</th>
-                                                <th>Chi tiết</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {rows.map((item) => (
+                                            {rows.map((item) => {
+                                                const action = clubDeclarationAction(item);
+                                                const label = action === 'REVIEW' ? 'Xét duyệt' : action === 'FORWARD' ? 'Chuyển CTSV' : 'Xem chi tiết';
+                                                return (
                                                 <tr key={item.id}>
+                                                    <td>
+                                                        <button type="button"
+                                                            className={`v2-button${action ? ' v2-button--primary' : ''}`}
+                                                            onClick={() => setSelected(item)}>
+                                                            {label}
+                                                        </button>
+                                                    </td>
                                                     <td>
                                                         <strong>{student(item)}</strong>
                                                         <small>
@@ -373,20 +387,12 @@ function StudentDeclarationList({ api, workspace, permissions }) {
                                                     </td>
                                                     <td>
                                                         <span className="club-student-declaration-status">
-                                                            {declarationStatusLabel(item.status)}
+                                                            {clubDeclarationStageLabel(item)}
                                                         </span>
                                                     </td>
-                                                    <td>
-                                                        <button
-                                                            type="button"
-                                                            className="v2-button"
-                                                            onClick={() => setSelected(item)}
-                                                        >
-                                                            Xem chi tiết
-                                                        </button>
-                                                    </td>
                                                 </tr>
-                                            ))}
+                                                );
+                                            })}
                                         </tbody>
                                     </table>
                                 </div>
@@ -422,10 +428,8 @@ function StudentDeclarationList({ api, workspace, permissions }) {
                             clubId={clubId}
                             item={selected}
                             permissions={permissions}
-                            onClose={() => {
-                                setSelected(null);
-                                setRetry((v) => v + 1);
-                            }}
+                            onChanged={() => setRetry((v) => v + 1)}
+                            onClose={() => setSelected(null)}
                         />
                     )}
                 </div>
@@ -434,7 +438,7 @@ function StudentDeclarationList({ api, workspace, permissions }) {
     );
 }
 
-export default function StudentDeclarationsTab({ manager, workspace, readOnly = false }) {
+export default function StudentDeclarationsTab({ workspace, readOnly = false }) {
     const { api, user } = useAuth();
     const [authority, setAuthority] = useState({ loading: true }),
         [retry, setRetry] = useState(0);

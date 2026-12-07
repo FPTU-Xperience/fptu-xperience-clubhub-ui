@@ -64,6 +64,15 @@
         max-width: 270px;
         overflow-wrap: anywhere;
     }
+    th:first-child,
+    td:first-child {
+        position: sticky;
+        left: 0;
+        white-space: nowrap;
+    }
+    td:first-child {
+        background: #fff;
+    }
     small {
         display: block;
         margin-top: 6px;
