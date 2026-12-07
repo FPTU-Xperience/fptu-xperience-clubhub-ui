@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { clubDeclarationAction, clubDeclarationStageLabel } from './club-declarations-data.js';
 
 export default function ClubDeclarationActions({ api, clubId, record, permissions, onChanged }) {
     const [reason, setReason] = useState(''),
@@ -8,12 +9,9 @@ export default function ClubDeclarationActions({ api, clubId, record, permission
         key = useRef({});
     const reviewConnected = typeof api.reviewClubStudentDeclaration === 'function';
     const submitConnected = typeof api.submitClubStudentDeclarationToStudentAffairs === 'function';
-    const canReview = permissions.process && reviewConnected && record.capabilities?.canClubReview === true;
-    const canSubmit =
-        permissions.process &&
-        submitConnected &&
-        record.capabilities?.canSubmitToStudentAffairs === true &&
-        record.clubReviewStatus === 'APPROVED';
+    const action = permissions.process ? clubDeclarationAction(record) : null;
+    const canReview = action === 'REVIEW' && reviewConnected;
+    const canSubmit = action === 'FORWARD' && submitConnected;
     const act = async (decision) => {
         if (
             lock.current ||
@@ -59,25 +57,14 @@ export default function ClubDeclarationActions({ api, clubId, record, permission
     };
     return (
         <section className="club-declaration-review">
-            <h3>Xét duyệt tại CLB trước khi chuyển CTSV</h3>
-            <p>
-                Trạng thái CLB:{' '}
-                {{
-                    APPROVED: 'Đã được CLB thông qua',
-                    CHANGES_REQUESTED: 'CLB yêu cầu bổ sung',
-                    PENDING: 'Chờ CLB xem xét',
-                }[record.clubReviewStatus] || 'Chưa có trạng thái xác nhận tại CLB'}
-                .
-            </p>
-            {!permissions.process ? (
-                <p>Bạn cần quyền Xử lý trải nghiệm tự khai trong CLB để thực hiện thao tác này.</p>
+            <h3>Xử lý tại CLB</h3>
+            {!canReview && !canSubmit ? (
+                <p role="status">
+                    {action ? 'Chưa kết nối được thao tác xử lý hồ sơ.' : `${clubDeclarationStageLabel(record)}. Tài khoản hiện tại chỉ có thể xem hồ sơ ở bước này.`}
+                </p>
             ) : (
                 <>
-                    {(!reviewConnected || !submitConnected) && (
-                        <p className="club-student-declaration-notice">
-                            Chưa thể duyệt tại CLB hoặc chuyển hồ sơ lên CTSV.
-                        </p>
-                    )}
+                    <p>{canReview ? 'Kiểm tra minh chứng và nhập nhận xét trước khi thông qua hoặc yêu cầu bổ sung.' : 'CLB đã thông qua. Nhập lý do chuyển để CTSV xét duyệt cuối cùng.'}</p>
                     <label>
                         Nhận xét / lý do
                         <textarea
@@ -93,12 +80,12 @@ export default function ClubDeclarationActions({ api, clubId, record, permission
                         />
                     </label>
                     <div className="club-student-declaration-actions">
-                        {permissions.process && (
+                        {canReview && (
                             <>
                                 <button
                                     type="button"
                                     className="v2-button v2-button--primary"
-                                    disabled={busy || !canReview || reason.trim().length < 5}
+                                    disabled={busy || reason.trim().length < 5}
                                     onClick={() => act('ENDORSE')}
                                 >
                                     Duyệt tại CLB
@@ -106,25 +93,24 @@ export default function ClubDeclarationActions({ api, clubId, record, permission
                                 <button
                                     type="button"
                                     className="v2-button"
-                                    disabled={busy || !canReview || reason.trim().length < 5}
+                                    disabled={busy || reason.trim().length < 5}
                                     onClick={() => act('REQUEST_CHANGES')}
                                 >
                                     Yêu cầu bổ sung
                                 </button>
                             </>
                         )}
-                        {permissions.process && (
+                        {canSubmit && (
                             <button
                                 type="button"
                                 className="v2-button v2-button--primary"
-                                disabled={busy || !canSubmit || reason.trim().length < 5}
+                                disabled={busy || reason.trim().length < 5}
                                 onClick={() => act('SUBMIT')}
                             >
                                 Chuyển lên CTSV
                             </button>
                         )}
                     </div>
-                    <p>Chỉ chuyển khi CLB đã thông qua. CTSV xét duyệt cuối cùng để ghi nhận Xperience Point.</p>
                 </>
             )}
             {error && <p role="alert">{error}</p>}
