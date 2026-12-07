@@ -25,14 +25,13 @@ export default function NotificationPopover({ status, data = [], retry, onClose,
                 <div className="v2-notice-title"><Bell size={19} aria-hidden="true" /><h2 id="v2-notice-title">Thông báo</h2></div>
                 <button ref={closeRef} className="v2-notice-close" type="button" onClick={onClose} aria-label="Đóng thông báo"><X size={18} /></button>
             </header>
-            <div className="v2-notice-toolbar">
-                <p>Thông báo gần đây</p>
-                {!legacy && unreadCount > 0 && <button className="v2-notice-refresh" type="button" disabled={mutation?.busy || loading}
+            {(status === 'populated' || status === 'empty') && <div className="v2-notice-toolbar">
+                {!legacy && unreadCount > 0 && <button className="v2-notice-refresh" type="button" disabled={mutation?.busy}
                     onClick={() => void markRead(null)}>Đọc tất cả</button>}
-                {(status === 'populated' || status === 'empty') && <button className="v2-notice-refresh" type="button" onClick={retry}>
+                <button className="v2-notice-refresh" type="button" onClick={retry}>
                     <RefreshCw size={14} aria-hidden="true" /><span>Làm mới</span>
-                </button>}
-            </div>
+                </button>
+            </div>}
             {refreshError && <p role="status" className="v2-notice-refresh-error">Chưa thể làm mới thông báo.</p>}
             {mutation?.error && <p role="alert" className="v2-notice-state">{mutation.error}</p>}
             <div className="v2-notice-body" aria-busy={loading} tabIndex={0} aria-label="Nội dung thông báo">

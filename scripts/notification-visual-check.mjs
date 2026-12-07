@@ -21,6 +21,7 @@ try {
             await page.goto(`${baseUrl}/tests/fixtures/notifications.html?state=${state}`);
             const panel = page.getByRole('dialog', { name: 'Thông báo' });
             await panel.waitFor();
+            assert.equal(await panel.getByText('Thông báo gần đây', { exact: true }).count(), 0);
             const rect = await panel.boundingBox();
             assert.ok(rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= width + 1 && rect.y + rect.height <= 801, 'Panel stays inside viewport');
             const heading = await panel.locator('h2').evaluate(el => ({ size: parseFloat(getComputedStyle(el).fontSize), transform: getComputedStyle(el).textTransform }));
