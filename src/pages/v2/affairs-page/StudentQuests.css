@@ -1,0 +1,35 @@
+.campus-quests header {
+    margin-bottom: 1.5rem;
+}
+.campus-quest-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+    gap: 1rem;
+}
+.campus-quest-grid article {
+    border: 1px solid var(--v2-border, #e2e8f0);
+    border-radius: 1rem;
+    padding: 1.25rem;
+    background: var(--v2-surface, #fff);
+    overflow-wrap: anywhere;
+}
+.campus-quest-grid h2 {
+    margin-top: 0;
+    font-size: 1.2rem;
+}
+.campus-quest-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+.campus-quests > header h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.3; font-weight: 700; margin: 0 0 16px; }
+.campus-quests > header p { max-width: 72ch; line-height: 1.7; margin: 0 0 20px; color: var(--v2-muted, #64748b); }
+.campus-quest-grid article { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.campus-quest-grid article :is(h2, p) { margin: 0; line-height: 1.6; }
+.campus-quest-grid article > button { margin-top: auto; align-self: flex-start; }
+.campus-quests .v2-button { min-height: 44px; padding: 10px 16px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-weight: 600; background: #fff; cursor: pointer; }
+.campus-quests .v2-button.primary { color: #fff; background: #c2410c; border-color: #c2410c; }
+.campus-quests .v2-button:disabled { opacity: .6; cursor: default; }
+.campus-quests :is(button, a):focus-visible { outline: 2px solid #f97316; outline-offset: 3px; }
+@media (max-width: 600px) { .campus-quest-grid article { padding: 20px; } }

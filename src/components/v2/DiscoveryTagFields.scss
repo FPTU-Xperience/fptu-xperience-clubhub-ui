@@ -1,0 +1,69 @@
+.v2-discovery-tag-fields {
+    margin-block: 1rem;
+    min-width: 0;
+    margin-inline: 0;
+    border: 1px solid var(--v2-line, #e2e8f0);
+    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+
+    legend {
+        padding-inline: 0.25rem;
+        font-weight: 600;
+    }
+
+    .v2-discovery-tag-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+        gap: 0.5rem;
+        margin-block: 0 0.75rem;
+    }
+
+    .v2-discovery-tag-options label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .v2-discovery-tag-input {
+        display: grid;
+        gap: 0.25rem;
+        margin-block: 0.5rem;
+    }
+
+    .v2-discovery-tag-hint {
+        color: var(--v2-muted, #64748b);
+    }
+}
+
+.v2-discovery-tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-block: 0.5rem;
+}
+
+.v2-discovery-tag-section {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--v2-line, #dfe7f1);
+
+    h3 {
+        margin: 0 0 0.625rem;
+        font-size: 1rem;
+    }
+
+    .v2-discovery-tag-list {
+        margin: 0;
+    }
+}
+
+.v2-discovery-tag-section,
+.v2-discovery-tag-preview {
+    .v2-discovery-pill {
+        max-width: 100%;
+        padding: 4px 10px;
+        font-size: 0.75rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}

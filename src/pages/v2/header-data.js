@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { watchNotificationInbox } from '../../services/notification-stream.js';
 
 const firstDefined = (...values) => values.find((value) => value !== undefined && value !== null);
 const MAX_HEADER_NOTIFICATIONS = 6;
 
 export function mapHeaderNotification(raw = {}) {
+    if (!raw || typeof raw !== 'object') return null;
     const id = firstDefined(raw.id, raw.notificationId);
     if (id === undefined || id === null || id === '') return null;
     return {
@@ -12,6 +14,9 @@ export function mapHeaderNotification(raw = {}) {
         message: String(firstDefined(raw.message, raw.content, '')),
         createdAt: String(firstDefined(raw.createdAtUtc, raw.createdAt, raw.createdOn, '')),
         isRead: Boolean(firstDefined(raw.isRead, false)),
+        ...(typeof raw.targetPath === 'string' &&
+            /^\/(?:activit(?:y|ies)\/[1-9]\d*|club\/[1-9]\d*|reports\/[1-9]\d*|personal-experience|my-clubs(?:\?section=(?:applications|nominations))?)$/.test(raw.targetPath)
+            ? { targetPath: raw.targetPath } : {}),
     };
 }
 
@@ -56,46 +61,98 @@ export function createHeaderRequestGate() {
     };
 }
 
+// Share an in-flight preload across StrictMode and rail remounts. Cache only briefly.
+const notificationRequests = new WeakMap();
+export function loadHeaderNotifications(api, sessionKey, refresh = false) {
+    if (typeof api?.getNotificationInbox !== 'function' && typeof api?.getNotifications !== 'function')
+        return Promise.reject({ status: 404 });
+    let cache = notificationRequests.get(api);
+    if (!cache) { cache = new Map(); notificationRequests.set(api, cache); }
+    const existing = cache.get(sessionKey);
+    if (existing && (!refresh || existing.pending) && (existing.pending || Date.now() - existing.createdAt < 30000)) return existing.promise;
+    const entry = { pending: true, createdAt: Date.now() };
+    entry.promise = Promise.resolve().then(() => typeof api.getNotificationInbox === 'function'
+        ? api.getNotificationInbox(sessionKey) : api.getNotifications(false)).finally(() => { entry.pending = false; });
+    cache.set(sessionKey, entry);
+    entry.promise.catch(() => { if (cache.get(sessionKey) === entry) cache.delete(sessionKey); });
+    return entry.promise;
+}
+
 export function useHeaderNotifications(api, sessionKey) {
-    const gateRef = useRef(null);
-    if (!gateRef.current) gateRef.current = createHeaderRequestGate();
     const [isOpen, setIsOpen] = useState(false);
-    const [version, setVersion] = useState(0);
     const [result, setResult] = useState({ status: 'idle', data: [], error: null });
+    const [mutation, setMutation] = useState(null);
+    const actionInFlight = useRef(null);
+    const refreshRef = useRef(null);
 
     useEffect(() => {
-        gateRef.current.invalidate();
         setIsOpen(false);
-        setResult({ status: 'idle', data: [], error: null });
-    }, [sessionKey]);
-
-    useEffect(() => {
-        if (!isOpen || !sessionKey) return undefined;
-        const request = gateRef.current.next(sessionKey);
-        setResult({ status: 'loading', data: [], error: null });
-        Promise.resolve()
-            .then(() => {
-                if (typeof api?.getNotifications !== 'function') {
-                    return Promise.reject({ status: 404 });
-                }
-                return api.getNotifications(false);
-            })
-            .then((value) => {
-                if (!gateRef.current.isCurrent(request, sessionKey)) return;
+        if (!sessionKey) return undefined;
+        let active = true;
+        let loading = false;
+        let queued = false;
+        setResult({ sessionKey, status: 'loading', data: [], error: null });
+        const reload = async (force = true) => {
+            if (loading) { queued = true; return; }
+            loading = true;
+            try {
+                const value = await loadHeaderNotifications(api, sessionKey, force);
+                if (!active) return;
+                if (!Array.isArray(value) && ![value?.items, value?.content, value?.data].some(Array.isArray))
+                    throw new Error('Invalid notification inbox response');
                 const data = selectHeaderNotifications(value);
-                setResult({ status: data.length ? 'populated' : 'empty', data, error: null });
-            })
-            .catch((error) => {
-                if (!gateRef.current.isCurrent(request, sessionKey)) return;
-                setResult({ status: classifyHeaderNotificationError(error), data: [], error });
-            });
-        return () => gateRef.current.invalidate();
-    }, [api, isOpen, sessionKey, version]);
+                const unreadCount = Number.isSafeInteger(value?.unreadCount) && value.unreadCount >= 0
+                    ? value.unreadCount : unwrapHeaderNotifications(value).filter((row) => row && !row.isRead).length;
+                setResult({ sessionKey, status: data.length ? 'populated' : 'empty', data, unreadCount, legacy: value?.legacy });
+            } catch (error) {
+                if (!active) return;
+                const status = classifyHeaderNotificationError(error);
+                setResult((previous) => status === 'error' && (previous.status === 'populated' || previous.status === 'empty')
+                    ? { ...previous, refreshError: true } : { sessionKey, status, data: [], error });
+            } finally {
+                loading = false;
+                if (active && queued) {
+                    queued = false;
+                    void reload();
+                }
+            }
+        };
+        refreshRef.current = reload;
+        void reload(false);
+        const stop = typeof api?.openNotificationStream === 'function'
+            ? watchNotificationInbox((signal) => api.openNotificationStream(signal), reload) : undefined;
+        return () => {
+            active = false;
+            refreshRef.current = null;
+            actionInFlight.current = null;
+            stop?.();
+        };
+    }, [api, sessionKey]);
 
     const open = useCallback(() => setIsOpen(true), []);
     const close = useCallback(() => setIsOpen(false), []);
-    const retry = useCallback(() => setVersion((current) => current + 1), []);
-    const unreadCount = useMemo(() => result.data.filter((item) => !item.isRead).length, [result.data]);
+    const retry = useCallback(() => { void refreshRef.current?.(); }, []);
+    const current = result.sessionKey === sessionKey ? result : { status: sessionKey ? 'loading' : 'unauthorized', data: [], error: null };
+    const markRead = async (id) => {
+        if (actionInFlight.current?.sessionKey === sessionKey || current.legacy) return;
+        const operation = { sessionKey };
+        actionInFlight.current = operation;
+        setMutation({ sessionKey, busy: true });
+        try {
+            await api.markInboxRead(id);
+            notificationRequests.get(api)?.delete(sessionKey);
+            if (actionInFlight.current === operation) retry();
+        } catch {
+            if (actionInFlight.current === operation)
+                setMutation({ sessionKey, error: 'Không thể cập nhật trạng thái đã đọc. Vui lòng thử lại.' });
+        } finally {
+            if (actionInFlight.current === operation) {
+                actionInFlight.current = null;
+                setMutation((value) => value?.sessionKey === sessionKey ? { ...value, busy: false } : value);
+            }
+        }
+    };
 
-    return { ...result, isOpen, open, close, retry, unreadCount };
+    return { ...current, isOpen, open, close, retry, unreadCount: current.unreadCount ?? 0,
+        markRead, mutation: mutation?.sessionKey === sessionKey ? mutation : null };
 }

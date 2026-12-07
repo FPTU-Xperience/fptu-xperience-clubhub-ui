@@ -1,15 +1,226 @@
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { mapActivityFeedItem, useActivityFeed } from '../activity-data';
+import { activityWorkspacePath } from '../../../services/activity-club-navigation';
+import StudentActivityActions from '../../../components/v2/activity-detail/StudentActivityActions';
+import { useMyClubSelection, useMyApprovedMemberships } from '../my-clubs-data';
+import { useEffect, useState } from 'react';
+import { Link, useParams, useLocation } from 'react-router-dom';
+import { useActivityDetail } from '../activity-data';
+import { isActivityPublic } from '../activity-publication';
+import { useClubDirectory } from '../discover-data';
 import PageState from '../../../components/v2/PageState';
-import './ActivitiesPage.scss';
+import ActivityProfileLayout, { ActivityOverview } from '../../../components/v2/activity-detail/ActivityProfileLayout';
+import ActivityResources from '../../../components/v2/activity-detail/ActivityResources';
+import ActivityAttendance from '../../../components/v2/activity-detail/ActivityAttendance';
+import { publicActivityResources } from '../../../components/v2/activity-detail/activity-resources-data';
+import '../../../components/v2/activity-card/ActivityCard.scss';
 import './ActivityDetailPage.scss';
-import '../../../components/v2/activity-detail/ActivityDetail.scss';
+import ClubNavigationLinks from '../../../components/v2/common/ClubNavigationLinks';
+import PublicShareButton from '../../../components/v2/common/PublicShareButton';
+import ActivityStaffingPanel from '../../../components/v2/activity-detail/ActivityStaffingPanel';
+import StudentSessionSources from '../../../components/v2/activity-detail/StudentSessionSources';
+import ActivityRecap from '../../../components/v2/activity-detail/ActivityRecap';
+import ActivityContest, { useActivityContest } from '../../../components/v2/activity-detail/ActivityContest';
+import ActivityRewards from '../../../components/v2/activity-detail/ActivityRewards';
+import { useDiscoveryInteraction } from '../../../services/discovery-interactions';
+import { useAuth } from '../../../context/AuthContext';
+import { isAffairsViewer, getAdminSectionUrl } from '../affairs-access';
+import { ArrowUpRight } from 'lucide-react';
+
+const tabs = [
+    ['overview', 'Tổng quan'],
+    ['rewards', 'Phần thưởng'],
+    ['documents', 'Tài liệu'],
+    ['media', 'Media'],
+    ['assignments', 'Phân công'],
+    ['recruitment', 'Tuyển dụng'],
+    ['attendance', 'Điểm danh của tôi'],
+];
+export function PublicActivityProfile({
+    activity,
+    clubCode,
+    sessionKey,
+    api,
+    onChanged,
+    workspaceRead = false,
+    activeTab,
+    onTabChange,
+    refreshing = false,
+    observation = false,
+    managementAction,
+    shareAction,
+}) {
+    const contest = useActivityContest(api, activity.id, sessionKey);
+    const [localTab, setLocalTab] = useState('overview');
+    const tab = activeTab ?? localTab;
+    const setTab = onTabChange ?? setLocalTab;
+    const resources = workspaceRead || observation ? activity.resources : publicActivityResources(activity.resources);
+    const membership = useMyClubSelection(api, sessionKey);
+    const approvedMemberships = useMyApprovedMemberships(api, sessionKey);
+    const workspacePath =
+        activityWorkspacePath(activity.clubId, membership, approvedMemberships) ||
+        (observation && clubCode ? `/ctsv/clubs/${encodeURIComponent(clubCode)}/workspace` : null);
+    const clubLink = <ClubNavigationLinks clubCode={clubCode} workspacePath={workspacePath} />;
+    const campusActivity = !activity.clubId;
+    const showRecap = activity.status === 'COMPLETED' &&
+        (tab === 'recap' || (campusActivity && activity.isRegistered));
+    const interaction = useDiscoveryInteraction(
+        workspaceRead || observation ? null : api,
+        'activity',
+        activity.id,
+        activity.discoveryTags?.length > 0,
+    );
+    const baseTabs = tabs.filter(
+        ([id]) =>
+            (!campusActivity || !['assignments', 'recruitment'].includes(id)) &&
+            (!observation || !['attendance', 'assignments', 'recruitment'].includes(id)),
+    );
+    const availableTabs = contest.data?.enabled ? [...baseTabs, ['contest', 'Bảng xếp hạng']] : baseTabs;
+    return (
+        <ActivityProfileLayout
+            activity={activity}
+            identityRef={interaction.ref}
+            tabs={showRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs}
+            tab={tab}
+            onTabChange={setTab}
+            actions={
+                <>
+                    {clubLink}
+                    {managementAction}
+                    {shareAction}
+                </>
+            }
+            registrationActions={
+                !observation && (
+                    <StudentActivityActions
+                        api={api}
+                        activity={activity}
+                        onChanged={onChanged}
+                        disabled={refreshing}
+                        compact
+                    />
+                )
+            }
+        >
+            {refreshing ? (
+                <PageState status="loading" />
+            ) : (
+                <>
+                    {tab === 'overview' && <ActivityOverview activity={activity} clubLink={clubLink} />}
+                    {tab === 'rewards' && <ActivityRewards key={`${sessionKey}:${activity.id}`} api={api} activity={activity} contest={contest} />}
+                    {tab === 'contest' && contest.data?.enabled && (
+                        <ActivityContest
+                            api={api}
+                            activityId={activity.id}
+                            clubId={activity.clubId}
+                            contest={contest}
+                            onShowRewards={() => setTab('rewards')}
+                        />
+                    )}
+                    {tab === 'recap' && (showRecap ? <ActivityRecap api={api} activityId={activity.id} />
+                        : <PageState status="empty" title="Tổng kết chưa mở" description="Có thể xem tổng kết khi hoạt động đã hoàn thành." />)}
+                    {tab === 'documents' && <ActivityResources resources={resources} kind="DOCUMENT" />}
+                    {tab === 'media' && <ActivityResources resources={resources} kind="MEDIA" />}
+                    {['media', 'documents'].includes(tab) && activity.resourceAvailability !== 'AVAILABLE' && (
+                        <p role="status">Chưa tải được nguồn tài nguyên hoặc bạn chưa có quyền xem.</p>
+                    )}
+                    {['assignments', 'recruitment'].includes(tab) && (
+                        <ActivityStaffingPanel
+                            key={`${sessionKey}:${activity.id}:${tab}`}
+                            activityId={activity.id}
+                            mode={tab}
+                        />
+                    )}
+                    {tab === 'attendance' && (
+                        <div className="v2-activity-profile-panel">
+                            <ActivityAttendance
+                                key={`${sessionKey}:${activity.id}`}
+                                activity={activity}
+                                manager={false}
+                            />
+                            <StudentSessionSources
+                                key={`sessions:${sessionKey}:${activity.id}`}
+                                api={api}
+                                activityId={activity.id}
+                                onChanged={onChanged}
+                            />
+                        </div>
+                    )}
+                </>
+            )}
+        </ActivityProfileLayout>
+    );
+}
 
 export default function ActivityDetailPage({ api, sessionKey }) {
     const { activityId } = useParams();
-    const location = useLocation(); const result = useActivityFeed(api, sessionKey);
-    const activity = mapActivityFeedItem(location.state?.activity || {}) || result.data?.find((item) => item.id === activityId);
-    if (!activity && result.status !== 'populated') return <div className="v2-public-content"><PageState status={result.status} onRetry={result.retry}/></div>;
-    if (!activity) return <div className="v2-public-content v2-activities-page"><h1>Không tìm thấy hoạt động</h1><Link className="v2-button" to="/v2/activities">Quay lại hoạt động</Link></div>;
-    return <div className="v2-public-content v2-activities-page v2-activity-detail-page"><Link className="v2-text-link" to="/v2/activities">← Quay lại hoạt động</Link><section><span className="v2-activity-pill">{activity.status === 'LIVE' ? 'Đang diễn ra' : 'Sắp diễn ra'}</span><h1>{activity.title}</h1><p className="v2-activity-description">{activity.description}</p><div className="v2-activity-facts"><span>{activity.startTime ? new Date(activity.startTime).toLocaleString('vi-VN') : 'Đang cập nhật thời gian'}</span><span>{activity.location || 'Địa điểm đang cập nhật'}</span></div><aside className="v2-activity-prepare"><h3>Bạn cần chuẩn bị gì?</h3><p>Đến trước 10 phút, mang thẻ sinh viên và tinh thần sẵn sàng trải nghiệm.</p></aside><Link className="v2-button" to={`/v2/clubs/${activity.clubId}`}>Xem CLB</Link></section></div>;
+    const location = useLocation();
+    useEffect(() => {
+        window.scrollTo({ top: 0 });
+    }, [activityId]);
+    const { user } = useAuth();
+    const observation = isAffairsViewer(user);
+    const fromAffairs = observation && new URLSearchParams(location.search).get('from') === 'ctsv';
+    const [selection, setSelection] = useState({ activityId, tab: 'overview' });
+    const params = new URLSearchParams(location.search);
+    const requestedTab = params.get('tab');
+    const linkedTab = requestedTab === 'rewards' || requestedTab === 'recap' || (requestedTab === 'attendance' && !observation)
+        ? requestedTab : 'overview';
+    params.delete('tab');
+    const backSearch = params.size ? `?${params}` : '';
+    const tab = selection.activityId === activityId && selection.locationKey === location.key ? selection.tab : linkedTab;
+    const result = useActivityDetail(api, sessionKey, activityId, !observation, tab, observation);
+    const activity =
+        result.data && observation && result.data.publicationStatus === 'DRAFT'
+            ? { ...result.data, status: 'DRAFT' }
+            : result.data;
+    const directory = useClubDirectory(api, sessionKey);
+    const clubCode =
+        directory.data?.find((club) => String(club.id) === String(activity?.clubId))?.code || activity?.clubCode || '';
+    const adminUrl =
+        observation &&
+        activity &&
+        getAdminSectionUrl(
+            `/ctsv/activities?view=${!activity.clubId ? 'school' : 'club'}&activity=${encodeURIComponent(activity.id)}`,
+            { override: import.meta.env.VITE_ADMIN_APP_URL, development: import.meta.env.DEV },
+        );
+    const managementAction = adminUrl && (
+        <a className="v2-button affairs-admin-button" href={adminUrl} target="_blank" rel="noopener noreferrer">
+            Quản lý ở Admin <ArrowUpRight size={17} aria-hidden="true" />
+        </a>
+    );
+    return (
+        <div className="v2-public-content v2-activity-detail-page">
+            <Link className="v2-text-link" to={fromAffairs ? '/ctsv/activities' : `/activities${backSearch}`}>
+                ← Quay lại {fromAffairs ? 'hoạt động cấp trường' : 'hoạt động'}
+            </Link>
+            {activity && !observation && !isActivityPublic(activity) ? (
+                <PageState
+                    status="not-found"
+                    title="Hoạt động chưa công khai"
+                    description="Hoạt động này chưa được xuất bản hoặc đã được ẩn."
+                />
+            ) : activity ? (
+                <PublicActivityProfile
+                    key={`${sessionKey}:${activity.id}`}
+                    activity={activity}
+                    clubCode={clubCode}
+                    observation={observation}
+                    managementAction={managementAction}
+                    shareAction={isActivityPublic(activity) && <PublicShareButton kind="activity" id={activity.id} />}
+                    sessionKey={sessionKey}
+                    api={api}
+                    activeTab={tab}
+                    onTabChange={(next) => setSelection({ activityId, locationKey: location.key, tab: next })}
+                    refreshing={result.status === 'loading'}
+                    onChanged={result.retry}
+                />
+            ) : (
+                <PageState
+                    status={result.status}
+                    onRetry={result.retry}
+                    title={result.status === 'not-found' ? 'Không tìm thấy hoạt động' : undefined}
+                    description={result.status === 'not-found' ? 'Hoạt động không tồn tại hoặc đã bị xóa.' : undefined}
+                />
+            )}
+        </div>
+    );
 }

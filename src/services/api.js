@@ -1,10 +1,52 @@
 import { formatErrorMessage, vi } from '../locales/vi';
+import { putImageWithIntent, validateImageUpload } from './media-upload';
+import { selectionFromClubAccess } from './my-clubs-adapter';
+import { publishPublicMediaSaved } from './public-media-sync';
+import { createEntityMediaStore } from './entity-media-store.js';
+import { confirmedImageAttachment } from './media-attachment.js';
+import { createSessionClient } from './session-client.js';
+import { verifyBrowserLogin } from './browser-session.js';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:7000').replace(/\/+$/, '');
+export const session = createSessionClient({ baseUrl: API_BASE_URL });
 
 class ApiService {
+    getClubStudentDeclarationAccess(clubId) {
+        return this.request(`/api/v1/declarations/clubs/${encodeURIComponent(clubId)}/access`);
+    }
+
+    reviewClubStudentDeclaration(clubId, id, payload, key) {
+        return this.request(
+            `/api/v1/declarations/clubs/${encodeURIComponent(clubId)}/${encodeURIComponent(id)}/club-review`,
+            {
+                method: 'POST',
+                headers: { 'Idempotency-Key': key },
+                body: JSON.stringify(payload),
+            },
+        );
+    }
+
+    submitClubStudentDeclarationToStudentAffairs(clubId, id, payload, key) {
+        return this.request(
+            `/api/v1/declarations/clubs/${encodeURIComponent(clubId)}/${encodeURIComponent(id)}/forward`,
+            {
+                method: 'POST',
+                headers: { 'Idempotency-Key': key },
+                body: JSON.stringify(payload),
+            },
+        );
+    }
+
     constructor() {
         this.baseUrl = API_BASE_URL;
+        this.media = createEntityMediaStore();
+        let sessionId = session.read()?.id;
+        session.subscribe((record) => {
+            if (record?.id !== sessionId) {
+                this.media.reset();
+                sessionId = record?.id;
+            }
+        });
     }
 
     buildUrl(endpoint) {
@@ -16,7 +58,7 @@ class ApiService {
     }
 
     getToken() {
-        return localStorage.getItem('accessToken');
+        return session.read()?.accessToken || null;
     }
 
     setToken(token) {
@@ -28,8 +70,8 @@ class ApiService {
     }
 
     clearTokens() {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+        this.media.reset();
+        session.clear();
     }
 
     async parseResponse(response) {
@@ -42,7 +84,7 @@ class ApiService {
     }
 
     async getErrorMessage(response, { isAuthRequest = false } = {}) {
-        const payload = await this.parseResponse(response).catch(() => null);
+        const payload = await this.parseResponse(response.clone()).catch(() => null);
         if (payload?.message) {
             return formatErrorMessage(payload.message, vi.errors.server);
         }
@@ -74,7 +116,7 @@ class ApiService {
         const token = this.getToken();
 
         const headers = {
-            'Content-Type': 'application/json',
+            ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
             ...options.headers,
         };
 
@@ -82,12 +124,17 @@ class ApiService {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
-        const response = await fetch(url, {
-            ...options,
-            headers,
-        });
+        const anonymous = ['/api/auth/google', '/api/auth/email-login', '/api/auth/sso/redeem'].includes(endpoint);
+        const response = await session.authFetch(
+            url,
+            {
+                ...options,
+                headers,
+            },
+            { anonymous },
+        );
 
-        if (endpoint === '/api/auth/google' || endpoint === '/api/auth/dev-login') {
+        if (endpoint === '/api/auth/google' || endpoint === '/api/auth/email-login') {
             if (!response.ok) {
                 const authError = new Error(await this.getErrorMessage(response, { isAuthRequest: true }));
                 authError.status = response.status;
@@ -95,28 +142,16 @@ class ApiService {
             }
         }
 
-        if (response.status === 401) {
-            // Try to refresh token
-            const refreshToken = localStorage.getItem('refreshToken');
-            if (refreshToken) {
-                const newToken = await this.refresh(refreshToken);
-                if (newToken) {
-                    headers['Authorization'] = `Bearer ${newToken}`;
-                    const retryResponse = await fetch(url, { ...options, headers });
-                    if (retryResponse.ok) {
-                        return this.parseResponse(retryResponse);
-                    }
-                }
-            }
-            // Clear tokens and redirect to login
-            this.clearTokens();
-            window.location.href = '/login';
-            throw new Error(vi.errors.unauthorized);
-        }
-
         if (!response.ok) {
+            const problem = await response
+                .clone()
+                .json()
+                .catch(() => null);
             const requestError = new Error(await this.getErrorMessage(response));
             requestError.status = response.status;
+            if (typeof problem?.code === 'string') requestError.code = problem.code;
+            requestError.errors = problem?.errors;
+            requestError.traceId = problem?.traceId;
             throw requestError;
         }
 
@@ -124,63 +159,38 @@ class ApiService {
     }
 
     // Auth endpoints
-    async login(email) {
-        const data = await this.request('/api/auth/dev-login', {
-            method: 'POST',
-            body: JSON.stringify({ email: (email || '').trim() }),
+    async login(email, password) {
+        return session.authenticate(async () => {
+            const version = session.version();
+            const data = await this.request('/api/auth/email-login', {
+                method: 'POST',
+                body: JSON.stringify({ email: (email || '').trim(), password }),
+            });
+            this.media.reset();
+            session.acceptLogin(await verifyBrowserLogin(session, data), version);
+            return data;
         });
-        this.setToken(data.accessToken);
-        if (data.refreshToken) {
-            this.setRefreshToken(data.refreshToken);
-        }
-        return data;
     }
 
     async loginWithGoogle(credential) {
-        const data = await this.request('/api/auth/google', {
-            method: 'POST',
-            body: JSON.stringify({ credential }),
+        return session.authenticate(async () => {
+            const version = session.version();
+            const data = await this.request('/api/auth/google', {
+                method: 'POST',
+                body: JSON.stringify({ credential }),
+            });
+            this.media.reset();
+            session.acceptLogin(await verifyBrowserLogin(session, data), version);
+            return data;
         });
-        this.setToken(data.accessToken);
-        if (data.refreshToken) {
-            this.setRefreshToken(data.refreshToken);
-        }
-        return data;
     }
     async refresh(refreshToken) {
-        try {
-            const response = await fetch(this.buildUrl('/api/auth/refresh'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ refreshToken }),
-            });
-            if (response.ok) {
-                const data = await response.json();
-                this.setToken(data.accessToken);
-                if (data.refreshToken) {
-                    this.setRefreshToken(data.refreshToken);
-                }
-                return data.accessToken;
-            }
-        } catch (e) {
-            console.error('Refresh failed:', e);
-        }
-        return null;
+        return session.refresh();
     }
 
     async logout() {
-        try {
-            const refreshToken = localStorage.getItem('refreshToken');
-            if (refreshToken) {
-                await this.request('/api/auth/logout', {
-                    method: 'POST',
-                    body: JSON.stringify({ refreshToken }),
-                });
-            }
-        } catch (e) {
-            // Ignore logout errors
-        }
-        this.clearTokens();
+        this.media.reset();
+        await session.logout();
     }
 
     // User administration endpoints
@@ -189,6 +199,101 @@ class ApiService {
             Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''),
         ).toString();
         return this.request(`/api/users${query ? `?${query}` : ''}`);
+    }
+
+    async getCurrentUser() {
+        return this.request('/api/users/me');
+    }
+
+    async getMyProfile() {
+        return this.request('/api/users/me/profile');
+    }
+
+    async updateMyProfile(data) {
+        return this.request('/api/users/me/profile', { method: 'PATCH', body: JSON.stringify(data) });
+    }
+
+    async getMyExperienceSummary(params = {}) {
+        return this.request(`/api/users/me/experience-summary?${new URLSearchParams(params)}`);
+    }
+
+    async getMyRadar(params = {}) {
+        const { semesterId, ...query } = params;
+        if (semesterId) query.semester = semesterId;
+        return this.request(`/api/v1/declarations/me/radar?${new URLSearchParams(query)}`);
+    }
+
+    async getMyContributions(params = {}) {
+        return this.request(`/api/users/me/contributions?${new URLSearchParams(params)}`);
+    }
+
+    async uploadPrivateEvidence(file, key) {
+        if (
+            !file ||
+            !['application/pdf', 'image/png', 'image/jpeg'].includes(file.type) ||
+            file.size <= 0 ||
+            file.size > 10 * 1024 * 1024
+        )
+            throw new Error('Minh chứng phải là PDF, PNG hoặc JPG, tối đa 10 MB.');
+        const form = new FormData();
+        form.append('file', file);
+        return this.request('/api/contributions/evidence', {
+            method: 'POST',
+            headers: { 'Idempotency-Key': key },
+            body: form,
+        });
+    }
+
+    async downloadPrivateEvidence(id) {
+        const response = await fetch(this.buildUrl(`/api/contributions/evidence/${encodeURIComponent(id)}/download`), {
+            headers: { Authorization: `Bearer ${this.getToken()}` },
+        });
+        if (!response.ok) throw new Error(await this.getErrorMessage(response));
+        const blob = await response.blob(),
+            url = URL.createObjectURL(blob);
+        const extension = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg' }[blob.type] || 'bin';
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `evidence-${id}.${extension}`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async getMyExperienceLedger(params = {}) {
+        return this.request(`/api/users/me/experience-ledger?${new URLSearchParams(params)}`);
+    }
+
+    async getMyActivityHistory(params = {}) {
+        return this.request(`/api/users/me/activity-history?${new URLSearchParams(params)}`);
+    }
+
+    async getStudentActivities(params = {}) {
+        return this.readMedia('activity', `/api/v2/activities/feed?${new URLSearchParams(params)}`);
+    }
+
+    async getStudentActivity(id) {
+        return this.readMedia('activity', `/api/v2/activities/${encodeURIComponent(id)}`);
+    }
+
+    async getRecommendedActivities() {
+        return this.request('/api/v2/recommendations/activities?limit=6');
+    }
+
+    async downloadClubExperienceReport(id) {
+        const response = await fetch(this.buildUrl(`/api/club-experience-reports/${encodeURIComponent(id)}/download`), {
+            headers: { Authorization: `Bearer ${this.getToken()}` },
+        });
+        if (!response.ok) throw new Error(await this.getErrorMessage(response));
+        const url = URL.createObjectURL(await response.blob());
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `experience-${id}.pdf`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     async createUser(data) {
@@ -215,11 +320,92 @@ class ApiService {
 
     // Club endpoints
     async getClubs() {
-        return this.request('/api/clubs?active=true');
+        return this.readMedia('club', '/api/clubs?active=true');
     }
 
     async getClub(id) {
-        return this.request(`/api/clubs/${id}`);
+        return this.readMedia('club', `/api/clubs/${id}`);
+    }
+
+    async readMedia(kind, endpoint) {
+        const ticket = this.media.ticket();
+        return this.media.ingest(kind, await this.request(endpoint), ticket);
+    }
+
+    acknowledgeMedia(kind, id, fields, response, ticket = this.media.ticket()) {
+        if (ticket.generation !== this.media.ticket().generation) return response;
+        this.media.commit(kind, id, { ...fields, ...(response || {}) });
+        publishPublicMediaSaved(kind, id);
+        return response;
+    }
+
+    async updateClub(id, data) {
+        const ticket = this.media.ticket();
+        const updated = await this.request(`/api/clubs/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: JSON.stringify(data),
+        });
+        return this.acknowledgeMedia('club', id, data, updated, ticket);
+    }
+
+    async uploadPublicImage(file, kind, ownerId = '') {
+        validateImageUpload(file);
+        const intent = await this.request('/api/media/upload-intents', {
+            method: 'POST',
+            body: JSON.stringify({
+                kind,
+                ...(ownerId ? { ownerId: String(ownerId) } : {}),
+                contentType: file.type,
+                sizeBytes: file.size,
+            }),
+        });
+        return putImageWithIntent(file, intent, {
+            bucketName: import.meta.env.VITE_R2_BUCKET_NAME,
+            s3Endpoint: import.meta.env.VITE_R2_S3_ENDPOINT,
+            publicBaseUrl: import.meta.env.VITE_R2_PUBLIC_BASE_URL,
+        });
+    }
+
+    async updateClubPublicImages(clubId, images) {
+        const ticket = this.media.ticket();
+        const updated = await this.request(`/api/clubs/${encodeURIComponent(clubId)}/public-images`, {
+            method: 'PUT',
+            body: JSON.stringify(images),
+        });
+        confirmedImageAttachment(updated, images);
+        return this.acknowledgeMedia('club', clubId, images, updated, ticket);
+    }
+
+    // Manager public profile uses the version returned by GET /clubs/{id}.
+    async updateClubPublicProfile(clubId, fields) {
+        return this.request(`/api/clubs/${encodeURIComponent(clubId)}/public-profile`, {
+            method: 'PATCH',
+            body: JSON.stringify(fields),
+        });
+    }
+
+    async updateActivityDiscoveryTags(activityId, tagSelection, expectedVersion) {
+        return this.request(`/api/activities/${encodeURIComponent(activityId)}/discovery-tags`, {
+            method: 'PUT',
+            body: JSON.stringify({ tagSelection, expectedVersion }),
+        });
+    }
+
+    async recordDiscoveryInteraction(event) {
+        return this.request('/api/v2/recommendations/interactions', {
+            method: 'POST',
+            body: JSON.stringify(event),
+        });
+    }
+
+    async updateActivityCoverImage(activityId, coverImageUrl, expectedVersion) {
+        const ticket = this.media.ticket();
+        const updated = await this.request(`/api/activities/${encodeURIComponent(activityId)}/cover-image`, {
+            method: 'PUT',
+            body: JSON.stringify({ coverImageUrl, expectedVersion }),
+        });
+        confirmedImageAttachment(updated, { coverImageUrl });
+        return this.acknowledgeMedia('activity', activityId, { coverImageUrl }, updated, ticket);
     }
 
     async deleteClub(id) {
@@ -232,12 +418,28 @@ class ApiService {
         return this.request('/api/clubs/me/memberships');
     }
 
+    async getMyClubSelection() {
+        const [access, clubs] = await Promise.all([this.getMyClubAccess(), this.getClubs()]);
+        return selectionFromClubAccess(access, clubs);
+    }
+
+    async getMyMembershipApplications() {
+        return this.request('/api/clubs/me/membership-applications');
+    }
+
+    async withdrawMyMembershipApplication(applicationId) {
+        return this.request(`/api/clubs/me/membership-applications/${encodeURIComponent(applicationId)}/withdraw`, {
+            method: 'POST',
+            headers: { 'Idempotency-Key': crypto.randomUUID() },
+        });
+    }
+
     async getMyClubAccess() {
         return this.request('/api/clubs/me/access');
     }
 
     async getManagedClubs() {
-        return this.request('/api/clubs/me/managed');
+        return this.readMedia('club', '/api/clubs/me/managed');
     }
 
     async joinClub(clubId, request) {
@@ -255,16 +457,18 @@ class ApiService {
         return this.request('/api/clubs/applications/me');
     }
 
-    async createClubApplication(data) {
+    async createClubApplication(data, key) {
         return this.request('/api/clubs/applications', {
             method: 'POST',
+            ...(key ? { headers: { 'Idempotency-Key': key } } : {}),
             body: JSON.stringify(data),
         });
     }
 
-    async updateClubApplication(id, data) {
+    async updateClubApplication(id, data, key) {
         return this.request(`/api/clubs/applications/${id}`, {
             method: 'PUT',
+            ...(key ? { headers: { 'Idempotency-Key': key } } : {}),
             body: JSON.stringify(data),
         });
     }
@@ -315,15 +519,47 @@ class ApiService {
         return this.request(`/api/clubs/${clubId}/members${query ? `?${query}` : ''}`);
     }
 
+    // Requires a manager-scoped semester roster endpoint; never use the admin user directory.
+    async searchEligibleClubMembers(clubId, params) {
+        const query = new URLSearchParams(params).toString();
+        return this.request(`/api/clubs/${encodeURIComponent(clubId)}/eligible-members?${query}`);
+    }
+
+    async inviteClubMember(clubId, student, semesterId, expectedRosterVersion) {
+        return this.request(`/api/clubs/${encodeURIComponent(clubId)}/members`, {
+            method: 'POST',
+            body: JSON.stringify({
+                userId: Number(student.userId),
+                fullName: student.fullName,
+                role: 'CLUB_MEMBER',
+                semesterId,
+                ...(expectedRosterVersion ? { expectedRosterVersion } : {}),
+            }),
+        });
+    }
+
     async getClubMember(clubId, memberId, params = { historyPage: 1, historyPageSize: 20 }) {
         const query = new URLSearchParams(params).toString();
         return this.request(`/api/clubs/${clubId}/members/${memberId}?${query}`);
+    }
+
+    async updateClubMemberProfile(clubId, memberId, data) {
+        return this.request(`/api/clubs/${encodeURIComponent(clubId)}/members/${encodeURIComponent(memberId)}`, {
+            method: 'PUT',
+            body: JSON.stringify(data),
+        });
     }
 
     async assignClubTreasurer(clubId, memberUserId, memberName) {
         return this.request(`/api/clubs/${clubId}/treasurers`, {
             method: 'POST',
             body: JSON.stringify({ memberUserId, memberName }),
+        });
+    }
+
+    async removeClubTreasurer(membershipId) {
+        return this.request(`/api/clubs/memberships/${encodeURIComponent(membershipId)}/member`, {
+            method: 'POST',
         });
     }
 
@@ -342,7 +578,7 @@ class ApiService {
     }
 
     async getReportingDeadlines() {
-        return this.request('/api/reporting-deadlines');
+        return this.request('/api/deadlines/me');
     }
 
     async createReport(data) {
@@ -357,6 +593,10 @@ class ApiService {
             method: 'PUT',
             body: JSON.stringify(data),
         });
+    }
+
+    async archiveReport(id) {
+        return this.request(`/api/reports/${encodeURIComponent(id)}`, { method: 'DELETE' });
     }
 
     async submitReport(id) {
@@ -392,7 +632,7 @@ class ApiService {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
-        const response = await fetch(url, {
+        const response = await session.authFetch(url, {
             method: 'POST',
             headers,
             body: formData,
@@ -416,7 +656,7 @@ class ApiService {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
-        const response = await fetch(url, {
+        const response = await session.authFetch(url, {
             method: 'PUT',
             headers,
             body: formData,
@@ -444,7 +684,7 @@ class ApiService {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
-        const response = await fetch(url, {
+        const response = await session.authFetch(url, {
             method: 'GET',
             headers,
         });
@@ -495,28 +735,182 @@ class ApiService {
         document.body.removeChild(a);
     }
 
+    async downloadReportAttachment(reportId, attachmentId, fileName) {
+        const url = this.buildUrl(
+            `/api/reports/${encodeURIComponent(reportId)}/attachments/${encodeURIComponent(attachmentId)}/download`,
+        );
+        const token = this.getToken();
+        const response = await session.authFetch(url, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!response.ok) {
+            const downloadError = new Error(await this.getErrorMessage(response));
+            downloadError.status = response.status;
+            throw downloadError;
+        }
+        const objectUrl = window.URL.createObjectURL(await response.blob());
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = fileName || `attachment-${attachmentId}`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.URL.revokeObjectURL(objectUrl);
+    }
+
+    async uploadReportAttachment(reportId, file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        const token = this.getToken();
+        const response = await session.authFetch(
+            this.buildUrl(`/api/reports/${encodeURIComponent(reportId)}/attachments/upload`),
+            {
+                method: 'POST',
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+                body: formData,
+            },
+        );
+        if (!response.ok) {
+            const uploadError = new Error(await this.getErrorMessage(response));
+            uploadError.status = response.status;
+            throw uploadError;
+        }
+        return this.parseResponse(response);
+    }
+
+    async uploadContributionEvidence(file, key) {
+        const form = new FormData();
+        form.append('file', file);
+        const token = this.getToken();
+        const response = await session.authFetch(this.buildUrl('/api/contributions/evidence'), {
+            method: 'POST',
+            headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Idempotency-Key': key },
+            body: form,
+        });
+        if (!response.ok) {
+            const issue = new Error(await this.getErrorMessage(response));
+            issue.status = response.status;
+            throw issue;
+        }
+        return this.parseResponse(response);
+    }
+
+    async activityResourceBlob(path) {
+        if (!/^\/api\/activities\/\d+\/resources\/[a-f0-9-]{36}\/download$/i.test(path)) throw new Error('Đường dẫn tài nguyên không hợp lệ.');
+        const response = await session.authFetch(this.buildUrl(path), {
+            headers: this.getToken() ? { Authorization: `Bearer ${this.getToken()}` } : {},
+        });
+        if (!response.ok) throw new Error(await this.getErrorMessage(response));
+        return response.blob();
+    }
+
+    async downloadContributionEvidence(id, name = 'minh-chung') {
+        const token = this.getToken();
+        const response = await session.authFetch(
+            this.buildUrl(`/api/contributions/evidence/${encodeURIComponent(id)}/download`),
+            {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+            },
+        );
+        if (!response.ok) throw new Error(await this.getErrorMessage(response));
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    async deleteReportAttachment(reportId, attachmentId) {
+        return this.request(
+            `/api/reports/${encodeURIComponent(reportId)}/attachments/${encodeURIComponent(attachmentId)}`,
+            {
+                method: 'DELETE',
+            },
+        );
+    }
+
     // Activity endpoints
-    async getActivities(clubId) {
-        const query = clubId ? `?clubId=${clubId}` : '';
-        return this.request(`/api/activities${query}`);
+    async getActivities(clubId, params = {}) {
+        const hasClubId = clubId !== undefined && clubId !== null && clubId !== '';
+        const numericClubId = Number(clubId);
+        if (hasClubId && (!Number.isSafeInteger(numericClubId) || numericClubId <= 0)) {
+            throw new TypeError('Activity clubId must be a positive numeric club ID.');
+        }
+        const filters = new URLSearchParams(
+            Object.entries(params).filter(([, value]) => value != null && value !== ''),
+        );
+        if (hasClubId) filters.set('clubId', String(numericClubId));
+        const query = filters.size ? `?${filters}` : '';
+        return this.readMedia('activity', `/api/activities${query}`);
     }
 
     async getActivity(id) {
-        return this.request(`/api/activities/${id}`);
+        return this.readMedia('activity', `/api/activities/${id}`);
+    }
+
+    // Proposed action/Xperience Point application contract; never fall back to direct activity creation.
+    async getActivityApplication(id) {
+        return this.request(`/api/activity-applications/${encodeURIComponent(id)}`);
+    }
+
+    async createActivityApplication(data, idempotencyKey) {
+        return this.request('/api/activity-applications', {
+            method: 'POST',
+            headers: { 'Idempotency-Key': idempotencyKey },
+            body: JSON.stringify(data),
+        });
+    }
+
+    async updateActivityApplication(id, data, idempotencyKey) {
+        return this.request(`/api/activity-applications/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            headers: { 'Idempotency-Key': idempotencyKey },
+            body: JSON.stringify(data),
+        });
+    }
+
+    async submitActivityApplication(id, data, idempotencyKey) {
+        return this.request(`/api/activity-applications/${encodeURIComponent(id)}/submit`, {
+            method: 'POST',
+            headers: { 'Idempotency-Key': idempotencyKey },
+            body: JSON.stringify(data),
+        });
     }
 
     async createActivity(data) {
-        return this.request('/api/activities', {
+        const ticket = this.media.ticket();
+        const created = await this.request('/api/activities', {
             method: 'POST',
+            body: JSON.stringify(data),
+        });
+        if (created?.id) this.acknowledgeMedia('activity', created.id, data, created, ticket);
+        return created;
+    }
+
+    async updateActivity(activityId, data, idempotencyKey) {
+        const ticket = this.media.ticket();
+        const updated = await this.request(`/api/activities/${activityId}`, {
+            method: 'PUT',
+            ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+            body: JSON.stringify(data),
+        });
+        return this.acknowledgeMedia('activity', activityId, data, updated, ticket);
+    }
+
+    // Provisional publication contract. Approval must create the workspace record unpublished.
+    async setActivityPublication(activityId, data, idempotencyKey) {
+        return this.request(`/api/activities/${encodeURIComponent(activityId)}/publication`, {
+            method: 'PATCH',
+            headers: { 'Idempotency-Key': idempotencyKey },
             body: JSON.stringify(data),
         });
     }
 
-    async updateActivity(activityId, data) {
-        return this.request(`/api/activities/${activityId}`, {
-            method: 'PUT',
-            body: JSON.stringify(data),
-        });
+    async cancelActivity(activityId) {
+        return this.request(`/api/activities/${encodeURIComponent(activityId)}`, { method: 'DELETE' });
     }
 
     async checkInActivity(activityId) {
@@ -528,10 +922,10 @@ class ApiService {
         return this.request(`/api/activities/${activityId}/my-attendance?${query}`);
     }
 
-    async registerParticipant(activityId, userId, fullName) {
+    async registerParticipant(activityId, userId = null) {
         return this.request(`/api/activities/${activityId}/participants`, {
             method: 'POST',
-            body: JSON.stringify({ userId, fullName }),
+            body: JSON.stringify({ userId, fullName: null }),
         });
     }
 
@@ -615,6 +1009,13 @@ class ApiService {
         });
     }
 
+    async rejectSettlement(settlementId, note) {
+        return this.request(`/api/finance/settlements/${encodeURIComponent(settlementId)}/reject`, {
+            method: 'POST',
+            body: JSON.stringify({ note }),
+        });
+    }
+
     async getFinanceTransactions(clubId) {
         const query = clubId ? `?clubId=${clubId}` : '';
         return this.request(`/api/finance/transactions${query}`);
@@ -668,7 +1069,7 @@ class ApiService {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
-        const response = await fetch(url, {
+        const response = await session.authFetch(url, {
             method: 'GET',
             headers,
         });
@@ -732,7 +1133,7 @@ class ApiService {
             headers.Authorization = `Bearer ${token}`;
         }
 
-        const response = await fetch(url, { headers });
+        const response = await session.authFetch(url, { headers });
 
         // Log safe diagnostics
         console.log('[Preview] GET', url);
@@ -791,6 +1192,27 @@ class ApiService {
     async getNotifications(unreadOnly = false) {
         const query = unreadOnly ? '?unreadOnly=true' : '';
         return this.request(`/api/notifications${query}`);
+    }
+
+    async getNotificationInbox(userId) {
+        try {
+            return await this.request('/api/notifications/inbox', { cache: 'no-store' });
+        } catch (error) {
+            if (![404, 405].includes(error?.status) || !/^[1-9]\d*$/.test(String(userId))) throw error;
+            const items = await this.request(`/api/notifications?recipientUserId=${userId}`, { cache: 'no-store' });
+            return { items, legacy: true };
+        }
+    }
+
+    openNotificationStream(signal) {
+        return session.authFetch(this.buildUrl('/api/notifications/inbox/stream'), {
+            headers: { Accept: 'text/event-stream' }, cache: 'no-store', signal,
+        });
+    }
+
+    async markInboxRead(id) {
+        const suffix = id == null ? 'read-all' : `${encodeURIComponent(id)}/read`;
+        return this.request(`/api/notifications/inbox/${suffix}`, { method: 'PUT' });
     }
 
     async markNotificationRead(id) {

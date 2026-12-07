@@ -1,0 +1,46 @@
+import { questPages } from './student-quests.js';
+
+export async function loadCampusRewards(api, manage, campusCode, semester) {
+    const rows = [];
+    for (let page = 1; page <= 1000; page++) {
+        const query = new URLSearchParams({
+            page: String(page),
+            pageSize: '100',
+            ...(manage ? { manage: 'true' } : {}),
+            ...(campusCode ? { campusCode } : {}),
+            ...(semester ? { semester } : {}),
+        });
+        const value = await api.request(`/api/campus-rewards?${query}`);
+        if (
+            !Array.isArray(value?.items) ||
+            value.page !== page ||
+            !Number.isInteger(value.totalPages) ||
+            value.items.some(
+                (x) => !x.id || !x.label || !Array.isArray(x.grants) || x.canClaim !== false || x.autoAward !== true,
+            )
+        )
+            throw new Error('Danh mục quà chưa có dữ liệu hợp lệ.');
+        rows.push(...value.items);
+        if (page >= value.totalPages) return rows;
+    }
+    throw new Error('Danh mục quà vượt giới hạn tải.');
+}
+
+export async function loadActivityCampusRewards(api, activityId, semester) {
+    const rows = (await loadCampusRewards(api, false, null, semester))
+        .filter((reward) => reward.status === 'PUBLISHED');
+    const direct = rows.filter((reward) => String(reward.activityId) === String(activityId)
+        && ['ACTIVITY_ATTENDANCE', 'CONTEST_RANK'].includes(reward.condition));
+    const questRewards = rows.filter((reward) => reward.condition === 'QUEST_COMPLETED' && reward.questId);
+    if (!questRewards.length) return { rewards: direct };
+    try {
+        const query = new URLSearchParams({ recommended: 'false', status: 'published', ...(semester ? { semester } : {}) });
+        const quests = await questPages(api, `/api/v1/quests?${query}`);
+        const linked = new Map(quests.filter((quest) => quest.eligibleActivityIds?.some((id) => String(id) === String(activityId)))
+            .map((quest) => [quest.id, quest.title]));
+        return { rewards: [...direct, ...questRewards.filter((reward) => linked.has(reward.questId))
+            .map((reward) => ({ ...reward, questTitle: linked.get(reward.questId) }))] };
+    } catch {
+        return { rewards: direct, questUnavailable: true };
+    }
+}

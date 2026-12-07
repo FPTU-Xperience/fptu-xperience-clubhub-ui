@@ -1,14 +1,45 @@
-import { useState } from 'react';
-import { ArrowRight, CalendarCheck, Check, GraduationCap } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, GraduationCap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { INTERESTS, MAJORS, MIN_INTERESTS, saveOnboarding } from '../../../pages/v2/onboarding';
+import { INTERESTS, MIN_INTERESTS, saveOnboarding, onboardingAutofill } from '../../../pages/v2/onboarding';
+import { formatBirthDate, parseBirthDate } from '../../../pages/v2/profile-date';
+import OnboardingProfileFields from './OnboardingProfileFields';
+import OnboardingAutofill from './OnboardingAutofill';
+import GuidedHelp from '../../guided-help/GuidedHelp';
+import { onboardingGuidePlan } from '../../guided-help/guide-plans';
+import '../../../pages/v2/V2Access.scss';
+import './StudentOnboarding.scss';
 
-export default function StudentOnboarding({ user, onComplete }) {
+export default function StudentOnboarding({ user, snapshot, api, onComplete, onReload }) {
     const navigate = useNavigate();
-    const [major, setMajor] = useState('');
-    const [interests, setInterests] = useState([]);
-    const [syncTimetable, setSyncTimetable] = useState(true);
+    const initialProfile = snapshot;
+    const academicAutofill = onboardingAutofill(user, snapshot);
+    const [busy, setBusy] = useState(false);
+    const [step, setStep] = useState(1);
+    const [draft, setDraft] = useState(() => ({
+        ...academicAutofill,
+        ...initialProfile.personal,
+        major: initialProfile.academic?.major || '',
+        dateOfBirth: formatBirthDate(initialProfile.personal.dateOfBirth),
+    }));
+    const [interests, setInterests] = useState(() =>
+        initialProfile.profile.interests.map((label) => INTERESTS.find((item) => item.label === label)?.id || label),
+    );
     const [error, setError] = useState('');
+    const headingRef = useRef(null);
+    const stepLabels = ['THÔNG TIN TỪ EMAIL', 'HỒ SƠ SINH VIÊN', 'SỞ THÍCH'];
+    const updateDraft = (name, value) => {
+        setDraft((current) => ({
+            ...current,
+            [name]: value,
+        }));
+        setError('');
+    };
+
+    useEffect(() => {
+        headingRef.current?.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+    }, [step]);
 
     const toggleInterest = (id) => {
         setError('');
@@ -17,31 +48,59 @@ export default function StudentOnboarding({ user, onComplete }) {
         );
     };
 
-    const submit = (event) => {
+    const submit = async (event) => {
         event.preventDefault();
+        if (busy) return;
+        setError('');
         try {
-            onComplete(saveOnboarding(user, { major, interests, syncTimetable }));
-            navigate('/v2', { replace: true });
+            if (step === 1) {
+                setStep(2);
+                return;
+            }
+            const dateOfBirth = parseBirthDate(draft.dateOfBirth);
+            if (step === 2) {
+                setStep(3);
+                return;
+            }
+            setBusy(true);
+            const saved = await saveOnboarding(
+                user,
+                {
+                    major: draft.major,
+                    interests,
+                    personal: { dateOfBirth, phoneNumber: draft.phoneNumber, address: draft.address },
+                },
+                snapshot,
+                api,
+            );
+            onComplete(saved);
+            navigate('/', { replace: true });
         } catch (saveError) {
             setError(saveError.message);
+            if (saveError.status === 409) setError('Hồ sơ đã thay đổi. Tải lại để xem dữ liệu mới trước khi lưu.');
+        } finally {
+            setBusy(false);
         }
     };
 
     return (
-        <div className="dx-app dx-access-page">
-            <header className="dx-onboarding-header">
-                <a className="dx-brand" href="/v2">
+        <div className="v2-access-shell v2-access-page v2-student-onboarding">
+            <header className="v2-onboarding-header">
+                <a className="v2-access-brand" href="/">
                     <img src="/fptux.png" alt="" />
                     <span>
-                        clubhub<span className="dx-brand-dot">.</span>
+                        clubhub<span className="v2-access-brand-dot">.</span>
                     </span>
                 </a>
-                <span>BƯỚC 1 / 1 · CÁ NHÂN HÓA</span>
+                <div className="v2-onboarding-header-tools">
+                    <span>BƯỚC {step} / 3 · {stepLabels[step - 1]}</span>
+                    <GuidedHelp inline plan={onboardingGuidePlan(step)} routeKey={`onboarding:${step}`} accountKey={user.id} disabled={busy} />
+                </div>
             </header>
-            <main className="dx-onboarding-shell">
-                <section className="dx-onboarding-intro">
-                    <span className="dx-onboarding-number">01</span>
-                    <span className="dx-eyebrow">
+            <main className="v2-onboarding-shell">
+                <section className="v2-onboarding-intro">
+                    <span className="v2-onboarding-number">0{step}</span>
+                    <span className="v2-access-eyebrow">
                         CHÀO {user.name?.split(' ').slice(-1)[0]?.toUpperCase() || 'BẠN'}
                     </span>
                     <h1>
@@ -49,81 +108,119 @@ export default function StudentOnboarding({ user, onComplete }) {
                         <br />
                         <em>muốn bắt đầu?</em>
                     </h1>
-                    <p>Cho ClubHub biết một chút về bạn để ưu tiên những cộng đồng và hoạt động phù hợp.</p>
-                    <div className="dx-onboarding-benefit">
+                    <p>Hoàn thiện hồ sơ và chọn những điều bạn quan tâm để bắt đầu hành trình cùng ClubHub.</p>
+                    <div className="v2-onboarding-benefit">
                         <GraduationCap size={20} />
                         <span>
-                            <strong>Gợi ý dành riêng cho bạn</strong>
-                            <small>Bạn luôn có thể thay đổi sở thích sau.</small>
+                            <strong>Một lần nhập, một hồ sơ thống nhất</strong>
+                            <small>Thông tin sẽ được lưu vào hồ sơ. Bạn có thể chỉnh sửa bất cứ lúc nào.</small>
                         </span>
                     </div>
                 </section>
-                <form className="dx-onboarding-form" onSubmit={submit}>
-                    <label className="dx-field">
-                        <span>Chuyên ngành của bạn</span>
-                        <select value={major} onChange={(event) => setMajor(event.target.value)}>
-                            <option value="">Chọn chuyên ngành</option>
-                            {MAJORS.map((item) => (
-                                <option key={item}>{item}</option>
+                <form className="v2-onboarding-form" onSubmit={submit} aria-busy={busy}>
+                    <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+                        <nav className="v2-onboarding-steps" aria-label="Tiến trình onboarding">
+                            {['Email', 'Hồ sơ', 'Sở thích'].map((label, index) => (
+                                <span key={label} aria-current={step === index + 1 ? 'step' : undefined}>
+                                    <b>{index + 1}</b>
+                                    {label}
+                                </span>
                             ))}
-                        </select>
-                    </label>
-                    <fieldset>
-                        <legend>Bạn quan tâm điều gì?</legend>
-                        <p>
-                            Chọn ít nhất {MIN_INTERESTS} lĩnh vực · Đã chọn {interests.length}
+                        </nav>
+                        <h2 ref={headingRef} tabIndex="-1">
+                            {step === 1
+                                ? 'Thông tin từ email của bạn'
+                                : step === 2
+                                  ? 'Làm quen với bạn'
+                                  : 'Bạn quan tâm điều gì?'}
+                        </h2>
+                        <p className="v2-onboarding-description">
+                            {step === 1
+                                ? 'Kiểm tra campus và mã sinh viên để bắt đầu.'
+                                : step === 2
+                                  ? 'Chuyên ngành là bắt buộc. Những thông tin còn lại có thể bổ sung sau.'
+                                  : `Chọn ít nhất ${MIN_INTERESTS} lĩnh vực. Sở thích sẽ xuất hiện trong hồ sơ của bạn.`}
                         </p>
-                        <div className="dx-interest-grid">
-                            {INTERESTS.map((interest) => {
-                                const selected = interests.includes(interest.id);
-                                return (
-                                    <button
-                                        key={interest.id}
-                                        type="button"
-                                        className={selected ? 'selected' : ''}
-                                        aria-pressed={selected}
-                                        onClick={() => toggleInterest(interest.id)}
-                                    >
-                                        <span>
-                                            {selected && <Check size={14} />}
-                                            {interest.label}
-                                        </span>
-                                        <small>{interest.description}</small>
-                                    </button>
-                                );
-                            })}
+                        {step === 1 ? (
+                            <OnboardingAutofill email={user?.email} draft={academicAutofill} academic={snapshot.academic} />
+                        ) : step === 2 ? (
+                            <OnboardingProfileFields draft={draft} onChange={updateDraft} />
+                        ) : (
+                            <fieldset className="v2-onboarding-interests" aria-label="Sở thích">
+                                <p aria-live="polite">Đã chọn {interests.length} lĩnh vực</p>
+                                <div className="v2-access-interest-grid">
+                                    {INTERESTS.map((interest) => {
+                                        const selected = interests.includes(interest.id);
+                                        return (
+                                            <button
+                                                key={interest.id}
+                                                type="button"
+                                                className={selected ? 'selected' : ''}
+                                                aria-pressed={selected}
+                                                onClick={() => toggleInterest(interest.id)}
+                                            >
+                                                <span>
+                                                    {selected && <Check size={14} />}
+                                                    {interest.label}
+                                                </span>
+                                                <small>{interest.description}</small>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                {interests.filter((id) => !INTERESTS.some((item) => item.id === id)).length > 0 && (
+                                    <div className="v2-onboarding-custom-interests">
+                                        <p>Sở thích đã thêm trong hồ sơ</p>
+                                        {interests
+                                            .filter((id) => !INTERESTS.some((item) => item.id === id))
+                                            .map((label) => (
+                                                <button
+                                                    type="button"
+                                                    key={label}
+                                                    onClick={() => toggleInterest(label)}
+                                                    aria-label={`Bỏ sở thích ${label}`}
+                                                >
+                                                    {label} ×
+                                                </button>
+                                            ))}
+                                    </div>
+                                )}
+                            </fieldset>
+                        )}
+                        {error && (
+                            <p className="v2-access-form-error" role="alert">
+                                {error}
+                            </p>
+                        )}
+                        {error && (
+                            <button type="button" className="v2-button" onClick={onReload}>
+                                Tải lại hồ sơ
+                            </button>
+                        )}
+                        <div className="v2-onboarding-actions">
+                            {step > 1 ? (
+                                <button
+                                    className="v2-access-button"
+                                    type="button"
+                                    onClick={() => {
+                                        setStep((current) => current - 1);
+                                        setError('');
+                                    }}
+                                >
+                                    <ArrowLeft size={16} /> Quay lại
+                                </button>
+                            ) : null}
+                            <button
+                                className="v2-access-button primary"
+                                type="submit"
+                                disabled={
+                                    (step > 1 && !draft.major) || (step === 3 && interests.length < MIN_INTERESTS)
+                                }
+                            >
+                                {step < 3 ? 'Tiếp tục' : 'Hoàn tất và khám phá'} <ArrowRight size={17} />
+                            </button>
                         </div>
                     </fieldset>
-                    <label className="dx-sync-option">
-                        <input
-                            type="checkbox"
-                            checked={syncTimetable}
-                            onChange={(event) => setSyncTimetable(event.target.checked)}
-                        />
-                        <CalendarCheck size={21} />
-                        <span>
-                            <strong>Đồng bộ thời khóa biểu</strong>
-                            <small>Ưu tiên hoạt động không trùng lịch học.</small>
-                        </span>
-                    </label>
-                    {error && (
-                        <p className="dx-form-error" role="alert">
-                            {error}
-                        </p>
-                    )}
-                    <div className="dx-onboarding-actions">
-                        <span>
-                            {major ? 'Đã chọn chuyên ngành' : 'Chưa chọn chuyên ngành'} · {interests.length}/
-                            {MIN_INTERESTS} sở thích
-                        </span>
-                        <button
-                            className="dx-button primary"
-                            type="submit"
-                            disabled={!major || interests.length < MIN_INTERESTS}
-                        >
-                            Hoàn tất và khám phá <ArrowRight size={17} />
-                        </button>
-                    </div>
                 </form>
             </main>
         </div>

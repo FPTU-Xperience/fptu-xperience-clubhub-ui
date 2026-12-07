@@ -1,60 +1,149 @@
-import { useMemo, useState } from 'react';
+import DirectoryPagination from '../../../components/v2/directory-pagination/DirectoryPagination';
+import { useListQuery } from '../use-list-query';
+import { useMemo } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import { SearchField } from '../../../components/v2/DiscoveryLayout';
-import '../../../components/v2/directory-filter/DirectoryFilters.scss';
+import DirectoryFilterSelect from '../../../components/v2/directory-filter/DirectoryFilterSelect';
+import ActiveDirectoryFilters from '../../../components/v2/directory-filter/ActiveDirectoryFilters';
 import ActivityCard from '../../../components/v2/activity-card/ActivityCard';
-import ActivityDetail from '../../../components/v2/activity-detail/ActivityDetail';
-import { filterActivityFeed, useActivityFeed } from '../activity-data';
+import { DiscoveryTagFilter } from '../../../components/v2/DiscoveryTagFields';
+import { ACTIVITY_TAG_CATEGORIES, discoveryTagLabel } from '../../../services/discovery-tags';
+import DirectoryFilterPanel from '../../../components/v2/directory-filter/DirectoryFilterPanel';
+import { refineActivityDirectory } from '../directory-options';
+import StudentQuests from '../affairs-page/StudentQuests';
+import { filterActivityFeed, useActivityFeed, useRecommendedActivities } from '../activity-data';
 import './ActivitiesPage.scss';
-const filters = [
-    ['ALL', 'Tất cả'],
+
+const statusFilters = [
+    ['ALL', 'Tất cả trạng thái'],
     ['UPCOMING', 'Sắp diễn ra'],
     ['LIVE', 'Đang diễn ra'],
 ];
+const categoryFilters = [['ALL', 'Tất cả thể loại'], ...ACTIVITY_TAG_CATEGORIES];
+const defaultFilters = { query: '', category: 'ALL', status: 'ALL', tag: '', scope: 'all', organizer: '', registration: 'all', from: '', to: '', sort: 'recommended' };
+const scopeFilters = [['all', 'Tất cả hoạt động'], ['campus', 'Hoạt động cấp trường'], ['club', 'Hoạt động CLB'], ['internal', 'Nội bộ CLB']];
+
 export default function ActivitiesPage({ api, sessionKey }) {
-    const result = useActivityFeed(api, sessionKey);
-    const [query, setQuery] = useState('');
-    const [status, setStatus] = useState('ALL');
-    const [selected, setSelected] = useState(null);
-    const items = useMemo(() => filterActivityFeed(result.data || [], query, status), [result.data, query, status]);
+    const [params, setParams] = useSearchParams();
+    const quests = params.get('view') === 'quests';
+    const changeView = (showQuests) => {
+        const next = new URLSearchParams(params);
+        if (showQuests) next.set('view', 'quests');
+        else {
+            next.delete('view');
+            next.delete('quest');
+        }
+        setParams(next);
+    };
     return (
         <div className="v2-public-content v2-activities-page">
-            <header>
-                <h1>Tất cả hoạt động sắp tới</h1>
-                <p>Những hoạt động đang diễn ra và sắp tới.</p>
+            <header className="v2-page-heading">
+                <h1 className="v2-page-heading-title">Tất cả hoạt động sắp tới</h1>
             </header>
-            <div className="v2-filter-bar">
-                <div className="v2-tabs" role="group" aria-label="Trạng thái hoạt động">
-                    {filters.map(([value, label]) => (
-                        <button
-                            key={value}
-                            type="button"
-                            aria-pressed={status === value}
-                            className={status === value ? 'active' : ''}
-                            onClick={() => setStatus(value)}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
-                <SearchField value={query} onChange={setQuery} placeholder="Tìm hoạt động..." />
-            </div>
+            <nav className="v2-tabs" aria-label="Nội dung Hoạt động">
+                <button type="button" className={!quests ? 'active' : ''} aria-pressed={!quests} onClick={() => changeView(false)}>Hoạt động</button>
+                <button type="button" className={quests ? 'active' : ''} aria-pressed={quests} onClick={() => changeView(true)}>Nhiệm vụ</button>
+            </nav>
+            {quests ? <StudentQuests key={sessionKey} api={api} sessionKey={sessionKey} questId={params.get('quest')} /> :
+                <ActivityDirectory api={api} sessionKey={sessionKey} />}
+        </div>
+    );
+}
+
+function ActivityDirectory({ api, sessionKey }) {
+    const [list, setList] = useListQuery({ ...defaultFilters, page: 1 });
+    const { query, status, page, scope } = list;
+    const legacyCategory = ACTIVITY_TAG_CATEGORIES.find(([code]) => list.tag === `activity-category:${code}`)?.[0];
+    const category = list.category === 'ALL' && legacyCategory ? legacyCategory : list.category;
+    const tag = legacyCategory ? '' : list.tag;
+    const result = useActivityFeed(api, sessionKey);
+    const recommendations = useRecommendedActivities(api, sessionKey);
+    const navigate = useNavigate();
+    const items = useMemo(
+        () => refineActivityDirectory(
+            filterActivityFeed(result.data || [], query, status, tag, category),
+            list,
+            recommendations.data.map(({ activity }) => activity.id),
+        ),
+        [result.data, recommendations.data, query, status, tag, category, scope, list.organizer, list.registration, list.from, list.to, list.sort],
+    );
+    const organizers = useMemo(() => [...new Map((result.data || []).filter((row) => row.clubId)
+        .map((row) => [row.clubId, row.clubName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'vi')), [result.data]);
+    const invalidRange = Boolean(list.from && list.to && list.from > list.to);
+    const totalPages = Math.max(1, Math.ceil(items.length / 12));
+    const currentPage = Math.min(page, totalPages);
+    const pageItems = items.slice((currentPage - 1) * 12, currentPage * 12);
+    const activeFilters = [
+        query && { key: 'query', label: `Tìm kiếm: ${query}`, onRemove: () => setList('query', '') },
+        category !== 'ALL' && { key: 'category', label: categoryFilters.find(([value]) => value === category)?.[1] ?? category,
+            onRemove: () => setList({ category: 'ALL', tag }) },
+        status !== 'ALL' && { key: 'status', label: statusFilters.find(([value]) => value === status)?.[1] ?? status,
+            onRemove: () => setList('status', 'ALL') },
+        scope !== 'all' && { key: 'scope', label: scopeFilters.find(([value]) => value === scope)?.[1], onRemove: () => setList({ scope: 'all', organizer: '' }) },
+        list.organizer && { key: 'organizer', label: organizers.find(([id]) => id === list.organizer)?.[1] || 'CLB đã chọn', onRemove: () => setList('organizer', '') },
+        list.registration !== 'all' && { key: 'registration', label: list.registration === 'open' ? 'Có thể đăng ký' : 'Đã đăng ký', onRemove: () => setList('registration', 'all') },
+        list.from && { key: 'from', label: `Từ ngày: ${list.from}`, onRemove: () => setList('from', '') },
+        list.to && { key: 'to', label: `Đến ngày: ${list.to}`, onRemove: () => setList('to', '') },
+        tag && { key: 'tag', label: discoveryTagLabel(result.data || [], tag), onRemove: () => setList('tag', '') },
+    ].filter(Boolean);
+    return (
+        <>
+            <DirectoryFilterPanel active={activeFilters.length > 0 || list.sort !== defaultFilters.sort} onReset={() => setList(defaultFilters)}
+                search={<SearchField value={query} onChange={(value) => setList('query', value)} placeholder="Tên hoạt động, địa điểm hoặc CLB…" />}
+                advancedActive={Boolean(tag || list.organizer || list.registration !== 'all' || list.from || list.to || list.sort !== 'recommended')}
+                advanced={<>
+                <DiscoveryTagFilter items={result.data || []} value={tag}
+                    onChange={(value) => setList({ category, tag: value })} />
+                {scope !== 'campus' && <DirectoryFilterSelect label="CLB tổ chức" value={list.organizer}
+                    options={[["", "Tất cả CLB"], ...organizers]} onChange={(value) => setList({ organizer: value, scope: value && scope === 'all' ? 'club' : scope })} />}
+                <DirectoryFilterSelect label="Đăng ký tham gia" value={list.registration}
+                    options={[["all", "Tất cả hoạt động"], ["open", "Có thể đăng ký"], ["joined", "Đã đăng ký"]]}
+                    onChange={(value) => setList('registration', value)} />
+                <label className="v2-directory-filter-select"><span>Từ ngày (giờ Việt Nam)</span>
+                    <input type="date" value={list.from} max={list.to || undefined} onChange={(event) => setList('from', event.target.value)} /></label>
+                <label className="v2-directory-filter-select"><span>Đến ngày (giờ Việt Nam)</span>
+                    <input type="date" value={list.to} min={list.from || undefined} onChange={(event) => setList('to', event.target.value)} /></label>
+                <DirectoryFilterSelect label="Sắp xếp" value={list.sort}
+                    options={[["recommended", "Đề xuất cho bạn"], ["soonest", "Diễn ra gần nhất"], ["latest", "Diễn ra xa nhất"]]}
+                    onChange={(value) => setList('sort', value)} />
+                </>}>
+                <DirectoryFilterSelect label="Thể loại hoạt động" value={category} options={categoryFilters}
+                    onChange={(value) => setList({ category: value, tag })} />
+                <DirectoryFilterSelect label="Trạng thái hoạt động" value={status} options={statusFilters}
+                    onChange={(value) => setList('status', value)} />
+                <DirectoryFilterSelect label="Phạm vi hoạt động" value={scope} options={scopeFilters}
+                    onChange={(value) => setList({ scope: value, organizer: '' })} />
+            </DirectoryFilterPanel>
+            {invalidRange && <p className="v2-directory-warning" role="alert">Ngày kết thúc cần bằng hoặc sau ngày bắt đầu.</p>}
+            <ActiveDirectoryFilters filters={activeFilters} onReset={() => setList(defaultFilters)} />
             {result.status === 'populated' ? (
                 <>
+                    <p className="v2-event-result-count" role="status">
+                        {items.length} hoạt động{activeFilters.length ? ' phù hợp' : ' để khám phá'}
+                    </p>
                     {items.length ? (
-                        <div className="v2-activity-list">
-                            {items.map((item) => (
-                                <ActivityCard key={item.id} activity={item} onOpen={setSelected} />
-                            ))}
-                        </div>
+                        <>
+                            <div className="v2-event-grid">
+                                {pageItems.map((item) => (
+                                    <div key={item.id}>
+                                        <ActivityCard
+                                            activity={item}
+                                            interactionApi={api}
+                                            onOpen={(activity) => navigate(`/activities/${activity.id}${window.location.search}`)}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                            <DirectoryPagination currentPage={currentPage} totalPages={totalPages} onPageChange={(value) => setList('page', value)} />
+                        </>
                     ) : (
                         <PageState status="empty" title="Không tìm thấy hoạt động" />
                     )}
-                    <ActivityDetail activity={selected} onClose={() => setSelected(null)} />
                 </>
             ) : (
                 <PageState status={result.status} onRetry={result.retry} />
             )}
-        </div>
+        </>
     );
 }

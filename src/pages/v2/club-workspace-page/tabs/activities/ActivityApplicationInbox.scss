@@ -1,0 +1,54 @@
+.v2-application-inbox {
+    margin-bottom: 24px;
+    padding: 20px;
+    border: 1px solid var(--v2-border, #dfe5ed);
+    border-radius: 16px;
+    .v2-application-inbox-heading,
+    .v2-application-inbox-list li > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+    h2 {
+        margin: 0;
+        font-size: 1.125rem;
+    }
+    p {
+        margin: 8px 0;
+        line-height: 1.6;
+    }
+    label {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 16px 0;
+    }
+    select {
+        max-width: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--v2-border, #dfe5ed);
+        border-radius: 8px;
+        color: inherit;
+        background: var(--v2-surface, #fff);
+    }
+    .v2-application-inbox-list {
+        list-style: none;
+        padding: 0;
+        margin: 16px 0;
+    }
+    .v2-application-inbox-list li {
+        border-top: 1px solid var(--v2-border, #dfe5ed);
+        padding: 16px 0;
+        overflow-wrap: anywhere;
+    }
+    .v2-application-inbox-list span {
+        font-size: 0.875rem;
+    }
+    .v2-button {
+        max-width: 100%;
+        white-space: normal;
+    }
+}

@@ -1,6 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { includesIgnoreDiacritics } from '../../utils/text-search.js';
+import { usePublicMediaRevision } from '../../services/use-public-media-revision.js';
+import { matchesTag, readDiscoveryTags, tagSearchText } from '../../services/discovery-tags.js';
+import { loadStudentRecommendations, prioritizeRecommendedItems } from '../../services/student-read-api.js';
 
 const firstDefined = (...values) => values.find((value) => value !== undefined && value !== null);
+const rows = (value) => (Array.isArray(value) ? value : value?.items || value?.content || []);
+const normalizedClubCode = (value) =>
+    String(value || '')
+        .trim()
+        .toUpperCase();
+
+function notFoundClubCodeError() {
+    const error = new Error('Không tìm thấy câu lạc bộ.');
+    error.status = 404;
+    return error;
+}
 
 export function mapClubDirectoryEntry(raw = {}) {
     const recruitmentValue = firstDefined(raw.isRecruiting, raw.recruiting, raw.openForRecruitment);
@@ -23,13 +38,15 @@ export function mapClubDirectoryEntry(raw = {}) {
         category,
         description: String(firstDefined(raw.description, raw.purpose, '')),
         logoUrl: raw.logoUrl || '',
+        coverImageUrl: firstDefined(raw.coverImageUrl, raw.coverUrl, ''),
         scheduleLabel: firstDefined(raw.scheduleLabel, raw.schedule, raw.expectedSchedule, ''),
         hasRecruitmentStatus: recruitmentValue !== undefined,
         isRecruiting: recruitmentValue === undefined ? null : Boolean(recruitmentValue),
-        destination: id ? `/v2/clubs/${encodeURIComponent(id)}` : '/v2/clubs',
+        destination: raw.code ? `/clubs/${encodeURIComponent(String(raw.code))}` : '/clubs',
         fullName: String(firstDefined(raw.fullName, raw.name, raw.code, 'Câu lạc bộ')),
-        tagline: String(firstDefined(raw.tagline, raw.purpose, 'Cùng học hỏi, kết nối và trưởng thành.')),
+        tagline: String(firstDefined(raw.tagline, '')),
         tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [category, raw.code].filter(Boolean),
+        discoveryTags: readDiscoveryTags(raw.discoveryTags),
         mark: String(firstDefined(raw.mark, raw.code, raw.name, 'CLB'))
             .slice(0, 6)
             .toUpperCase(),
@@ -39,18 +56,50 @@ export function mapClubDirectoryEntry(raw = {}) {
     };
 }
 
+export function safeClubPublicUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch {
+        return '';
+    }
+}
+
 export function mapClubPublicDetail(raw = {}, viewerAccess = []) {
     const entry = mapClubDirectoryEntry(raw);
     const access = Array.isArray(viewerAccess)
         ? viewerAccess.find((item) => String(firstDefined(item.clubId, item.id, '')) === entry.id)
         : null;
+    // Reduce authorized management responses to the same public projection.
+    const approvedMembers = Array.isArray(raw.members)
+        ? raw.members.filter((x) => String(x.status || '').toUpperCase() === 'APPROVED')
+        : null;
+    const publicLeaders = Array.isArray(raw.publicLeaders)
+        ? raw.publicLeaders
+        : [
+              ...(Array.isArray(raw.managers)
+                  ? raw.managers
+                        .filter((x) => x.isActive)
+                        .map((x) => ({ displayName: x.managerName, roleLabel: 'Chủ nhiệm' }))
+                  : []),
+              ...(approvedMembers || [])
+                  .filter((x) => String(x.role || '').toUpperCase() === 'TREASURER')
+                  .map((x) => ({ displayName: x.fullName, roleLabel: 'Thủ quỹ' })),
+          ];
     return {
         ...entry,
         coverImageUrl: firstDefined(raw.coverImageUrl, raw.coverUrl, ''),
-        locationLabel: firstDefined(raw.locationText, raw.location, raw.expectedLocation, ''),
-        memberCount: Number.isFinite(raw.memberCount) ? raw.memberCount : null,
-        publicLeaders: Array.isArray(raw.publicLeaders)
-            ? raw.publicLeaders.map((leader) => ({
+        locationLabel: firstDefined(raw.locationLabel, raw.locationText, raw.location, raw.expectedLocation, ''),
+        campusCode: String(raw.campusCode || ''),
+        membershipRequirements: typeof raw.membershipRequirements === 'string' ? raw.membershipRequirements : '',
+        rules: typeof raw.rules === 'string' ? raw.rules : '',
+        majorEvents: typeof raw.majorEvents === 'string' ? raw.majorEvents : '',
+        websiteUrl: safeClubPublicUrl(raw.websiteUrl),
+        socialUrl: safeClubPublicUrl(raw.socialUrl),
+        memberCount: Number.isFinite(raw.memberCount) ? raw.memberCount : (approvedMembers?.length ?? null),
+        publicLeaders: Array.isArray(publicLeaders)
+            ? publicLeaders.map((leader) => ({
                   displayName: String(firstDefined(leader.displayName, leader.name, 'Đang cập nhật')),
                   roleLabel: String(firstDefined(leader.roleLabel, leader.role, 'Ban chủ nhiệm')),
               }))
@@ -68,15 +117,14 @@ export function mapClubPublicDetail(raw = {}, viewerAccess = []) {
 }
 
 export function filterClubDirectory(entries, criteria = {}) {
-    const query = String(criteria.query || '')
-        .trim()
-        .toLocaleLowerCase('vi');
+    const query = String(criteria.query || '').trim();
     const category = criteria.category || 'ALL';
     return entries.filter((entry) => {
-        const text = `${entry.name} ${entry.code} ${entry.category} ${entry.description}`.toLocaleLowerCase('vi');
+        const text = `${entry.name} ${entry.code} ${entry.category} ${entry.description} ${tagSearchText(entry)}`;
         return (
-            (!query || text.includes(query)) &&
+            includesIgnoreDiacritics(text, query) &&
             (category === 'ALL' || entry.category === category) &&
+            matchesTag(entry, criteria.tag) &&
             (!criteria.recruitingOnly || entry.isRecruiting === true)
         );
     });
@@ -93,8 +141,9 @@ export function orderDirectoryCategories(categories) {
     });
 }
 
-export function createCuratedClubSet(entries, limit = 3) {
-    return [...entries].sort((left, right) => left.name.localeCompare(right.name, 'vi')).slice(0, limit);
+export function createCuratedClubSet(entries, limit = 3, recommendedIds) {
+    const alphabetical = [...entries].sort((left, right) => left.name.localeCompare(right.name, 'vi'));
+    return prioritizeRecommendedItems(alphabetical, recommendedIds).slice(0, limit);
 }
 
 export function paginateClubDirectory(entries, requestedPage = 1, pageSize = 6) {
@@ -133,6 +182,7 @@ export function classifyApiError(error) {
 }
 
 function useRequest(loader, mapper, dependencies) {
+    const mediaRevision = usePublicMediaRevision('club');
     const gateRef = useRef(null);
     if (!gateRef.current) gateRef.current = createRequestGate();
     const [version, setVersion] = useState(0);
@@ -158,7 +208,7 @@ function useRequest(loader, mapper, dependencies) {
             });
         return () => gateRef.current.invalidate();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [...dependencies, version]);
+    }, [...dependencies, version, mediaRevision]);
 
     const retry = useCallback(() => setVersion((current) => current + 1), []);
     return useMemo(() => ({ ...result, retry }), [result, retry]);
@@ -168,17 +218,46 @@ export function useClubDirectory(api, sessionKey) {
     return useRequest(
         () => api.getClubs(),
         (value) =>
-            (Array.isArray(value) ? value : value?.items || value?.content || [])
+            rows(value)
                 .map(mapClubDirectoryEntry)
                 .filter((club) => club.id),
         [api, sessionKey],
     );
 }
 
-export function useClubDetail(api, clubId, viewerAccess, sessionKey) {
+export function useRecommendedClubIds(api, sessionKey) {
     return useRequest(
-        () => api.getClub(clubId),
+        () => loadStudentRecommendations(api, 'clubs'),
+        (value) =>
+            value.items
+                .filter((item) => Number.isInteger(item.rank) && item.rank > 0 && item.club?.clubId > 0)
+                .sort((left, right) => left.rank - right.rank)
+                .map((item) => String(item.club.clubId)),
+        [api, sessionKey],
+    );
+}
+
+export function findClubIdByCode(value, clubCode) {
+    const requestedCode = normalizedClubCode(clubCode);
+    if (!requestedCode) return null;
+    const club = rows(value).find((item) => normalizedClubCode(item?.code) === requestedCode);
+    const clubId = Number(firstDefined(club?.id, club?.clubId));
+    return Number.isSafeInteger(clubId) && clubId > 0 ? clubId : null;
+}
+
+export function canJoinClub(club) {
+    return club?.isRecruiting === true && !['MEMBER', 'MANAGER'].includes(club.viewerRelationship);
+}
+
+export function useClubDetail(api, clubCode, viewerAccess, sessionKey) {
+    return useRequest(
+        async () => {
+            const directory = await api.getClubs();
+            const clubId = findClubIdByCode(directory, clubCode);
+            if (clubId === null) throw notFoundClubCodeError();
+            return api.getClub(clubId);
+        },
         (value) => mapClubPublicDetail(value, viewerAccess),
-        [api, clubId, sessionKey],
+        [api, clubCode, sessionKey],
     );
 }
