@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "vn.fptu.xperience.mobile",
+      "sha256_cert_fingerprints": [
+        "F1:EB:D3:D6:AB:9B:D7:AB:0B:1B:87:8F:88:EB:69:E7:A1:1B:1F:81:76:5B:1B:97:D1:E4:30:C8:A8:94:9A:D3"
+      ]
+    }
+  }
+]
