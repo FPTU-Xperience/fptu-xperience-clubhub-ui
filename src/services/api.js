@@ -1194,8 +1194,20 @@ class ApiService {
         return this.request(`/api/notifications${query}`);
     }
 
-    async getNotificationInbox() {
-        return this.request('/api/notifications/inbox');
+    async getNotificationInbox(userId) {
+        try {
+            return await this.request('/api/notifications/inbox', { cache: 'no-store' });
+        } catch (error) {
+            if (![404, 405].includes(error?.status) || !/^[1-9]\d*$/.test(String(userId))) throw error;
+            const items = await this.request(`/api/notifications?recipientUserId=${userId}`, { cache: 'no-store' });
+            return { items, legacy: true };
+        }
+    }
+
+    openNotificationStream(signal) {
+        return session.authFetch(this.buildUrl('/api/notifications/inbox/stream'), {
+            headers: { Accept: 'text/event-stream' }, cache: 'no-store', signal,
+        });
     }
 
     async markInboxRead(id) {
