@@ -15,7 +15,7 @@ try {
     fs.mkdirSync('TestResults/notifications', { recursive: true });
     for (const width of [1440, 768, 390, 320]) {
         for (const state of ['populated', 'loading', 'empty', 'error']) {
-            const page = await browser.newPage({ viewport: { width, height: 800 } });
+            const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: width <= 768 });
             const errors = [];
             page.on('pageerror', error => errors.push(error.message));
             await page.goto(`${baseUrl}/tests/fixtures/notifications.html?state=${state}`);
@@ -33,6 +33,8 @@ try {
             assert.equal(await retry.count(), Number(state === 'error'));
             const body = panel.locator('.v2-notice-body');
             assert.equal(await panel.evaluate(el => el.scrollHeight > el.clientHeight + 1), false, 'Panel shell never scrolls');
+            await page.screenshot({ path: 'TestResults/notifications/' + width + '-' + state + '.png' });
+            const trigger = page.getByRole('button', { name: 'Mở thông báo', exact: true });
             if (state === 'populated') {
                 assert.equal(await panel.locator('li').count(), 6);
                 assert.equal(await body.evaluate(el => el.scrollHeight > el.clientHeight), true, 'Only content scrolls');
@@ -46,14 +48,26 @@ try {
                 assert.equal(await report.getAttribute('href'), '/reports/42');
                 await report.click();
                 assert.equal(await page.locator('body').getAttribute('data-read'), '0');
-                assert.equal(await page.locator('body').getAttribute('data-closed'), 'true');
+                await panel.waitFor({ state: 'hidden' });
+                await trigger.click();
             } else if (state === 'error') {
                 await retry.click();
                 assert.equal(await page.locator('body').getAttribute('data-retried'), 'true');
             }
-            await page.screenshot({ path: 'TestResults/notifications/' + width + '-' + state + '.png' });
             await panel.getByRole('button', { name: 'Đóng thông báo' }).click();
-            assert.equal(await page.locator('body').getAttribute('data-closed'), 'true');
+            await panel.waitFor({ state: 'hidden' });
+            await trigger.click();
+            await panel.getByRole('heading', { name: 'Thông báo' }).click();
+            assert.equal(await panel.isVisible(), true, 'Clicks inside the panel leave it open');
+            await trigger.click();
+            await panel.waitFor({ state: 'hidden' });
+            await trigger.click();
+            const outside = page.getByRole('button', { name: 'Nút bên ngoài' });
+            if (width <= 768) await outside.tap();
+            else await outside.click();
+            await panel.waitFor({ state: 'hidden' });
+            assert.equal(await outside.evaluate(el => el === document.activeElement), true, 'Outside actions keep their focus');
+            assert.equal(await page.locator('body').getAttribute('data-outside-action'), 'true');
             assert.deepEqual(errors, []);
             await page.close();
         }
