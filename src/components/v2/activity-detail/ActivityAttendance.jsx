@@ -5,7 +5,7 @@ import { formatAttendanceStatus } from '../../../locales/vi';
 import { canManageActivityAttendance } from './activity-attendance-data';
 import './ActivityAttendance.scss';
 
-export default function ActivityAttendance({ activity, manager: workspaceManager }) {
+export default function ActivityAttendance({ activity, manager: workspaceManager, revision }) {
     const { api, user, clubAccess } = useAuth();
     const manager = workspaceManager ?? canManageActivityAttendance(activity.clubId, clubAccess);
     const [page, setPage] = useState(1);
@@ -32,7 +32,7 @@ export default function ActivityAttendance({ activity, manager: workspaceManager
         return () => {
             active = false;
         };
-    }, [api, identity, version]);
+    }, [api, identity, version, revision]);
     const current = result?.identity === identity ? result : { status: 'loading' };
     const data = current.data;
     const items = Array.isArray(data?.items) ? data.items : [];
@@ -43,11 +43,11 @@ export default function ActivityAttendance({ activity, manager: workspaceManager
             <header>
                 <ScanLine size={21} />
                 <div>
-                    <h2>Điểm danh</h2>
+                    <h2>{manager ? 'Điểm danh' : 'Lịch sử điểm danh'}</h2>
                     <p>
                         {manager
                             ? 'Theo dõi điểm danh của thành viên trong hoạt động này.'
-                            : 'Lịch sử điểm danh của bạn trong hoạt động này.'}
+                            : 'Các lượt điểm danh đã ghi nhận trong hoạt động này.'}
                     </p>
                 </div>
             </header>

@@ -2,18 +2,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import qr from 'qrcode';
-import { attendanceQrPayload } from '../src/services/attendance-qr.js';
+import { checkInShareLink } from '../src/services/public-share-links.js';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const server = spawn(
+const base = 'http://localhost:5173';
+const fixture = `${base}/tests/fixtures/attendance.html`;
+const currentCode = 'a'.repeat(43);
+const secondCode = 'b'.repeat(43);
+const reuseServer = process.env.ATTENDANCE_REUSE_SERVER === '1';
+const server = reuseServer ? null : spawn(
     'node',
     [
         'node_modules/vite/bin/vite.js',
         '--config',
         'tests/fixtures/public-tabs.config.mjs',
         '--host',
-        '127.0.0.1',
+        'localhost',
         '--port',
-        '4183',
+        '5173',
         '--strictPort',
     ],
     { stdio: 'inherit', windowsHide: true },
@@ -29,11 +34,14 @@ let browser;
 try {
     for (let i = 0; i < 60; i++) {
         try {
-            if ((await fetch('http://127.0.0.1:4183/tests/fixtures/attendance.html')).ok) break;
+            if ((await fetch(fixture)).ok) break;
         } catch {}
         await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+    browser = await chromium.launch({
+        channel: process.env.ATTENDANCE_BROWSER_CHANNEL || undefined,
+        args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    });
     fs.mkdirSync('TestResults/attendance', { recursive: true });
     for (const { width, registeredUsers } of [1440, 390].flatMap((width) => [
         { width, registeredUsers: false },
@@ -45,6 +53,12 @@ try {
             permissions: ['geolocation', 'camera'],
         });
         const page = await context.newPage();
+        if (reuseServer) {
+            await page.route('**/src/context/AuthContext.jsx*', (route) => route.fulfill({
+                contentType: 'text/javascript',
+                body: fs.readFileSync(new URL('../tests/fixtures/public-tabs-auth.jsx', import.meta.url), 'utf8'),
+            }));
+        }
         page.setDefaultTimeout(20000);
         const errors = [];
         page.on('pageerror', (e) => errors.push(e.message));
@@ -58,9 +72,9 @@ try {
             manualWrites = 0,
             checkIns = 0,
             closeCalls = 0,
-            cancelCalls = 0,
-            slow = false,
-            slowDone = false;
+            cancelCalls = 0;
+        const codes = new Map();
+        const consumed = new Set();
         let conflict = true;
         const verified = new Set();
         const start = new Date(Date.now() - 300000).toISOString(),
@@ -86,7 +100,7 @@ try {
                 canEdit: false,
                 canClose: status === 'SCHEDULED',
                 canCancel: status !== 'CANCELLED',
-                canIssueChallenge: status === 'SCHEDULED',
+                canRedeemAttendanceCode: status === 'SCHEDULED',
             },
         });
         await page.route('**/__attendance_api/**', async (route) => {
@@ -106,19 +120,10 @@ try {
                         items: blocked ? [] : [session()],
                         total: blocked ? 0 : 1,
                     });
-                if (path.includes('attendance-challenge')) {
-                    challenges++;
-                    const now = Date.now();
-                    return send({
-                        sessionId: 1,
-                        challenge: 'signed-current-fixture',
-                        serverTime: new Date(now).toISOString(),
-                        expiresAt: new Date(now + (challenges === 1 ? 2000 : 30000)).toISOString(),
-                    });
-                }
                 if (path === '/api/v2/activities/1/sessions')
                     return send({
                         activityId: malformed ? 999 : 1,
+                        attendanceOpen: status === 'SCHEDULED',
                         items: [
                             {
                                 id: 1,
@@ -141,7 +146,7 @@ try {
                                 },
                             },
                         ],
-                        page: 1,
+                        page: Number(url.searchParams.get('page')),
                         totalPages: 1,
                         totalItems: 1,
                     });
@@ -178,6 +183,22 @@ try {
                     });
                 }
                 throw new Error('Unexpected attendance read: ' + path);
+            }
+            if (path.endsWith('/personal-attendance-code')) {
+                assert.deepEqual(request.postDataJSON().location, { latitude: 10, longitude: 106, accuracyMeters: 20 });
+                assert.notEqual(actor, 100);
+                challenges++;
+                const code = actor === 104 ? currentCode : secondCode;
+                codes.set(code, actor);
+                const now = Date.now();
+                return send({ challenge: code, sessionId: 1, serverTime: new Date(now).toISOString(), expiresAt: new Date(now + 300000).toISOString() });
+            }
+            if (path === '/api/activities/1/resolve-attendance-code') {
+                assert.equal(actor, 100);
+                const { code } = request.postDataJSON();
+                if (consumed.has(code)) return send({ message: 'Mã đã được dùng.', code: 'ATTENDANCE_CODE_USED' }, 409);
+                if (!codes.has(code)) return send({ message: 'The QR is invalid, expired or belongs to another session.' }, 400);
+                return send({ activityId: 1, sessionId: 1, participantName: `Student ${codes.get(code)}` });
             }
             assert.ok(request.headers()['idempotency-key']);
             const body = request.postDataJSON();
@@ -220,16 +241,15 @@ try {
             if (path.endsWith('/check-in')) {
                 checkIns++;
                 assert.equal(body.sessionId, 1);
-                assert.deepEqual(body.location, { latitude: 10, longitude: 106, accuracyMeters: 20 });
-                if (body.challenge !== 'signed-current-fixture')
+                assert.equal(actor, 100);
+                const participant = codes.get(body.challenge);
+                if (!participant)
                     return send({ message: 'The QR is invalid, expired or belongs to another session.' }, 400);
-                if (slow) {
-                    await new Promise((resolve) => setTimeout(resolve, 400));
-                    slowDone = true;
-                }
-                verified.add(actor);
+                if (consumed.has(body.challenge)) return send({ message: 'Mã đã được dùng.' }, 409);
+                consumed.add(body.challenge);
+                verified.add(participant);
                 return send({
-                    attendanceId: actor,
+                    attendanceId: participant,
                     activityId: 1,
                     sessionId: 1,
                     status: 'VERIFIED',
@@ -256,7 +276,7 @@ try {
             }
             throw new Error('Unexpected attendance mutation: ' + path);
         });
-        await page.goto(`http://127.0.0.1:4183/tests/fixtures/attendance.html?public=${registeredUsers}`, {
+        await page.goto(`${fixture}?public=${registeredUsers}`, {
             waitUntil: 'domcontentloaded',
             timeout: 120000,
         });
@@ -276,20 +296,6 @@ try {
         await page.getByText('Đã lưu thay đổi phiên điểm danh.', { exact: true }).waitFor();
         assert.equal(creates, 1);
         console.log('created', width);
-        await page.getByRole('button', { name: 'Tạo QR điểm danh phiên #1', exact: true }).click();
-        await page.getByLabel('Mã do máy chủ cấp', { exact: true }).waitFor();
-        await page.getByLabel('Mã do máy chủ cấp', { exact: true }).waitFor({ state: 'hidden' });
-        assert.equal(challenges, 1, 'No automatic challenge polling');
-        await page.getByRole('button', { name: 'Tạo QR điểm danh phiên #1', exact: true }).click();
-        const qrImage = page.getByAltText('Mã QR điểm danh phiên 1', { exact: true });
-        try {
-            await qrImage.waitFor();
-        } catch (issue) {
-            await page.screenshot({ path: `TestResults/attendance/qr-failure-${width}.png`, fullPage: true });
-            console.error('QR diagnostic:', await page.locator('body').innerText(), errors);
-            throw issue;
-        }
-        const encodedQr = Buffer.from((await qrImage.getAttribute('src')).split(',')[1], 'base64');
         await page.getByRole('button', { name: 'Xem điểm danh phiên #1', exact: true }).click();
         await page.getByRole('button', { name: 'Ghi điểm danh · Student 105', exact: true }).click();
         await page.getByLabel('Lý do xác minh', { exact: true }).fill('Verified in person');
@@ -304,102 +310,42 @@ try {
         assert.equal(await page.getByRole('button', { name: 'Ghi điểm danh · Manager', exact: true }).count(), 0);
         console.log('manual saved', width);
         await page.getByRole('button', { name: 'Vai sinh viên A', exact: true }).click();
-        await page.getByRole('button', { name: 'Điểm danh phiên', exact: true }).click();
-        if (!registeredUsers) {
-            await page.evaluate(() => {
-                window.__originalQrMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-                navigator.mediaDevices.getUserMedia = async () => {
-                    throw new DOMException('Denied', 'NotAllowedError');
-                };
-            });
-            await page.getByRole('button', { name: 'Quét mã QR bằng camera', exact: true }).click();
-            await page.getByRole('alert').filter({ hasText: 'Chưa được cấp quyền camera' }).waitFor();
-            await page.evaluate(() => {
-                navigator.mediaDevices.getUserMedia = window.__originalQrMedia;
-            });
-            await page.getByRole('button', { name: 'Quét mã QR bằng camera', exact: true }).click();
-            await page.waitForFunction(() => document.querySelector('video')?.srcObject?.active);
-            await page.evaluate(() => {
-                window.__qrTracks = document.querySelector('video').srcObject.getTracks();
-            });
-            await page.getByRole('button', { name: 'Dừng camera', exact: true }).click();
-            assert.equal(
-                await page.evaluate(() => window.__qrTracks.every((track) => track.readyState === 'ended')),
-                true,
-            );
-            const wrongQr = await qr.toBuffer(
-                attendanceQrPayload(2, {
-                    sessionId: 1,
-                    challenge: 'signed-current-fixture',
-                    expiresAt: new Date(Date.now() + 30000).toISOString(),
-                }),
-            );
-            await page
-                .getByLabel('Ảnh QR điểm danh', { exact: true })
-                .setInputFiles({ name: 'other-session.png', mimeType: 'image/png', buffer: wrongQr });
-            await page.getByRole('alert').filter({ hasText: 'không thuộc phiên' }).waitFor();
-            assert.equal(checkIns, 0, 'Scanning never sends attendance');
-            // This payload consistently exposes the detector's alignment-pattern
-            // failure. The image fallback must still pass normal session validation.
-            const alignmentQr = await qr.toBuffer(
-                attendanceQrPayload(1, {
-                    sessionId: 1,
-                    challenge: 'signed-current-fixture',
-                    expiresAt: '2026-11-05T13:48:26.265Z',
-                }),
-                { width: 360, margin: 4, errorCorrectionLevel: 'M' },
-            );
-            await page
-                .getByLabel('Ảnh QR điểm danh', { exact: true })
-                .setInputFiles({ name: 'exported-session.png', mimeType: 'image/png', buffer: alignmentQr });
-            await page.getByRole('alert').filter({ hasText: 'Mã QR đã hết hạn' }).waitFor();
-            assert.equal(checkIns, 0, 'Exported QR fallback never sends attendance');
-            await page
-                .getByLabel('Ảnh QR điểm danh', { exact: true })
-                .setInputFiles({ name: 'current-session.png', mimeType: 'image/png', buffer: encodedQr });
-            await page.getByText('Đã đọc mã QR.', { exact: false }).waitFor();
-            assert.equal(
-                await page.getByLabel('Mã xác thực phiên', { exact: true }).inputValue(),
-                'signed-current-fixture',
-            );
-            assert.equal(checkIns, 0, 'A decoded QR still requires explicit confirmation');
-        } else {
-            await page.getByLabel('Mã xác thực phiên', { exact: true }).fill('signed-current-fixture');
-        }
-        await page.getByLabel('Mã xác thực phiên', { exact: true }).fill('expired');
-        await page.getByRole('button', { name: 'Lấy vị trí hiện tại', exact: true }).click();
-        await page.getByText('Đã lấy vị trí;', { exact: false }).waitFor();
-        await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).click();
-        await page.getByRole('alert').filter({ hasText: 'hết hạn' }).waitFor();
-        assert.equal(verified.has(104), false);
-        await page.getByLabel('Mã xác thực phiên', { exact: true }).fill('signed-current-fixture');
-        await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).evaluate((el) => {
-            el.click();
-            el.click();
+        await page.getByRole('button', { name: 'Tạo mã điểm danh', exact: true }).click();
+        const qrImage = page.getByAltText('Mã QR điểm danh cá nhân', { exact: true });
+        await qrImage.waitFor();
+        const encodedQr = Buffer.from((await qrImage.getAttribute('src')).split(',')[1], 'base64');
+        const personalLink = await page.getByLabel('Liên kết điểm danh cá nhân', { exact: true }).inputValue();
+        assert.equal(personalLink, checkInShareLink(1, currentCode));
+        assert.equal(challenges, 1);
+        assert.equal(checkIns, 0, 'A student displaying a QR never records attendance');
+        await page.screenshot({ path: `TestResults/attendance/personal-qr-${width}.png`, fullPage: true });
+
+        await page.getByRole('button', { name: 'Vai quản lý', exact: true }).click();
+        const openQr = page.getByRole('button', { name: 'Quét mã cá nhân phiên #1', exact: true });
+        await openQr.click();
+        const wrongQr = await qr.toBuffer(checkInShareLink(2, currentCode));
+        const file = page.getByLabel('Ảnh QR điểm danh', { exact: true });
+        await file.setInputFiles({ name: 'other-activity.png', mimeType: 'image/png', buffer: wrongQr });
+        await page.getByRole('alert').filter({ hasText: 'thuộc hoạt động khác' }).waitFor();
+        await file.setInputFiles({ name: 'personal.png', mimeType: 'image/png', buffer: encodedQr });
+        await page.getByText('Phiên #1. Đối chiếu danh tính trước khi xác nhận.', { exact: true }).waitFor();
+        assert.equal(checkIns, 0, 'Scanning only inspects the student');
+        await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).evaluate((button) => {
+            button.click();
+            button.click();
         });
+        await page.getByText('Đã xác minh điểm danh cho Student 104.', { exact: true }).waitFor();
+        assert.equal(checkIns, 1, 'Only one confirmation is posted');
+        const identifier = page.getByLabel('Liên kết hoặc mã điểm danh cá nhân', { exact: true });
+        await identifier.fill(personalLink);
+        await page.getByRole('button', { name: 'Kiểm tra mã', exact: true }).click();
+        await page.getByRole('alert').filter({ hasText: 'đã được dùng' }).waitFor();
+        assert.equal(checkIns, 1);
+        await page.getByRole('button', { name: 'Đóng hộp thoại' }).click();
+
+        await page.getByRole('button', { name: 'Vai sinh viên A', exact: true }).click();
         await page.getByText('Đã xác minh điểm danh', { exact: true }).waitFor();
-        assert.equal(checkIns, 2);
-        await page.getByRole('button', { name: 'Tải lại phiên', exact: true }).click();
-        await page.getByText('Đã xác minh điểm danh', { exact: true }).waitFor();
-        assert.equal(await page.getByRole('button', { name: 'Điểm danh phiên', exact: true }).count(), 0);
-        await page.screenshot({ path: `TestResults/attendance/student-${width}.png`, fullPage: true });
-        verified.delete(104);
-        await page.getByRole('button', { name: 'Tải lại phiên', exact: true }).click();
-        await page.getByRole('button', { name: 'Điểm danh phiên', exact: true }).click();
-        await page.getByLabel('Mã xác thực phiên', { exact: true }).fill('signed-current-fixture');
-        await page.getByRole('button', { name: 'Lấy vị trí hiện tại', exact: true }).click();
-        await page.getByText('Đã lấy vị trí;', { exact: false }).waitFor();
-        const changes = await page.evaluate(() => window.__ATTENDANCE_CHANGES__);
-        slow = true;
-        await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).click();
-        await page.getByRole('button', { name: 'Vai sinh viên B', exact: true }).evaluate((el) => el.click());
-        await page.waitForTimeout(500);
-        assert.equal(slowDone, true);
-        assert.equal(
-            await page.evaluate(() => window.__ATTENDANCE_CHANGES__),
-            changes,
-            'Old identity response cannot refresh the new user',
-        );
+        assert.equal(await page.getByRole('button', { name: 'Tạo mã điểm danh', exact: true }).count(), 0);
         await page.getByRole('button', { name: 'Vai quản lý', exact: true }).click();
         await page.getByRole('button', { name: 'Đóng phiên #1', exact: true }).click();
         await page.getByLabel('Lý do', { exact: true }).fill('Session ended');
@@ -411,20 +357,38 @@ try {
         await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
         await page.getByText('Campus · Trực tiếp · Đã hủy', { exact: true }).waitFor();
         assert.equal(cancelCalls, 1);
-        assert.equal(await page.getByRole('button', { name: 'Tạo QR điểm danh phiên #1', exact: true }).count(), 0);
+        assert.equal(await openQr.count(), 0);
         blocked = true;
         await page.getByRole('button', { name: 'Tải lại phiên điểm danh', exact: true }).click();
         await page.getByText('Chưa thể tạo phiên:', { exact: false }).waitFor();
         assert.equal(await page.getByRole('button', { name: 'Tạo phiên điểm danh', exact: true }).count(), 0);
         await page.screenshot({ path: `TestResults/attendance/blocked-${width}.png`, fullPage: true });
+        await page.getByRole('button', { name: 'Vai sinh viên A', exact: true }).click();
+        const disabledCode = page.getByRole('button', { name: 'Tạo mã điểm danh', exact: true });
+        await disabledCode.waitFor();
+        assert.equal(await disabledCode.isDisabled(), true);
+        assert.equal(await page.getByAltText('Mã QR điểm danh cá nhân').count(), 0);
+        assert.equal(challenges, 1);
+
+        if (!registeredUsers) {
+            const beforeLink = checkIns;
+            codes.set(secondCode, 106);
+            status = 'SCHEDULED';
+            await page.goto(`${fixture}?link=1&code=${secondCode}`);
+            await page.getByText('Student 106', { exact: true }).waitFor();
+            assert.equal(checkIns, beforeLink, 'Opening a QR link only inspects the student');
+            await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).click();
+            await page.getByText('Đã xác minh điểm danh cho Student 106.', { exact: true }).waitFor();
+            assert.equal(checkIns, beforeLink + 1);
+        }
         assert.deepEqual(errors, []);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
         await context.close();
     }
     console.log(
-        'ATTENDANCE_BROWSER_OK: actual manager/student components at 1440/390; real QR image roundtrip, wrong-session rejection, denied camera and stopped tracks, no automatic check-in; create, expired challenge/no polling, manual conflict/reload, scoped versions, GPS check-in, duplicate guard, verified reload, stale account, close/cancel and deferred-source gate. API traffic isolated.',
+        'ATTENDANCE_BROWSER_OK: personal QR creation with GPS, organizer confirmation by image and direct link, reuse rejection, disabled closed section, manual verification, and session lifecycle at 1440/390. API traffic isolated.',
     );
 } finally {
     await browser?.close();
-    server.kill();
+    server?.kill();
 }

@@ -17,11 +17,26 @@ export function publicShareLink(kind, id, origin = defaultOrigin) {
     return shareUrl(`/${kind}/${id}`, origin).href;
 }
 
-export function checkInShareLink(activityId, payload, origin = defaultOrigin) {
-    const url = shareUrl('/checkin', origin);
-    url.searchParams.set('activityId', String(activityId));
-    url.hash = `qr=${encodeURIComponent(payload)}`;
+export function checkInShareLink(activityId, code, origin = defaultOrigin) {
+    const url = shareUrl(`/checkin/${encodeURIComponent(activityId)}`, origin);
+    url.searchParams.set('code', code);
     return url.href;
+}
+
+export const isAttendanceCode = (code) => typeof code === 'string' && /^[A-Za-z0-9_-]{43}$/.test(code);
+
+export function checkInShareCode(text, origin = defaultOrigin) {
+    let url;
+    try { url = new URL(text); } catch { return null; }
+    const path = /^\/checkin\/([1-9]\d*)$/.exec(url.pathname);
+    if (!path) return null;
+    const activityId = Number(path[1]);
+    const codes = url.searchParams.getAll('code');
+    if (![shareUrl('/', origin).origin, defaultOrigin].includes(url.origin) || url.username || url.password || url.hash ||
+        !Number.isSafeInteger(activityId) || codes.length !== 1 || !isAttendanceCode(codes[0])) {
+        throw new Error('Liên kết điểm danh không hợp lệ. Hãy quét lại mã QR của ban tổ chức.');
+    }
+    return { activityId, code: codes[0] };
 }
 
 export function checkInSharePayload(text, origin = defaultOrigin) {

@@ -17,6 +17,7 @@ const statuses = {
 export default function ActivityProfileLayout({
     activity: input,
     tabs,
+    tabBadges,
     tab,
     onTabChange,
     actions,
@@ -89,6 +90,7 @@ export default function ActivityProfileLayout({
                         onClick={() => onTabChange(id)}
                     >
                         {text}
+                        {tabBadges?.[id] && <span className="v2-activity-tab-badge">{tabBadges[id]}</span>}
                     </button>
                 ))}
             </nav>

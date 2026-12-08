@@ -17,6 +17,7 @@ import ClubNavigationLinks from '../../../components/v2/common/ClubNavigationLin
 import PublicShareButton from '../../../components/v2/common/PublicShareButton';
 import ActivityStaffingPanel from '../../../components/v2/activity-detail/ActivityStaffingPanel';
 import StudentSessionSources from '../../../components/v2/activity-detail/StudentSessionSources';
+import { useAttendanceOpen } from '../../../components/v2/activity-detail/useAttendanceOpen';
 import ActivityRecap from '../../../components/v2/activity-detail/ActivityRecap';
 import ActivityContest, { useActivityContest } from '../../../components/v2/activity-detail/ActivityContest';
 import ActivityRewards from '../../../components/v2/activity-detail/ActivityRewards';
@@ -32,7 +33,7 @@ const tabs = [
     ['media', 'Media'],
     ['assignments', 'Phân công'],
     ['recruitment', 'Tuyển dụng'],
-    ['attendance', 'Điểm danh của tôi'],
+    ['attendance', 'Điểm danh'],
 ];
 export function PublicActivityProfile({
     activity,
@@ -50,7 +51,15 @@ export function PublicActivityProfile({
 }) {
     const contest = useActivityContest(api, activity.id, sessionKey);
     const [localTab, setLocalTab] = useState('overview');
-    const tab = activeTab ?? localTab;
+    const [attendanceRevision, setAttendanceRevision] = useState(0);
+    const [registrationChange, setRegistrationChange] = useState(null);
+    const registered = registrationChange?.activity === activity
+        ? registrationChange.registered : activity.isRegistered === true;
+    const showAttendance = !observation && registered;
+    const attendanceOpen = useAttendanceOpen(api, activity.id,
+        showAttendance && !['COMPLETED', 'CANCELLED', 'POSTPONED'].includes(activity.status));
+    const selectedTab = activeTab ?? localTab;
+    const tab = selectedTab === 'attendance' && !showAttendance ? 'overview' : selectedTab;
     const setTab = onTabChange ?? setLocalTab;
     const resources = workspaceRead || observation ? activity.resources : publicActivityResources(activity.resources);
     const membership = useMyClubSelection(api, sessionKey);
@@ -70,8 +79,9 @@ export function PublicActivityProfile({
     );
     const baseTabs = tabs.filter(
         ([id]) =>
+            (id !== 'attendance' || showAttendance) &&
             (!campusActivity || !['assignments', 'recruitment'].includes(id)) &&
-            (!observation || !['attendance', 'assignments', 'recruitment'].includes(id)),
+            (!observation || !['assignments', 'recruitment'].includes(id)),
     );
     const availableTabs = contest.data?.enabled ? [...baseTabs, ['contest', 'Bảng xếp hạng']] : baseTabs;
     return (
@@ -79,6 +89,7 @@ export function PublicActivityProfile({
             activity={activity}
             identityRef={interaction.ref}
             tabs={showRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs}
+            tabBadges={attendanceOpen ? { attendance: 'Đang mở' } : undefined}
             tab={tab}
             onTabChange={setTab}
             actions={
@@ -93,7 +104,11 @@ export function PublicActivityProfile({
                     <StudentActivityActions
                         api={api}
                         activity={activity}
-                        onChanged={onChanged}
+                        onChanged={(isRegistered) => {
+                            setRegistrationChange({ activity, registered: isRegistered });
+                            if (!isRegistered && tab === 'attendance') setTab('overview');
+                            onChanged?.();
+                        }}
                         disabled={refreshing}
                         compact
                     />
@@ -130,18 +145,25 @@ export function PublicActivityProfile({
                         />
                     )}
                     {tab === 'attendance' && (
-                        <div className="v2-activity-profile-panel">
-                            <ActivityAttendance
-                                key={`${sessionKey}:${activity.id}`}
-                                activity={activity}
-                                manager={false}
-                            />
+                        <div className="v2-activity-attendance-content">
                             <StudentSessionSources
                                 key={`sessions:${sessionKey}:${activity.id}`}
                                 api={api}
                                 activityId={activity.id}
-                                onChanged={onChanged}
+                                attendanceOpen={attendanceOpen}
+                                onChanged={() => {
+                                    setAttendanceRevision((value) => value + 1);
+                                    onChanged?.();
+                                }}
                             />
+                            <div className="v2-activity-profile-panel">
+                                <ActivityAttendance
+                                    key={`${sessionKey}:${activity.id}`}
+                                    activity={activity}
+                                    manager={false}
+                                    revision={attendanceRevision}
+                                />
+                            </div>
                         </div>
                     )}
                 </>
