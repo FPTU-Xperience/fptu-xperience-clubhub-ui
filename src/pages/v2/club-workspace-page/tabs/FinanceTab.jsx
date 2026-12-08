@@ -11,6 +11,13 @@ import { clubCapability, clubLeadership } from '../../../../services/club-capabi
 const money = (amount) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(amount);
 const PAGE_SIZE = 20;
 
+function financeReadError(error, section) {
+    if (error?.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    if (error?.status === 403) return `Bạn chưa có quyền xem ${section}.`;
+    if (error?.status >= 500) return `Dịch vụ tài chính tạm thời không phản hồi khi tải ${section}.`;
+    return `Không tải được ${section}. Vui lòng kiểm tra kết nối và thử lại.`;
+}
+
 export default function FinanceTab({ workspace, readOnly }) {
     const clubId = workspace?.clubId;
     const { api, user, clubAccess } = useAuth();
@@ -37,11 +44,18 @@ export default function FinanceTab({ workspace, readOnly }) {
         return {
             proposals: proposals.status === 'fulfilled' ? proposals.value : null,
             transactions: transactions.status === 'fulfilled' ? transactions.value : null,
+            errors: [
+                proposals.status === 'rejected' && financeReadError(proposals.reason, 'đề xuất ngân sách'),
+                transactions.status === 'rejected' && financeReadError(transactions.reason, 'giao dịch tài chính'),
+            ].filter(Boolean),
         };
     }, [api, page, scopeKey]);
     const result = useWorkspaceResource(clubId, load, `${semester?.id || 'global'}:${page}`);
     const proposals = result.data?.proposals?.items || [];
     const transactions = Array.isArray(result.data?.transactions) ? result.data.transactions : [];
+    const readErrors = result.status === 'error'
+        ? [financeReadError(result.error, 'dữ liệu tài chính')]
+        : [...new Set(result.data?.errors || [])];
     const open = (mode, proposal = null) => { setError(''); setOperation({ mode, proposal }); };
     const submit = async (event) => {
         event.preventDefault();
@@ -76,8 +90,11 @@ export default function FinanceTab({ workspace, readOnly }) {
                     <RawFundingBalance api={api} clubId={clubId} semesterId={semester?.code || semester?.reportPeriod || semester?.id} />
                     {notice && <p role="status">{notice}</p>}
                     {result.status === 'loading' && <p className="v2-workspace-data-note" role="status">Đang tải dữ liệu tài chính…</p>}
-                    {result.status !== 'loading' && (result.status !== 'ready' || (!result.data?.proposals && !result.data?.transactions)) && (
-                        <p className="v2-workspace-data-note" role="alert">Bạn chưa có quyền xem hoặc không tải được tài chính CLB. <button type="button" onClick={result.retry}>Thử lại</button></p>
+                    {readErrors.length > 0 && (
+                        <div className="v2-workspace-data-note" role="alert">
+                            {readErrors.map((message) => <p key={message}>{message}</p>)}
+                            <button type="button" onClick={result.retry}>Thử lại</button>
+                        </div>
                     )}
                     {result.data?.proposals && (
                         <section className="v2-preview-operation">

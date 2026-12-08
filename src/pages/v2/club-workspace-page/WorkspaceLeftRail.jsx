@@ -35,7 +35,7 @@ export const workspaceSections = [
     ['points', 'Điểm & thành tích', Award],
     ['gifts', 'Kho quà', Gift],
     ['student-declarations', 'Trải nghiệm tự khai', FileCheck2, 'declarations'],
-    ['reports', 'Báo cáo', FileText, 'manager'],
+    ['reports', 'Báo cáo', FileText],
     ['finance', 'Tài chính', Wallet, 'manager'],
     ['club-page', 'Trang CLB', Home, 'manager'],
 ];
@@ -44,7 +44,6 @@ export function getWorkspaceSections(manager, observation = false, canViewDeclar
     return workspaceSections.filter((section) => {
         if (section[3] === 'declarations') return !observation && canViewDeclarations;
         if (section[0] === 'finance') return observation || manager || treasurer || clubCapability(access, 'club.finance.read');
-        if (!observation && section[0] === 'reports') return manager || clubCapability(access, 'club.reports.draft.write') || clubCapability(access, 'club.finance.draft.write');
         if (!observation && section[0] === 'club-page') return manager || clubCapability(access, 'club.profile.write') || clubCapability(access, 'club.media.write');
         return observation ? section[0] !== 'club-page' : !section[3] || manager;
     });

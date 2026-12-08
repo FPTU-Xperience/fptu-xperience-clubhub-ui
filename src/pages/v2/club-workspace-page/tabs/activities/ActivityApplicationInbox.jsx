@@ -2,16 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import DirectoryPagination from '../../../../../components/v2/directory-pagination/DirectoryPagination';
 import { reportTemplateUrl } from '../../../report-detail-page/report-templates';
-import { applicationInboxPage, applicationResumeUrl } from '../../../activity-application/application-inbox.js';
+import { applicationInboxPage, applicationResumeUrl, applicationStatusLabels as labels } from '../../../activity-application/application-inbox.js';
 import './ActivityApplicationInbox.scss';
-
-const labels = {
-    DRAFT: 'Bản nháp',
-    REVISION_REQUESTED: 'Cần bổ sung',
-    SUBMITTED: 'Chờ CTSV duyệt',
-    APPROVED: 'Đã duyệt',
-    REJECTED: 'Đã từ chối',
-};
 
 export default function ActivityApplicationInbox({ api, clubId, clubCode, semester }) {
     const [page, setPage] = useState(1);
@@ -19,7 +11,7 @@ export default function ActivityApplicationInbox({ api, clubId, clubCode, semest
     const [attempt, retry] = useState(0);
     const [result, setResult] = useState(null);
     const [error, setError] = useState('');
-    const period = semester?.reportPeriod || semester?.invitationCode || semester?.code || semester?.id;
+    const period = semester?.id;
     useEffect(() => {
         let active = true;
         setResult(null);
@@ -99,15 +91,10 @@ export default function ActivityApplicationInbox({ api, clubId, clubCode, semest
                                 {row.status === 'REVISION_REQUESTED' && (
                                     <p>Cập nhật nội dung theo ý kiến CTSV rồi gửi duyệt lại.</p>
                                 )}
-                                {['DRAFT', 'REVISION_REQUESTED', 'SUBMITTED'].includes(row.status) && (
-                                    <Link className="v2-button" to={applicationResumeUrl(editor, row.id, semester?.id)}>
-                                        {row.status === 'SUBMITTED'
-                                            ? 'Xem hồ sơ đã gửi'
-                                            : row.status === 'REVISION_REQUESTED'
-                                              ? 'Bổ sung hồ sơ'
-                                              : 'Tiếp tục bản nháp'}
-                                    </Link>
-                                )}
+                                <Link className="v2-button" to={applicationResumeUrl(editor, row.id, semester.id)}>
+                                    {row.status === 'REVISION_REQUESTED' ? 'Bổ sung hồ sơ'
+                                        : row.status === 'DRAFT' ? 'Tiếp tục bản nháp' : 'Xem hồ sơ'}
+                                </Link>
                             </li>
                         ))}
                     </ul>

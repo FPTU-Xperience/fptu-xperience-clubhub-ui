@@ -619,8 +619,9 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
         [summary, setSummary] = useState({ loading: true }),
         [retry, setRetry] = useState(0),
         [notice, setNotice] = useState('');
+    const requestedStatus = search.get('status');
     const semester = search.get('semester') || '',
-        selectedStatus = search.get('status') || '',
+        selectedStatus = Object.hasOwn(EXPERIENCE_STATES, requestedStatus) ? requestedStatus : '',
         page = Math.max(1, parseInt(search.get('page'), 10) || 1),
         record = search.get('record'),
         creating = search.get('view') === 'create';
@@ -771,13 +772,18 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                             </p>
                         )}
                         <div className="personal-experience-grid">
-                            <Field label="Học kỳ của danh sách">
-                                <input
-                                    value={semester}
-                                    placeholder="Tất cả học kỳ"
-                                    onChange={(e) => update('semester', e.target.value)}
-                                />
-                            </Field>
+                            <form
+                                key={semester}
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    update('semester', new FormData(event.currentTarget).get('semester').trim());
+                                }}
+                            >
+                                <Field label="Học kỳ của danh sách">
+                                    <input name="semester" defaultValue={semester} placeholder="Tất cả học kỳ" />
+                                </Field>
+                                <button type="submit" className="v2-button">Lọc theo học kỳ</button>
+                            </form>
                             <SelectField
                                 label="Trạng thái xét duyệt"
                                 value={selectedStatus}

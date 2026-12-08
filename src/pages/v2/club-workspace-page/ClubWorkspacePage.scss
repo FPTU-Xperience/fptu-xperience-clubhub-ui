@@ -28,6 +28,18 @@
     min-width: 0;
 }
 
+:root[data-theme='dark'] .v2-workspace-bar {
+    background: var(--theme-surface);
+    border-color: var(--theme-border);
+    color: var(--theme-text-secondary);
+
+    :is(strong, .v2-workspace-term, .v2-workspace-term select) {
+        color: var(--theme-text);
+    }
+
+    .v2-workspace-term select { background: var(--theme-surface); }
+}
+
 .v2-workspace-bar {
     display: flex;
     flex-wrap: nowrap;

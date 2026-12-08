@@ -130,11 +130,18 @@ export default function StudentSessionSources({ api, activityId, onChanged }) {
             <h3>Phiên tham gia của tôi</h3>
             {notice && <p role="status">{notice}</p>}
             {state.error ? (
-                <p role="alert">
-                    {[403, 404].includes(state.error.status)
-                        ? 'Nguồn phiên chỉ dành cho người đã đăng ký và còn đủ điều kiện tham gia.'
-                        : attendanceError(state.error)}
-                </p>
+                <>
+                    <p role="alert">
+                        {[403, 404].includes(state.error.status)
+                            ? 'Nguồn phiên chỉ dành cho người đã đăng ký và còn đủ điều kiện tham gia.'
+                            : attendanceError(state.error)}
+                    </p>
+                    {state.error.status === 503 && (
+                        <button className="v2-button" type="button" onClick={() => setRevision((value) => value + 1)}>
+                            Thử lại
+                        </button>
+                    )}
+                </>
             ) : !state.data ? (
                 <p role="status">Đang tải phiên tham gia…</p>
             ) : (

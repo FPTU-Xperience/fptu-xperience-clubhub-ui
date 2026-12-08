@@ -124,8 +124,10 @@ export default function StudySchedulePage({ user }) {
             setEditing(null);
             setNotice(`Đã lưu tuần ${week}, ${editing.day.label}, ${editing.slot.label}.`);
         } catch (saveError) {
-            setCanWrite(false);
-            setError(saveError?.message || 'Không thể lưu lịch học.');
+            if ([403, 409].includes(saveError?.status)) setCanWrite(false);
+            setError(saveError?.status === 409
+                ? 'Lịch học đã thay đổi. Hãy tải lại học kỳ trước khi lưu tiếp.'
+                : saveError?.message || 'Không thể lưu lịch học.');
         } finally {
             setBusy(false);
         }
@@ -144,8 +146,10 @@ export default function StudySchedulePage({ user }) {
             setEditing(null);
             setNotice(`Đã xóa tuần ${week}, ${editing.day.label}, ${editing.slot.label}.`);
         } catch (saveError) {
-            setCanWrite(false);
-            setError(saveError?.message || 'Không thể xóa lịch học.');
+            if ([403, 409].includes(saveError?.status)) setCanWrite(false);
+            setError(saveError?.status === 409
+                ? 'Lịch học đã thay đổi. Hãy tải lại học kỳ trước khi xóa.'
+                : saveError?.message || 'Không thể xóa lịch học.');
         } finally {
             setBusy(false);
         }

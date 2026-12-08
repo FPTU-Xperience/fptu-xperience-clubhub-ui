@@ -803,6 +803,8 @@ function ReportEditorForm({ api, workspace, base, semester, sessionKey, reportId
                     workspace={selectedWorkspace}
                     semester={semester}
                     basePath={reportBase}
+                    canUseTemplate={(item) => clubDraftReport(clubAccess.find((access) =>
+                        String(access.clubId) === String(selectedWorkspace.clubId)), item)}
                     onClose={() => setChoosing(false)}
                 />
             )}

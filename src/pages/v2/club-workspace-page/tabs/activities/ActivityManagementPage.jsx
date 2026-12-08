@@ -85,6 +85,8 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     const [notice, setNotice] = useState('');
     const objectUrls = useRef(new Set());
     const alive = useRef(true);
+    const coreRequest = useRef(null);
+    const savingCore = useRef(false);
     useEffect(() => {
         alive.current = true;
         return () => {
@@ -146,7 +148,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     };
     const saveCore = async (event) => {
         event.preventDefault();
-        if (busy || !coreDraft || activity.sourceApplicationId) return;
+        if (busy || savingCore.current || !coreDraft || activity.sourceApplicationId) return;
         const values = coreDraft;
         if (![values.title, values.description, values.location].every((value) => value.trim())) {
             setError('Vui lòng nhập tên, địa điểm và mô tả hoạt động.');
@@ -158,18 +160,25 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
             setError('Thời gian kết thúc phải sau thời gian bắt đầu.');
             return;
         }
+        const payload = {
+            expectedVersion: activity.version,
+            title: values.title.trim(),
+            description: values.description.trim(),
+            startTimeUtc: start.toISOString(),
+            endTimeUtc: end.toISOString(),
+            location: values.location.trim(),
+        };
+        const fingerprint = JSON.stringify([activity.id, payload]);
+        if (coreRequest.current?.fingerprint !== fingerprint) {
+            coreRequest.current = { fingerprint, key: crypto.randomUUID() };
+        }
+        savingCore.current = true;
         setBusy(true);
         setError('');
         setNotice('');
         try {
-            await api.updateActivity(activity.id, {
-                expectedVersion: activity.version,
-                title: values.title.trim(),
-                description: values.description.trim(),
-                startTimeUtc: start.toISOString(),
-                endTimeUtc: end.toISOString(),
-                location: values.location.trim(),
-            });
+            await api.updateActivity(activity.id, payload, coreRequest.current.key);
+            coreRequest.current = null;
             if (alive.current) {
                 setCoreDraft(null);
                 setNotice('Đã lưu thông tin hoạt động.');
@@ -178,6 +187,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
         } catch (issue) {
             if (alive.current) setError(issue.message || 'Không thể lưu hoạt động.');
         } finally {
+            savingCore.current = false;
             if (alive.current) setBusy(false);
         }
     };
@@ -253,6 +263,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                 status={result.status}
                 onRetry={result.retry}
                 title={result.status === 'not-found' ? 'Không tìm thấy hoạt động' : undefined}
+                description={result.status === 'not-found' ? 'Hoạt động này không tồn tại hoặc không còn khả dụng.' : undefined}
             />
         );
     if (!specialist) return (
@@ -396,7 +407,9 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             />
                         )}
                         {tab === 'overview' && manager && <CertificateDefinitions key={activity.id} api={api} activityId={activity.id} />}
-                        {tab === 'overview' && manager && <CampusActivityOperations key={`campus-${activity.id}`} api={api} activityId={activity.id} optional />}
+                        {tab === 'overview' && manager && activity.usesCampusOperations && (
+                            <CampusActivityOperations key={`campus-${activity.id}-${activity.version}`} api={api} activityId={activity.id} />
+                        )}
                         {tab === 'recap' && (
                             <>
                                 <ActivityRecap key={activity.id} api={api} activityId={activity.id} />

@@ -182,6 +182,10 @@ export function validateSessionMutation(value, activityId, previousVersion, crea
     return value;
 }
 export function attendanceError(error) {
+    if (error?.code === 'SOURCE_SNAPSHOT_UNAVAILABLE')
+        return 'Dữ liệu điểm danh của phiên chưa sẵn sàng. Liên hệ ban tổ chức nếu tải lại vẫn gặp lỗi.';
+    if (error?.status === 503)
+        return 'Tạm thời không tải được dữ liệu điểm danh. Vui lòng thử lại.';
     if (/QR is invalid|invalid.*challenge|expired.*session/i.test(error?.message || ''))
         return 'Mã xác thực không hợp lệ, đã hết hạn hoặc thuộc phiên khác. Lấy mã mới từ người tổ chức.';
     if (/geofence|accurate location/i.test(error?.message || ''))

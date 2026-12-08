@@ -36,12 +36,17 @@ export function useWorkspaceSemesterSelection(actorId, clubId, serverCatalog, ap
         semesters.find((item) => item.isCurrent) ||
         semesters[0] ||
         null;
+    useEffect(() => {
+        if (choice.semester && semester && String(semester.id) !== choice.semester) {
+            setChoice('semester', semester.id);
+        }
+    }, [choice.semester, semester, setChoice]);
     return {
         semester,
         semesters,
         error: catalog?.scope === scope ? catalog.error : '',
         selectSemester: (id) => {
-            if (semesters.some((item) => item.id === id)) setChoice('semester', id);
+            if (semesters.some((item) => String(item.id) === id)) setChoice('semester', id);
         },
     };
 }

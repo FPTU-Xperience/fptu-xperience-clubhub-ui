@@ -206,6 +206,7 @@ export default function ActivityStaffingPanel({
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [notConfigured, setNotConfigured] = useState(false);
     const [busy, setBusy] = useState(false);
     const [editing, setEditing] = useState(false);
     const [assigning, setAssigning] = useState(false);
@@ -226,6 +227,7 @@ export default function ActivityStaffingPanel({
     useEffect(() => {
         let active = true;
         setLoading(true);
+        setNotConfigured(false);
         setData(null);
         setEditing(false);
         setAssigning(false);
@@ -239,7 +241,8 @@ export default function ActivityStaffingPanel({
             .catch((issue) => {
                 if (active) {
                     setData(null);
-                    setError(staffingError(issue));
+                    if (issue.code === 'ACTION_ACTIVITY_NOT_FOUND') setNotConfigured(true);
+                    else setError(staffingError(issue));
                 }
             })
             .finally(() => {
@@ -284,6 +287,7 @@ export default function ActivityStaffingPanel({
         }
     };
     if (loading) return <PageState status="loading" />;
+    if (notConfigured) return <PageState status="empty" title="Chưa có phân công hoặc đợt tuyển dụng" description="Hoạt động này chưa có nhiệm vụ được duyệt để phân công." />;
     if (!data) return <PageState status="error" description={error} onRetry={() => setRetry((value) => value + 1)} />;
     const assignments =
         manager || data.capabilities?.canManageAssignments === true || data.capabilities?.canVerify === true
@@ -567,6 +571,11 @@ export default function ActivityStaffingPanel({
                 <form className="v2-staffing-form" onSubmit={(event) => {
                     event.preventDefault();
                     const fields = Object.fromEntries(new FormData(event.currentTarget));
+                    fields.reason = fields.reason.trim();
+                    if (fields.decision === 'REJECTED' && !fields.reason) {
+                        setError('Nhập lý do trước khi từ chối đơn đăng ký.');
+                        return;
+                    }
                     mutate(`recruitment/applications/${encodeURIComponent(reviewing.id)}/review`,
                         { ...fields, expectedVersion: data.version, applicationVersion: reviewing.version },
                         fields.decision === 'APPROVED' ? 'Đã duyệt đơn và tạo phân công. Chưa cộng Xperience Point.' : 'Đã từ chối đơn.');

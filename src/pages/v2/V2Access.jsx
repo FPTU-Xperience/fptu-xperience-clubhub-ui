@@ -47,7 +47,9 @@ function V2Login() {
                 await action();
                 navigate(afterLogin, { replace: true });
             } catch (loginError) {
-                setError(loginError.message || 'Không thể đăng nhập. Vui lòng thử lại.');
+                setError(loginError instanceof TypeError
+                    ? 'Không thể kết nối đến máy chủ. Hãy kiểm tra mạng và thử lại.'
+                    : loginError.message || 'Không thể đăng nhập. Vui lòng thử lại.');
             } finally {
                 setBusy(false);
             }

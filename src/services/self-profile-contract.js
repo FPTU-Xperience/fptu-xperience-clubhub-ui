@@ -70,9 +70,8 @@ export function selfProfilePatch(snapshot, patch) {
         for (const [name, input] of Object.entries(values)) {
             if (!fields.has(`${section}.${name}`)) continue;
             let value = input;
-            if (['skills', 'interests'].includes(name) && typeof value === 'string')
-                value = value
-                    .split(',')
+            if (section === 'profile' && ['skills', 'interests'].includes(name))
+                value = (Array.isArray(value) ? value : String(value ?? '').split(','))
                     .map((x) => x.trim())
                     .filter(Boolean);
             if (section === 'personal' && value === '') value = null;

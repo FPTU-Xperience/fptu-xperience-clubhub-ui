@@ -24,6 +24,12 @@ export const REPORT_TEMPLATES = Object.freeze([
         description: 'Tổng kết hoạt động, kết quả và kiến nghị cuối kỳ.',
         reportType: 'CLUB_TERM_END',
     },
+    {
+        id: 'finance',
+        label: 'Báo cáo tài chính',
+        description: 'Tổng hợp khoản chi và chứng từ của câu lạc bộ trong học kỳ.',
+        reportType: 'FINANCIAL_REPORT',
+    },
 ]);
 
 export function reportTemplateContext(search) {
