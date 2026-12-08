@@ -52,7 +52,7 @@ function AuthenticatedV2App() {
         <EntityMediaProvider api={api}>
         <DiscoveryCaptureProvider key={sessionKey} api={api} enabled={Boolean(user?.id) && !isAffairsViewer(user)}>
         <PinnedClubsProvider key={sessionKey} api={api} accountKey={sessionKey}>
-            <div data-guide-route={location.pathname + location.search} className={`v2-app${workspace ? ' v2-app--workspace' : ''}${directory ? ' v2-app--directory' : ''}`}>
+            <div data-guide-route={location.pathname + (location.pathname.startsWith('/checkin/') ? '' : location.search)} className={`v2-app${workspace ? ' v2-app--workspace' : ''}${directory ? ' v2-app--directory' : ''}`}>
                 <a className="v2-skip-link" href="#v2-main">
                     Đến nội dung chính
                 </a>
@@ -78,7 +78,8 @@ function AuthenticatedV2App() {
                         <Route path="club/:clubId" element={<SharedClubRoute api={api} sessionKey={sessionKey} />} />
                         <Route path="activity" element={<Navigate to="/activities" replace />} />
                         <Route path="activity/:activityId" element={<SharedActivityRoute />} />
-                        <Route path="checkin" element={<SharedCheckInRoute />} />
+                        <Route path="checkin" element={<SharedCheckInRoute api={api} />} />
+                        <Route path="checkin/:activityId" element={<SharedCheckInRoute api={api} />} />
                         <Route path="rewards" element={<LegacyRewardsRoute />} />
                         <Route path="quests" element={<Navigate to="/activities?view=quests" replace />} />
                         <Route

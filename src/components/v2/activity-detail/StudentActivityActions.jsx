@@ -48,7 +48,7 @@ export default function StudentActivityActions({ api, activity, onChanged, disab
             if (generation.current !== ticket) return;
             key.current = null;
             setConfirmed(true);
-            onChanged?.();
+            onChanged?.(true);
         } catch (error) {
             if (generation.current === ticket) {
                 setFailed(true);
@@ -94,7 +94,7 @@ export default function StudentActivityActions({ api, activity, onChanged, disab
             setConfirmed(false);
             setConfirm(false);
             setMessage('Đã hủy đăng ký sự kiện.');
-            onChanged?.();
+            onChanged?.(false);
         } catch (error) {
             if (generation.current === ticket) {
                 setFailed(true);

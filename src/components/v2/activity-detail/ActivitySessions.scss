@@ -56,6 +56,170 @@
         border-radius: 8px;
     }
 }
+
+.v2-activity-attendance-content {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.v2-attendance-section-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    > span {
+        display: grid;
+        flex: 0 0 42px;
+        height: 42px;
+        place-items: center;
+        border-radius: 12px;
+        color: #a84516;
+        background: #fff1e6;
+    }
+
+    h3 {
+        margin: 0;
+    }
+    p {
+        margin: 3px 0 0;
+        color: #475569;
+    }
+}
+
+.v2-student-session-heading,
+.v2-attendance-presenter-controls,
+.v2-attendance-scanner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.v2-student-session-heading,
+.v2-attendance-presenter-controls {
+    justify-content: space-between;
+}
+
+.v2-student-session-heading h4 {
+    margin: 0;
+}
+
+.v2-session-badge {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #edf2f7;
+    color: #385069;
+    font-size: 12px;
+    font-weight: 650;
+
+    &.is-active {
+        background: #e5f7ee;
+        color: #146448;
+    }
+}
+
+.v2-session-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: #475569;
+
+    svg {
+        align-self: center;
+        flex: 0 0 auto;
+    }
+}
+
+.v2-attendance-presenter {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+
+    > p {
+        margin: 0;
+        color: #475569;
+    }
+
+    textarea {
+        width: 100%;
+        box-sizing: border-box;
+        margin-top: 8px;
+        padding: 8px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+    }
+}
+
+.v2-attendance-qr-frame {
+    display: grid;
+    place-items: center;
+    width: min(100%, 362px);
+    aspect-ratio: 1;
+    box-sizing: border-box;
+    justify-self: center;
+    overflow: hidden;
+    border: 1px solid #dfe5ed;
+    border-radius: 16px;
+    background: #fff;
+    color: #475569;
+    text-align: center;
+
+    p {
+        margin: 12px;
+    }
+}
+
+.v2-attendance-presenter summary,
+.v2-check-in-manual summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.v2-check-in-feedback,
+.v2-check-in-location {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    color: #334155;
+
+    &.is-success {
+        background: #eaf8f0;
+        color: #146448;
+    }
+    &.is-error {
+        background: #fff1f2;
+        color: #9f1239;
+    }
+}
+
+.v2-session-form.v2-check-in-form {
+    p {
+        margin: 0;
+    }
+
+    .v2-check-in-location p {
+        margin-top: 8px;
+    }
+    .v2-check-in-session {
+        color: #475569;
+        font-size: 14px;
+    }
+    .v2-check-in-manual label {
+        margin-top: 10px;
+    }
+
+    .v2-attendance-scanner-actions label {
+        flex: 1 1 170px;
+        min-width: 0;
+    }
+
+    .v2-attendance-scanner-actions input {
+        padding: 6px 8px;
+    }
+}
+
 .v2-session-form {
     display: grid;
     gap: 16px;
@@ -98,5 +262,28 @@
         .v2-session-grid {
             grid-template-columns: minmax(0, 1fr);
         }
+    }
+}
+.v2-personal-code {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    color: #243347;
+
+    &.is-inactive {
+        background: #edf0f3;
+        color: #526171;
+    }
+
+    p { margin: 0; }
+
+    details, input {
+        width: 100%;
+        min-width: 0;
     }
 }

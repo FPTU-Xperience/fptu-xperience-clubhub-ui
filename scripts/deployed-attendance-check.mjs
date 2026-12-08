@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import qr from 'qrcode';
-import { attendanceQrPayload } from '../src/services/attendance-qr.js';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.ATTENDANCE_BASE_URL || 'https://fptux-clubhub-ui.pages.dev';
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.ATTENDANCE_BROWSER_CHANNEL || undefined });
 const version = '11111111-1111-4111-8111-111111111111';
+const personalCode = 'f'.repeat(43);
 fs.mkdirSync('TestResults/attendance-online', { recursive: true });
 try {
     for (const width of [1440, 390]) {
@@ -21,7 +20,9 @@ try {
         page.on('pageerror', (e) => errors.push(e.message));
         let verified = false,
             checkIns = 0,
-            sessionReads = 0;
+            issued = 0,
+            attendanceOpen = false,
+            organizer = false;
         await page.addInitScript(() =>
             localStorage.setItem(
                 'fptux:session:v1',
@@ -36,14 +37,27 @@ try {
             const send = (body, status = 200) =>
                 route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
             if (req.method() !== 'GET') {
+                if (path === '/api/activities/4/sessions/1/personal-attendance-code') {
+                    assert.equal(organizer, false);
+                    assert.equal(attendanceOpen, true);
+                    assert.deepEqual(req.postDataJSON().location, { latitude: 10, longitude: 106, accuracyMeters: 20 });
+                    issued++;
+                    return send({ challenge: personalCode, sessionId: 1, serverTime: new Date().toISOString(),
+                        expiresAt: new Date(Date.now() + 240000).toISOString() });
+                }
+                if (path === '/api/activities/4/resolve-attendance-code') {
+                    assert.equal(organizer, true);
+                    assert.equal(req.postDataJSON().code, personalCode);
+                    if (verified) return send({ code: 'ATTENDANCE_CODE_USED', message: 'Already used.' }, 409);
+                    return send({ activityId: 4, sessionId: 1, participantName: 'Isolated attendance student' });
+                }
                 assert.equal(path, '/api/activities/4/check-in');
+                assert.equal(organizer, true);
                 checkIns++;
                 assert.ok(req.headers()['idempotency-key']);
                 const body = req.postDataJSON();
                 assert.equal(body.sessionId, 1);
-                assert.deepEqual(body.location, { latitude: 10, longitude: 106, accuracyMeters: 20 });
-                if (body.challenge !== 'signed-isolated-fixture')
-                    return send({ message: 'The QR is invalid, expired or belongs to another session.' }, 400);
+                assert.equal(body.challenge, personalCode);
                 verified = true;
                 return send({
                     attendanceId: 104,
@@ -57,17 +71,17 @@ try {
             }
             if (path === '/api/users/me')
                 return send({
-                    id: 104,
-                    fullName: 'Isolated attendance student',
+                    id: organizer ? 100 : 104,
+                    fullName: organizer ? 'Isolated attendance organizer' : 'Isolated attendance student',
                     email: 'attendance@example.test',
-                    roles: ['CLUB_MEMBER'],
+                    roles: [organizer ? 'CLUB_MANAGER' : 'CLUB_MEMBER'],
                     isActive: true,
                     isLocked: false,
                     campusCode: 'HAN',
                 });
             if (path === '/api/users/me/profile')
                 return send({
-                    userId: 104,
+                    userId: organizer ? 100 : 104,
                     version: 'isolated-profile-version',
                     profile: { interests: [] },
                     personal: {},
@@ -96,11 +110,11 @@ try {
                 return send([{ id: 1, code: 'TEST', name: 'Isolated Club', campusCode: 'HAN', isActive: true }]);
             if (path === '/api/clubs/me/access' || path === '/api/clubs/me/memberships') return send([]);
             if (path === '/api/v2/activities/4/sessions') {
-                sessionReads++;
                 const start = new Date(Date.now() - 300000).toISOString(),
                     end = new Date(Date.now() + 300000).toISOString();
                 return send({
                     activityId: 4,
+                    attendanceOpen,
                     items: [
                         {
                             id: 1,
@@ -113,7 +127,7 @@ try {
                             alreadyVerified: verified,
                             attendanceWindow: { mode: 'ONSITE', requiresLocation: true, opensAt: start, closesAt: end },
                             sourceActions: {
-                                canCheckIn: !verified,
+                                canCheckIn: attendanceOpen && !verified,
                                 manualAttendance: 'REQUIRES_SUBMISSION_VALIDATION',
                             },
                         },
@@ -130,42 +144,45 @@ try {
             await page.locator('.v2-activity-profile-identity h1').waitFor();
             await page
                 .getByRole('navigation', { name: 'Nội dung hoạt động' })
-                .getByRole('button', { name: 'Điểm danh của tôi', exact: true })
+                .getByRole('button', { name: attendanceOpen ? 'Điểm danh Đang mở' : 'Điểm danh', exact: true })
                 .click();
         };
         await open();
-        await page.getByRole('button', { name: 'Điểm danh phiên', exact: true }).click();
-        const image = await qr.toBuffer(attendanceQrPayload(4, {
-            sessionId: 1, challenge: 'signed-isolated-fixture', expiresAt: new Date(Date.now() + 300000).toISOString(),
-        }), { width: 360, margin: 4, errorCorrectionLevel: 'M' });
-        await page.getByLabel('Ảnh QR điểm danh', { exact: true }).setInputFiles({ name: 'session.png', mimeType: 'image/png', buffer: image });
-        await page.getByText('Đã đọc mã QR.', { exact: false }).waitFor();
-        assert.equal(await page.getByLabel('Mã xác thực phiên', { exact: true }).inputValue(), 'signed-isolated-fixture');
-        assert.equal(checkIns, 0, 'QR images require explicit confirmation');
-        await page.getByLabel('Mã xác thực phiên', { exact: true }).fill('expired');
-        await page.getByRole('button', { name: 'Lấy vị trí hiện tại', exact: true }).click();
-        await page.getByText('Đã lấy vị trí;', { exact: false }).waitFor();
-        await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).click();
-        await page.getByRole('alert').filter({ hasText: 'hết hạn' }).waitFor();
-        assert.equal(verified, false);
-        await page.getByLabel('Mã xác thực phiên', { exact: true }).fill('signed-isolated-fixture');
+        const create = page.getByRole('button', { name: 'Tạo mã điểm danh', exact: true });
+        await create.waitFor();
+        assert.equal(await create.isDisabled(), true);
+        assert.equal(issued, 0);
+        attendanceOpen = true;
+        await open();
+        await create.click();
+        await page.getByAltText('Mã QR điểm danh cá nhân', { exact: true }).waitFor();
+        assert.equal(issued, 1);
+        assert.equal(checkIns, 0);
+        const path = `/checkin/4?code=${personalCode}`;
+        organizer = true;
+        await page.goto(base + path);
+        await page.getByText('Phiên #1. Đối chiếu danh tính trước khi xác nhận.', { exact: true }).waitFor();
+        assert.equal(checkIns, 0);
         await page.getByRole('button', { name: 'Xác nhận điểm danh', exact: true }).evaluate((el) => {
             el.click();
             el.click();
         });
-        await page.getByText('Đã xác minh điểm danh', { exact: true }).waitFor();
-        assert.equal(checkIns, 2);
+        await page.getByText('Đã xác minh điểm danh cho Isolated attendance student.', { exact: true }).waitFor();
+        assert.equal(checkIns, 1);
+        await page.goto(base + path);
+        await page.getByRole('alert').filter({ hasText: 'Mã đã được dùng' }).waitFor();
+        assert.equal(checkIns, 1);
+        organizer = false;
+        attendanceOpen = false;
         await open();
         await page.getByText('Đã xác minh điểm danh', { exact: true }).waitFor();
-        assert.equal(await page.getByRole('button', { name: 'Điểm danh phiên', exact: true }).count(), 0);
-        assert.ok(sessionReads >= 2);
         assert.deepEqual(errors, []);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
         await page.screenshot({ path: `TestResults/attendance-online/student-${width}.png`, fullPage: true });
         await context.close();
     }
     console.log(
-        'DEPLOYED_ATTENDANCE_OK: actual deployed student UI 1440/390, real QR image decode without automatic check-in, GPS, expired token, duplicate guard and verified reload; API traffic isolated, no real account acceptance.',
+        'DEPLOYED_ATTENDANCE_OK: personal QR, open badge, closed state, organizer link and one-time confirmation at 1440/390; API traffic isolated.',
     );
 } finally {
     await browser.close();

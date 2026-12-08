@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ActivitySessionManagement from '../../src/components/v2/activity-detail/ActivitySessionManagement';
 import StudentSessionSources from '../../src/components/v2/activity-detail/StudentSessionSources';
+import { SharedCheckInRoute } from '../../src/pages/v2/ShareEntryRoutes';
 import '../../src/styles/index.scss';
 import '../../src/pages/v2/V2App.scss';
 const api = {
@@ -13,7 +14,7 @@ const api = {
         });
         const value = await response.json();
         if (!response.ok)
-            throw Object.assign(new Error(value.message || 'Fixture request failed'), { status: response.status });
+            throw Object.assign(new Error(value.message || 'Fixture request failed'), { status: response.status, code: value.code });
         return value;
     },
 };
@@ -25,6 +26,7 @@ const activity = {
     endTime: '2026-12-01T00:00:00Z',
     location: 'Hall',
 };
+const linked = new URLSearchParams(location.search).has('link');
 window.__ATTENDANCE_CHANGES__ = 0;
 function Fixture() {
     const [actor, setActor] = useState(100);
@@ -33,14 +35,16 @@ function Fixture() {
         window.__ATTENDANCE_CHANGES__++;
     };
     return (
-        <MemoryRouter>
+        <MemoryRouter initialEntries={linked ? [`/checkin/1${location.search}`] : ['/']}>
             <main className="v2-app">
                 <div className="v2-session-actions">
                     <button onClick={() => setActor(100)}>Vai quản lý</button>
                     <button onClick={() => setActor(104)}>Vai sinh viên A</button>
                     <button onClick={() => setActor(105)}>Vai sinh viên B</button>
                 </div>
-                {actor === 100 ? (
+                {linked ? (
+                    <Routes><Route path="/checkin/:activityId" element={<SharedCheckInRoute api={api} />} /></Routes>
+                ) : actor === 100 ? (
                     <ActivitySessionManagement key={actor} activity={activity} onChanged={changed} />
                 ) : (
                     <StudentSessionSources key={actor} api={api} activityId={1} onChanged={changed} />
