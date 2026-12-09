@@ -120,6 +120,7 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
                 acceptedClubRules: form.acceptedClubRules,
                 committedToParticipate: form.committedToParticipate,
                 message: form.message.trim() || null,
+                ...(acceptingInvitation ? { invitationId: Number(invitation.id) } : {}),
             });
             setJoined(true);
             setJoinOpen(false);

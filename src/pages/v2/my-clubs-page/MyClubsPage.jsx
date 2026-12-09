@@ -1,6 +1,8 @@
-import { ArrowUpRight, Plus } from 'lucide-react';
+import { ArrowUpRight, Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import MediaEditorTabs from '../../../components/media/MediaEditorTabs';
+import V2Modal from '../../../components/v2/common/modal/V2Modal';
 import PageState from '../../../components/v2/PageState';
 import MyClubCard from '../../../components/v2/my-clubs/MyClubCard';
 import MyMembershipApplications from '../../../components/v2/my-clubs/MyMembershipApplications';
@@ -18,18 +20,30 @@ import MyClubFormationApplications from './MyClubFormationApplications';
 import EmergencyNominations from '../../../components/v2/my-clubs/EmergencyNominations';
 import './MyClubsPage.scss';
 
+const applicationTabs = [
+    ['applications', 'Đơn gia nhập CLB'],
+    ['formation', 'Đơn thành lập CLB'],
+];
+
 export default function MyClubsPage({ api, sessionKey }) {
     const { user, hasPermission, refreshClubAccess } = useAuth();
     const canRegister = hasPermission(PERMISSIONS.APPLY_FOR_CLUB);
-    const [params] = useSearchParams();
-    const linkedSection = params.get('section');
+    const { key: locationKey, search } = useLocation();
+    const linkedSection = new URLSearchParams(search).get('section');
+    const linkedTab = linkedSection === 'formation' ? 'formation' : 'applications';
+    const [applicationTab, setApplicationTab] = useState(linkedTab);
     useEffect(() => {
-        if (['applications', 'nominations', 'formation'].includes(linkedSection))
-            document.getElementById(`my-clubs-${linkedSection}`)?.scrollIntoView({ block: 'start' });
-    }, [linkedSection]);
+        setApplicationTab(linkedTab);
+        if (['applications', 'nominations', 'formation'].includes(linkedSection)) {
+            const section = linkedSection === 'nominations' ? 'my-clubs-nominations' : 'my-clubs-applications';
+            document.getElementById(section)?.scrollIntoView({ block: 'start' });
+        }
+    }, [linkedSection, linkedTab, locationKey]);
     const [registrationOpen, setRegistrationOpen] = useState(false);
     const [registrationNotice, setRegistrationNotice] = useState('');
     const [formationRevision, setFormationRevision] = useState(0);
+    const [settledFormationRevision, setSettledFormationRevision] = useState(0);
+    const [animateRefreshHover, setAnimateRefreshHover] = useState(false);
     const [revising, setRevising] = useState(null);
     useEffect(() => {
         setRegistrationOpen(false);
@@ -38,6 +52,15 @@ export default function MyClubsPage({ api, sessionKey }) {
     }, [sessionKey]);
     const { selection, pinnedClubs, togglePin } = usePinnedClubs();
     const applications = useMyMembershipApplications(api, sessionKey);
+    const applicationsLoaded = applications.status === 'populated' || applications.status === 'empty';
+    const refreshingApplications =
+        applications.isRefreshing || (canRegister && settledFormationRevision !== formationRevision);
+    const refreshApplications = () => {
+        if (refreshingApplications) return;
+        setAnimateRefreshHover(false);
+        applications.retry();
+        if (canRegister) setFormationRevision((value) => value + 1);
+    };
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
         setNow(Date.now());
@@ -57,13 +80,18 @@ export default function MyClubsPage({ api, sessionKey }) {
     const [withdrawError, setWithdrawError] = useState('');
     const navigate = useNavigate();
     const [acceptingId, setAcceptingId] = useState('');
+    const [declineTarget, setDeclineTarget] = useState(null);
+    const [declining, setDeclining] = useState(false);
     const [invitationError, setInvitationError] = useState('');
+    const invitations = applications.data.filter((item) => item.canAcceptInvitation || item.canDeclineInvitation || item.status === 'DECLINED');
     const invitationRequest = useRef(0);
     const invitationLock = useRef(false);
     useEffect(() => {
         invitationRequest.current++;
         invitationLock.current = false;
         setAcceptingId('');
+        setDeclineTarget(null);
+        setDeclining(false);
         setInvitationError('');
         return () => {
             invitationRequest.current++;
@@ -86,6 +114,29 @@ export default function MyClubsPage({ api, sessionKey }) {
             if (request === invitationRequest.current) {
                 invitationLock.current = false;
                 setAcceptingId('');
+            }
+        }
+    };
+    const declineInvitation = async () => {
+        if (invitationLock.current || !declineTarget?.canDeclineInvitation) return;
+        invitationLock.current = true;
+        const request = ++invitationRequest.current;
+        setDeclining(true);
+        setInvitationError('');
+        try {
+            await api.declineMyClubInvitation(declineTarget.applicationId);
+            if (request !== invitationRequest.current) return;
+            setDeclineTarget(null);
+            applications.retry();
+        } catch (issue) {
+            if (request !== invitationRequest.current) return;
+            if (issue?.status === 409) applications.retry();
+            setInvitationError(issue?.status === 409 ? 'Lời mời đã thay đổi. Hãy kiểm tra lại danh sách.' : 'Không thể từ chối lời mời lúc này. Bạn có thể thử lại.');
+            if (issue?.status === 409) setDeclineTarget(null);
+        } finally {
+            if (request === invitationRequest.current) {
+                invitationLock.current = false;
+                setDeclining(false);
             }
         }
     };
@@ -144,19 +195,11 @@ export default function MyClubsPage({ api, sessionKey }) {
                         setRegistrationOpen(false);
                         setRevising(null);
                         setFormationRevision(value => value + 1);
+                        setApplicationTab('formation');
                         setRegistrationNotice('Đã gửi đơn đăng ký mở CLB. Đơn đang chờ xét duyệt.');
                     }}
                 />
             )}
-            <div id="my-clubs-formation">
-                {canRegister && linkedSection === 'formation' && (
-                    <button type="button" className="v2-button" onClick={() => { setRevising(null); setRegistrationOpen(true); }}>
-                        Mở hồ sơ thành lập mới
-                    </button>
-                )}
-                {!canRegister && linkedSection === 'formation' && <p role="status">Tài khoản hiện tại chưa có quyền đăng ký thành lập CLB.</p>}
-                {canRegister && <MyClubFormationApplications key={sessionKey} api={api} userId={user?.id} revision={formationRevision} onRevise={row => { setRevising(row); setRegistrationOpen(true); }} />}
-            </div>
             <PageState
                 status={selection.status}
                 onRetry={selection.retry}
@@ -178,38 +221,107 @@ export default function MyClubsPage({ api, sessionKey }) {
                     </div>
                 ) : null}
             </PageState>
-            <div id="my-clubs-applications"><PageState
-                status={applications.status}
-                onRetry={applications.retry}
-                title="Đơn tham gia của tôi"
-                description={applications.status === 'empty' ? 'Bạn chưa có đơn tham gia nào.' : undefined}
-            >
-                <MyMembershipApplications
-                    applications={visibleSentApplications(applications.data, now)}
-                    withdrawingId={withdrawingId}
-                    onWithdraw={withdraw}
-                    acceptingId={acceptingId}
-                    onAcceptInvitation={openInvitation}
-                />
-                {applications.data.some((item) => item.canAcceptInvitation) && (
-                    <MyMembershipApplications
-                        invitations
-                        applications={applications.data.filter((item) => item.canAcceptInvitation)}
-                        acceptingId={acceptingId}
-                        onAcceptInvitation={openInvitation}
+            <section id="my-clubs-applications" className="v2-my-applications" aria-labelledby="my-clubs-applications-title">
+                <h2 id="my-clubs-applications-title">Đơn của tôi</h2>
+                <div className="v2-my-applications-toolbar">
+                    <MediaEditorTabs
+                        id="my-clubs-tabs"
+                        items={applicationTabs}
+                        value={applicationTab}
+                        onChange={setApplicationTab}
+                        label="Loại đơn CLB"
                     />
-                )}
-                {invitationError && (
-                    <p className="v2-my-clubs-error" role="alert">
-                        {invitationError}
-                    </p>
-                )}
-                {withdrawError && (
-                    <p className="v2-my-clubs-error" role="alert">
-                        {withdrawError}
-                    </p>
-                )}
-            </PageState></div>
+                    <button
+                        className="v2-my-applications-refresh"
+                        type="button"
+                        aria-label="Tải lại đơn"
+                        title="Tải lại đơn"
+                        aria-busy={refreshingApplications}
+                        aria-disabled={refreshingApplications}
+                        data-hover-spin={animateRefreshHover || undefined}
+                        onPointerEnter={(event) => setAnimateRefreshHover(event.pointerType !== 'touch' && !refreshingApplications)}
+                        onClick={refreshApplications}
+                    >
+                        <RefreshCw size={14} aria-hidden="true" />
+                    </button>
+                </div>
+                <div
+                    id="my-clubs-tabs-panel-applications"
+                    className="v2-my-applications-panel"
+                    role="tabpanel"
+                    aria-labelledby="my-clubs-tabs-applications"
+                    tabIndex={0}
+                    hidden={applicationTab !== 'applications'}
+                >
+                    {applicationsLoaded ? (
+                        <>
+                            <MyMembershipApplications
+                                applications={visibleSentApplications(applications.data, now)}
+                                withdrawingId={withdrawingId}
+                                onWithdraw={withdraw}
+                            />
+                            {invitations.length > 0 && (
+                                <MyMembershipApplications
+                                    invitations
+                                    applications={invitations}
+                                    acceptingId={acceptingId}
+                                    invitationBusy={Boolean(acceptingId) || declining || applications.isRefreshing}
+                                    onAcceptInvitation={openInvitation}
+                                    onDeclineInvitation={(item) => {
+                                        setInvitationError('');
+                                        setDeclineTarget(item);
+                                    }}
+                                />
+                            )}
+                            {invitationError && !declineTarget && <p className="v2-my-clubs-error" role="alert">{invitationError}</p>}
+                            {withdrawError && <p className="v2-my-clubs-error" role="alert">{withdrawError}</p>}
+                        </>
+                    ) : (
+                        <PageState status={applications.status} />
+                    )}
+                </div>
+                <div
+                    id="my-clubs-tabs-panel-formation"
+                    className="v2-my-applications-panel"
+                    role="tabpanel"
+                    aria-labelledby="my-clubs-tabs-formation"
+                    tabIndex={0}
+                    hidden={applicationTab !== 'formation'}
+                >
+                    {canRegister ? (
+                        <>
+                            {linkedSection === 'formation' && (
+                                <button type="button" className="v2-button" onClick={() => { setRevising(null); setRegistrationOpen(true); }}>
+                                    Mở hồ sơ thành lập mới
+                                </button>
+                            )}
+                            <MyClubFormationApplications
+                                key={sessionKey}
+                                api={api}
+                                userId={user?.id}
+                                revision={formationRevision}
+                                onSettled={setSettledFormationRevision}
+                                onRevise={(row) => { setRevising(row); setRegistrationOpen(true); }}
+                            />
+                        </>
+                    ) : (
+                        <p role="status">Tài khoản hiện tại chưa có quyền đăng ký thành lập CLB.</p>
+                    )}
+                </div>
+            </section>
+            {declineTarget && (
+                <V2Modal title="Từ chối lời mời" onClose={() => { if (!invitationLock.current) setDeclineTarget(null); }}
+                    footer={<>
+                        <button type="button" className="v2-button" disabled={declining} onClick={() => setDeclineTarget(null)}>Quay lại</button>
+                        <button type="button" className="v2-button v2-button--primary" disabled={declining} onClick={declineInvitation}>
+                            {declining ? 'Đang gửi…' : 'Xác nhận từ chối'}
+                        </button>
+                    </>}
+                >
+                    <p>Bạn muốn từ chối lời mời tham gia {declineTarget.club.name}?</p>
+                    {invitationError && <p className="v2-my-clubs-error" role="alert">{invitationError}</p>}
+                </V2Modal>
+            )}
         </div>
     );
 }

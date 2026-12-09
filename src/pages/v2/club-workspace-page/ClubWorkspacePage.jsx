@@ -13,6 +13,7 @@ import WorkspaceTabView from './tabs/WorkspaceTabView';
 import WorkspaceLeftRail, { getWorkspaceSections } from './WorkspaceLeftRail';
 import ActivityManagementPage from './tabs/activities/ActivityManagementPage';
 import WorkspaceHome from './WorkspaceHome';
+import ClubDisbandRequest from './ClubDisbandRequest';
 import ReportDetailPage from '../report-detail-page/ReportDetailPage';
 import ReportEditorPage from '../report-detail-page/ReportEditorPage';
 import { canViewClubDeclarations } from './tabs/student-declarations/club-declarations-data';
@@ -162,14 +163,19 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                                 base={base}
                             />
                         ) : activeSection && !relativePath ? (
-                            <WorkspaceHome
-                                workspace={result.workspace}
-                                manager={manager}
-                                base={base}
-                                viewer={viewer}
-                                dashboard={dashboard}
-                                observation={observation}
-                            />
+                            <>
+                                <WorkspaceHome
+                                    workspace={result.workspace}
+                                    manager={manager}
+                                    base={base}
+                                    viewer={viewer}
+                                    dashboard={dashboard}
+                                    observation={observation}
+                                />
+                                {!observation && access?.isManager === true && (
+                                    <ClubDisbandRequest key={`${sessionKey}:${result.clubId}`} api={api} clubId={result.clubId} />
+                                )}
+                            </>
                         ) : (
                             <WorkspaceTabView
                                 label={sectionLabel}

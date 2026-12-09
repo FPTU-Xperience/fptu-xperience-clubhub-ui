@@ -1034,3 +1034,22 @@
         .v2-workspace-term select { max-width: 180px; }
     }
 }
+.v2-workspace-disband {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    margin-block: 24px;
+    padding: 16px;
+    border: 1px solid var(--v2-line);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+
+    h2, p { margin: 0; }
+    h2 { font-size: 1rem; }
+
+    textarea {
+        display: block;
+        width: 100%;
+        margin-block-start: 6px;
+    }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import MyApplicationsEmptyState from '../../../components/v2/my-clubs/MyApplicationsEmptyState';
 
 const labels = {
     Submitted: 'Chờ xét duyệt',
@@ -7,13 +8,13 @@ const labels = {
     Approved: 'Đã duyệt',
     Rejected: 'Đã từ chối',
 };
-export default function MyClubFormationApplications({ api, userId, revision, onRevise }) {
-    const [state, setState] = useState({}),
-        [retry, setRetry] = useState(0);
+export default function MyClubFormationApplications({ api, userId, revision, onSettled, onRevise }) {
+    const [state, setState] = useState({});
     useEffect(() => {
         let active = true;
         setState({});
-        api.getMyClubApplications()
+        Promise.resolve()
+            .then(() => api.getMyClubApplications())
             .then((rows) => {
                 if (
                     !Array.isArray(rows) ||
@@ -29,21 +30,23 @@ export default function MyClubFormationApplications({ api, userId, revision, onR
                 if (active) setState({ rows });
             })
             .catch((error) => {
-                if (active) setState({ error: error.message });
+                if (active) setState({ error: error?.message || 'Không thể tải đơn thành lập CLB.' });
+            })
+            .finally(() => {
+                if (active) onSettled(revision);
             });
         return () => {
             active = false;
         };
-    }, [api, userId, revision, retry]);
+    }, [api, userId, revision, onSettled]);
     return (
-        <section className="v2-activity-profile-panel" aria-label="Đơn thành lập CLB của tôi">
-            <h2>Đơn thành lập CLB của tôi</h2>
+        <div className="v2-my-formation-applications">
             {state.error ? (
                 <p role="alert">{state.error}</p>
             ) : !state.rows ? (
                 <p role="status">Đang tải đơn thành lập…</p>
             ) : !state.rows.length ? (
-                <p>Bạn chưa gửi đơn thành lập CLB.</p>
+                <MyApplicationsEmptyState />
             ) : (
                 state.rows.map((row) => (
                     <article key={row.id}>
@@ -54,7 +57,7 @@ export default function MyClubFormationApplications({ api, userId, revision, onR
                         {row.reviewNote && <p>Phản hồi: {row.reviewNote}</p>}
                         {row.reviewConditions && <p>Điều kiện: {row.reviewConditions}</p>}
                         {row.status === 'NeedsRevision' && (
-                            <button className="v2-button" onClick={() => onRevise(row)}>
+                            <button className="v2-button" type="button" onClick={() => onRevise(row)}>
                                 Bổ sung và gửi lại
                             </button>
                         )}
@@ -69,9 +72,6 @@ export default function MyClubFormationApplications({ api, userId, revision, onR
                     </article>
                 ))
             )}
-            <button className="v2-button" onClick={() => setRetry((value) => value + 1)}>
-                Tải lại đơn thành lập
-            </button>
-        </section>
+        </div>
     );
 }
