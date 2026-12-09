@@ -44,7 +44,7 @@ try {
                 assert.ok((await refresh.boundingBox()).height <= 40, 'Refresh stays compact');
                 await refresh.click();
                 assert.equal(await page.locator('body').getAttribute('data-retried'), 'true');
-                const report = panel.getByRole('link', { name: /^Báo cáo đã được phê duyệt/ });
+                const report = panel.getByRole('link', { name: 'Mở thông báo Báo cáo đã được phê duyệt', exact: true });
                 assert.equal(await report.getAttribute('href'), '/reports/42');
                 await report.click();
                 assert.equal(await page.locator('body').getAttribute('data-read'), '0');
