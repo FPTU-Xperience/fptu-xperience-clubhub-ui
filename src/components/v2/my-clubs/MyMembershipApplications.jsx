@@ -47,10 +47,10 @@ export default function MyMembershipApplications({
                         <span className={`v2-my-application-status is-${item.status.toLowerCase()}`}>
                             {item.canAcceptInvitation || item.canDeclineInvitation ? 'Lời mời tham gia' : labels[item.status]}
                         </span>
-                        {invitations && (item.canAcceptInvitation || item.canDeclineInvitation) && (
+                        {(item.canAcceptInvitation || item.canDeclineInvitation) && (
                             <div className="v2-my-application-withdraw">
                                 {item.canAcceptInvitation && (
-                                    <button className="v2-button v2-button--primary" type="button" disabled={invitationBusy} onClick={() => onAcceptInvitation(item)}>
+                                    <button className="v2-button v2-button--primary" type="button" disabled={invitationBusy || Boolean(acceptingId)} onClick={() => onAcceptInvitation(item)}>
                                         {acceptingId === item.applicationId ? 'Đang mở…' : 'Xem lời mời'}
                                     </button>
                                 )}
@@ -61,7 +61,7 @@ export default function MyMembershipApplications({
                                 )}
                             </div>
                         )}
-                        {!invitations && item.status === 'PENDING' && (
+                        {!invitations && item.status === 'PENDING' && !item.canAcceptInvitation && !item.canDeclineInvitation && (
                             <div className="v2-my-application-withdraw">
                                 <button
                                     className="v2-button"
