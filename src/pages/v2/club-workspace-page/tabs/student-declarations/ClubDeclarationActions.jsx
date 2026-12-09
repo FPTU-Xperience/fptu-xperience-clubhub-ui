@@ -47,6 +47,7 @@ export default function ClubDeclarationActions({ api, clubId, record, permission
                     : saved.clubReviewStatus !== (decision === 'ENDORSE' ? 'APPROVED' : 'CHANGES_REQUESTED'))
             )
                 throw new Error('Chưa xác nhận được kết quả thao tác tại CLB. Tải lại trước khi thử tiếp.');
+            setReason('');
             onChanged();
         } catch (issue) {
             setError(issue.message);

@@ -42,6 +42,7 @@ export function mapActivityDetailItem(raw = {}) {
         tagSelection: raw.tagSelection ?? null,
         resourceAvailability: raw.resourceAvailability || 'UNCONFIGURED',
         clubId: String(raw.clubId || ''),
+        organizerCampusCode: raw.organizerCampusCode || null,
         clubCode: String(raw.clubCode || raw.code || ''),
         clubName: String(raw.clubName || (raw.clubId ? 'CLB' : 'Công tác sinh viên')),
         semesterId: String(raw.semesterId || ''),

@@ -438,6 +438,23 @@ class ApiService {
         return this.request('/api/clubs/me/access');
     }
 
+    async declineMyClubInvitation(applicationId) {
+        return this.request(`/api/clubs/me/membership-applications/${encodeURIComponent(applicationId)}/decline-invitation`, {
+            method: 'POST',
+        });
+    }
+
+    async getClubDisbandRequest(clubId) {
+        return this.request(`/api/clubs/${encodeURIComponent(clubId)}/disband-request`, { cache: 'no-store' });
+    }
+
+    async submitClubDisbandRequest(clubId, reason) {
+        return this.request(`/api/clubs/${encodeURIComponent(clubId)}/disband`, {
+            method: 'POST',
+            body: JSON.stringify({ reason }),
+        });
+    }
+
     async getManagedClubs() {
         return this.readMedia('club', '/api/clubs/me/managed');
     }

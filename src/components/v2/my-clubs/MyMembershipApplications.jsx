@@ -1,6 +1,7 @@
 import { useEntityMedia } from '../../media/EntityMediaContext';
+import MyApplicationsEmptyState from './MyApplicationsEmptyState';
 
-const labels = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', WITHDRAWN: 'Đã rút đơn' };
+const labels = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', WITHDRAWN: 'Đã rút đơn', DECLINED: 'Đã từ chối' };
 
 function ApplicationLogo({ club: input }) {
     const club = useEntityMedia('club', input);
@@ -13,12 +14,16 @@ export default function MyMembershipApplications({
     onWithdraw,
     acceptingId,
     onAcceptInvitation,
+    onDeclineInvitation,
+    invitationBusy,
     invitations = false,
 }) {
+    if (!invitations && !applications.length) return <MyApplicationsEmptyState />;
+
     return (
-        <section className="v2-my-applications">
+        <div className="v2-my-membership-applications">
             <div className="v2-my-applications-header">
-                <h2>{invitations ? 'Lời mời tham gia CLB' : 'Đơn tham gia của tôi'}</h2>
+                {invitations && <h3>Lời mời tham gia CLB</h3>}
                 <p>
                     {invitations
                         ? 'Xem và phản hồi lời mời từ các câu lạc bộ.'
@@ -40,19 +45,23 @@ export default function MyMembershipApplications({
                             )}
                         </div>
                         <span className={`v2-my-application-status is-${item.status.toLowerCase()}`}>
-                            {item.canAcceptInvitation ? 'Lời mời tham gia' : labels[item.status]}
+                            {item.canAcceptInvitation || item.canDeclineInvitation ? 'Lời mời tham gia' : labels[item.status]}
                         </span>
-                        {item.canAcceptInvitation && (
-                            <button
-                                className="v2-button v2-button--primary"
-                                type="button"
-                                disabled={Boolean(acceptingId)}
-                                onClick={() => onAcceptInvitation(item)}
-                            >
-                                {acceptingId === item.applicationId ? 'Đang mở…' : 'Xem lời mời'}
-                            </button>
+                        {invitations && (item.canAcceptInvitation || item.canDeclineInvitation) && (
+                            <div className="v2-my-application-withdraw">
+                                {item.canAcceptInvitation && (
+                                    <button className="v2-button v2-button--primary" type="button" disabled={invitationBusy} onClick={() => onAcceptInvitation(item)}>
+                                        {acceptingId === item.applicationId ? 'Đang mở…' : 'Xem lời mời'}
+                                    </button>
+                                )}
+                                {item.canDeclineInvitation && (
+                                    <button className="v2-button" type="button" disabled={invitationBusy} onClick={() => onDeclineInvitation(item)}>
+                                        Từ chối lời mời
+                                    </button>
+                                )}
+                            </div>
                         )}
-                        {item.status === 'PENDING' && !item.canAcceptInvitation && (
+                        {!invitations && item.status === 'PENDING' && (
                             <div className="v2-my-application-withdraw">
                                 <button
                                     className="v2-button"
@@ -67,12 +76,8 @@ export default function MyMembershipApplications({
                     </div>
                 ))
             ) : (
-                <p className="v2-muted">
-                    {invitations
-                        ? 'Bạn chưa có lời mời tham gia nào.'
-                        : 'Bạn không có đơn chờ duyệt hoặc kết quả duyệt trong 7 ngày gần đây.'}
-                </p>
+                <p className="v2-muted">Bạn chưa có lời mời tham gia nào.</p>
             )}
-        </section>
+        </div>
     );
 }
