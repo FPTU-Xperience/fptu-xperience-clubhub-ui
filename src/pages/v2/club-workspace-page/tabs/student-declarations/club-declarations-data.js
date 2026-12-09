@@ -1,6 +1,8 @@
 import { declarationPermissions } from './club-declaration-permissions.js';
-export function canViewClubDeclarations(manager, workspace, readOnly = false) {
-    return declarationPermissions(manager, workspace, readOnly).process;
+import { clubCapability } from '../../../../../services/club-capabilities.js';
+
+export function canViewClubDeclarations(manager, workspace, readOnly = false, access = null) {
+    return !readOnly && (clubCapability(access, 'club.declarations.process') || declarationPermissions(manager, workspace).process);
 }
 export const declarationStatus = (value) =>
     String(value || '')
@@ -14,6 +16,22 @@ export const declarationStatusLabel = (value) =>
         REVISIONREQUESTED: 'Cần bổ sung',
         REVOKED: 'Đã thu hồi',
     })[declarationStatus(value)] || value;
+
+export function clubDeclarationAction(row) {
+    if (!row.version || declarationStatus(row.status) !== 'SUBMITTED' || row.ctsvSubmissionStatus !== 'NOT_SUBMITTED') return null;
+    if (row.clubReviewStatus === 'PENDING' && row.capabilities?.canClubReview === true) return 'REVIEW';
+    if (row.clubReviewStatus === 'APPROVED' && row.capabilities?.canSubmitToStudentAffairs === true) return 'FORWARD';
+    return null;
+}
+
+export function clubDeclarationStageLabel(row) {
+    if (declarationStatus(row.status) === 'SUBMITTED') {
+        if (row.ctsvSubmissionStatus === 'SUBMITTED') return 'CTSV đang xét duyệt';
+        if (row.clubReviewStatus === 'APPROVED') return 'Chờ CLB chuyển CTSV';
+        if (row.clubReviewStatus === 'PENDING') return 'Chờ CLB xét duyệt';
+    }
+    return declarationStatusLabel(row.status);
+}
 export function belongsToClub(row, clubId) {
     return row?.clubId != null && String(row.clubId) === String(clubId);
 }

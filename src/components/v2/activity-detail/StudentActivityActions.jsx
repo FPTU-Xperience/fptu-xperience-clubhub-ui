@@ -48,7 +48,7 @@ export default function StudentActivityActions({ api, activity, onChanged, disab
             if (generation.current !== ticket) return;
             key.current = null;
             setConfirmed(true);
-            onChanged?.();
+            onChanged?.(true);
         } catch (error) {
             if (generation.current === ticket) {
                 setFailed(true);
@@ -94,7 +94,7 @@ export default function StudentActivityActions({ api, activity, onChanged, disab
             setConfirmed(false);
             setConfirm(false);
             setMessage('Đã hủy đăng ký sự kiện.');
-            onChanged?.();
+            onChanged?.(false);
         } catch (error) {
             if (generation.current === ticket) {
                 setFailed(true);
@@ -138,8 +138,8 @@ export default function StudentActivityActions({ api, activity, onChanged, disab
                         Bạn muốn hủy đăng ký tham gia <strong>{activity.title}</strong>?
                     </p>
                     <p>
-                        Chỉ hủy trước giờ bắt đầu và khi chưa có dữ liệu điểm danh. Đăng ký lại phụ thuộc điều kiện và
-                        số chỗ còn lại.
+                        Bạn có thể hủy trước giờ bắt đầu hoặc khi hoạt động đang hoãn, nếu chưa có dữ liệu điểm danh.
+                        Đăng ký lại phụ thuộc điều kiện và số chỗ còn lại.
                     </p>
                     {message && <p role={failed ? 'alert' : 'status'}>{message}</p>}
                     <button className="v2-button" disabled={busy} onClick={() => setConfirm(false)}>

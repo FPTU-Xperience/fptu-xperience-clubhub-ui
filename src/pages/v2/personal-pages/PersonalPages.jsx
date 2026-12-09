@@ -16,6 +16,7 @@ export function MySchedulePage({ api, sessionKey }) {
             <PersonalPageHeading
                 title="Lịch trình của tôi"
                 description="Các hoạt động và phiên tham gia bạn đã đăng ký, đang diễn ra hoặc sắp tới."
+                action={<Link className="v2-button" to="/study-schedule">Lịch học cá nhân</Link>}
             />
             <PageState status={result.status === 'empty' ? 'populated' : result.status} onRetry={result.retry}>
                 {activities.length ? (

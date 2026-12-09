@@ -9,7 +9,7 @@ const directory = path.join(os.tmpdir(), 'clubhub-club-declarations-qa');
 await fs.mkdir(directory, { recursive: true });
 const entry = `import React from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter}from'react-router-dom';import{ClubWorkspaceView}from'/src/pages/v2/club-workspace-page/ClubWorkspacePage.jsx';import{ThemeProvider}from'/src/context/ThemeContext.jsx';import api from '/src/services/api.js';import '/src/styles/index.scss';import '/src/pages/v2/V2App.scss';
 const mode=new URLSearchParams(location.search).get('qa');history.replaceState(null,'','/my-clubs/C7/student-declarations'+location.search);window.__calls=[];localStorage.setItem('accessToken','fixture');
-const user={id:1,name:'BQL kiểm thử',roles:['STUDENT']};const workspace={clubId:'7',clubCode:'C7',name:'CLB Công nghệ',role:['member','delegated','vice'].includes(mode)?'MEMBER':'MANAGER',semesters:[{id:'FALL2026',code:'FALL2026',reportPeriod:'FALL2026',label:'Fall 2026',isCurrent:true}],...(mode==='vice'?{displayRole:'VICE_PRESIDENT'}:{}),...(mode==='delegated'?{studentDeclarationPermissions:['club.declarations.process']}:{})};window.__clubAuth={user,api,logout:()=>{},clubAccess:[{clubId:7,isManager:!['member','delegated','vice'].includes(mode),isApprovedMember:true,isVicePresident:mode==='vice',accessValidUntilUtc:'2099-01-01T00:00:00Z',capabilities:mode==='delegated'?['club.declarations.process']:[]}]};
+const user={id:1,name:'BQL kiểm thử',roles:['STUDENT']};const workspace={clubId:'7',clubCode:'C7',name:'CLB Công nghệ',role:['member','delegated','vice'].includes(mode)?'MEMBER':'MANAGER',semesters:[{id:'FALL2026',code:'FALL2026',reportPeriod:'FALL2026',label:'Fall 2026',isCurrent:true}],...(mode==='vice'?{displayRole:'VICE_PRESIDENT'}:{})};window.__clubAuth={user,api,logout:()=>{},clubAccess:[{clubId:7,isManager:!['member','delegated','vice'].includes(mode),isApprovedMember:true,isVicePresident:mode==='vice',accessValidUntilUtc:'2099-01-01T00:00:00Z',capabilities:mode==='delegated'?['club.declarations.process']:[]}]};
 const current={id:'11111111-1111-1111-1111-111111111111',clubId:7,userId:8,title:'Giải lập trình sinh viên',status:'SUBMITTED',semesterId:'FALL2026',occurredAt:'2026-10-20T00:00:00Z',evidenceRefs:['eeeeeeee-1111-2222-3333-444444444444'],message:'Bảng kết quả và giấy chứng nhận',version:'11111111-1111-1111-1111-111111111111'};
 const legacy={id:'22222222-2222-2222-2222-222222222222',clubId:7,studentId:9,studentName:'Lê Bình',studentEmail:'binh@example.test',title:'Chứng chỉ học thuật',status:'Approved',startDate:'2026-09-10',evidenceUrl:'https://example.test/proof',rawPoints:5};
 Object.assign(current,{referringClubId:7,sourceType:'EXTERNAL',clubReviewStatus:'PENDING',ctsvSubmissionStatus:'NOT_SUBMITTED',capabilities:{canClubReview:true,canSubmitToStudentAffairs:false}});Object.assign(legacy,{referringClubId:7,clubReviewStatus:'APPROVED',ctsvSubmissionStatus:'SUBMITTED'});window.__current=current;window.__history=[];
@@ -204,7 +204,7 @@ try {
     await expect('Giải lập trình sinh viên');
     assert.equal(await evaluate(`document.querySelector('main tbody').textContent.includes('Chứng chỉ')`), false);
     await choose('Phạm vi học kỳ', 'all');
-    await click('Xem chi tiết');
+    await click('Xét duyệt');
     await waitFor(`!!document.querySelector('[role="dialog"] .club-student-declaration-detail')`);
     await responsive('club-declarations-detail');
     assert.ok(
@@ -214,7 +214,7 @@ try {
     );
     assert.ok(
         await evaluate(
-            `[...document.querySelectorAll('[role="dialog"] button')].find(e=>e.textContent==='Chuyển lên CTSV').disabled`,
+            `![...document.querySelectorAll('[role="dialog"] button')].some(e=>e.textContent==='Chuyển lên CTSV')`,
         ),
     );
     await evaluate(
@@ -234,10 +234,12 @@ try {
     await expect('Lỗi xét duyệt kiểm thử');
     await evaluate('window.__failAction=false');
     await click('Duyệt tại CLB');
-    await expect('Đã được CLB thông qua');
+    await waitFor(`[...document.querySelectorAll('[role="dialog"] button')].some(e=>e.textContent.trim()==='Chuyển lên CTSV')`);
+    await waitFor(`document.querySelector('main tbody')?.textContent.includes('Chờ CLB chuyển CTSV')`);
     await reason();
     await click('Chuyển lên CTSV');
     await expect('Đã chuyển CTSV');
+    await waitFor(`document.querySelector('main tbody')?.textContent.includes('CTSV đang xét duyệt')`);
     assert.equal(await evaluate(`window.__current.ctsvSubmissionStatus`), 'SUBMITTED');
     assert.ok(
         await evaluate(
@@ -269,7 +271,7 @@ try {
     await open('empty');
     await expect('Chưa có trải nghiệm tự khai phù hợp');
     await open('mismatch');
-    await click('Xem chi tiết');
+    await click('Xét duyệt');
     await waitFor(`document.querySelector('[role="dialog"]').textContent.includes('không thuộc CLB')`);
     assert.equal(await evaluate(`!!document.querySelector('[role="dialog"] .club-student-declaration-detail')`), false);
     assert.deepEqual(errors, []);

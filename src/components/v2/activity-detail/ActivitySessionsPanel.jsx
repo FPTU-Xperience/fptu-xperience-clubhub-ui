@@ -98,7 +98,7 @@ export default function ActivitySessionsPanel({ api, activity, readOnly, student
                     mode: draft.mode,
                     opensAt: utc(draft.opensAt),
                     closesAt: utc(draft.closesAt),
-                    qrRotationSeconds: 30,
+                    qrRotationSeconds: 300,
                     manualConfirmationEnabled: draft.manualConfirmationEnabled,
                     geofence:
                         draft.mode === 'ONLINE'
@@ -213,7 +213,7 @@ export default function ActivitySessionsPanel({ api, activity, readOnly, student
             {challenge && (
                 <div>
                     <p>
-                        Mã buổi #{challenge.sessionId}; hết hạn {localTime(challenge.expiresAt)}. Mã xoay mỗi 30 giây,
+                        Mã buổi #{challenge.sessionId}; hết hạn {localTime(challenge.expiresAt)}. Mã đổi mỗi 5 phút,
                         lấy mã mới khi hết hạn.
                     </p>
                     <textarea readOnly aria-label="Mã điểm danh" value={challenge.challenge} />

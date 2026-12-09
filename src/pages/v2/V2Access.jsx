@@ -26,9 +26,10 @@ function LoadingScreen() {
 function V2Login() {
     const { login, loginWithGoogle, authError } = useAuth();
     const navigate = useNavigate();
-    const { pathname, search } = useLocation();
-    const sharedPage = /^\/(?:club|activity)(?:\/[1-9]\d*)?\/?$|^\/reports\/[1-9]\d*\/?$|^\/(?:checkin|my-clubs|study-schedule|profile|personal-experience)\/?$/.test(pathname);
-    const afterLogin = sharedPage ? `${pathname}${search}` : '/';
+    const { pathname, search, hash } = useLocation();
+    const checkInPage = /^\/checkin(?:\/[1-9]\d*)?\/?$/.test(pathname);
+    const sharedPage = checkInPage || /^\/(?:club|activity)(?:\/[1-9]\d*)?\/?$|^\/reports\/[1-9]\d*\/?$|^\/(?:my-clubs|study-schedule|profile|personal-experience)\/?$/.test(pathname);
+    const afterLogin = sharedPage ? `${pathname}${search}${checkInPage ? hash : ''}` : '/';
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [emailExpanded, setEmailExpanded] = useState(false);

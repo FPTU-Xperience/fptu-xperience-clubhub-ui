@@ -13,6 +13,7 @@ import WorkspaceTabView from './tabs/WorkspaceTabView';
 import WorkspaceLeftRail, { getWorkspaceSections } from './WorkspaceLeftRail';
 import ActivityManagementPage from './tabs/activities/ActivityManagementPage';
 import WorkspaceHome from './WorkspaceHome';
+import ClubDisbandRequest from './ClubDisbandRequest';
 import ReportDetailPage from '../report-detail-page/ReportDetailPage';
 import ReportEditorPage from '../report-detail-page/ReportEditorPage';
 import { canViewClubDeclarations } from './tabs/student-declarations/club-declarations-data';
@@ -71,7 +72,7 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                 )}
             </div>
         );
-    const canViewDeclarations = canViewClubDeclarations(manager, result.workspace, observation);
+    const canViewDeclarations = canViewClubDeclarations(manager, result.workspace, observation, access);
     const availableSections = getWorkspaceSections(manager, observation, canViewDeclarations, treasurer, observation ? null : access);
     const relativePath = location.pathname.slice(base.length).split('/').filter(Boolean)[0] || '';
     if (observation && relativePath === 'club-page') return <Navigate to={base} replace />;
@@ -82,7 +83,10 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
     const reportDetailId = location.pathname.slice(base.length).match(/^\/reports\/([^/]+)\/?$/)?.[1];
     const reportCreate = location.pathname.slice(base.length).replace(/\/$/, '') === '/reports/create';
     const reportEditId = location.pathname.slice(base.length).match(/^\/reports\/([^/]+)\/edit\/?$/)?.[1];
-    const sectionLabel = activeSection?.[1] || 'Trang không khả dụng';
+    const declarationSection = relativePath === 'student-declarations';
+    const sectionLabel = declarationSection && !observation
+        ? 'Trải nghiệm tự khai'
+        : activeSection?.[1] || 'Trang không khả dụng';
     return (
         <WorkspaceSemesterProvider value={semesterSelection}>
             <div
@@ -122,7 +126,7 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                         </div>
                     </header>
                     <div className="v2-workspace-content">
-                        {relativePath === 'student-declarations' && !canViewDeclarations ? (
+                        {declarationSection && observation ? (
                             <PageState
                                 status="forbidden"
                                 description="Chỉ BQL được cấp quyền trong CLB mới có thể mở trải nghiệm của sinh viên."
@@ -159,14 +163,19 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                                 base={base}
                             />
                         ) : activeSection && !relativePath ? (
-                            <WorkspaceHome
-                                workspace={result.workspace}
-                                manager={manager}
-                                base={base}
-                                viewer={viewer}
-                                dashboard={dashboard}
-                                observation={observation}
-                            />
+                            <>
+                                <WorkspaceHome
+                                    workspace={result.workspace}
+                                    manager={manager}
+                                    base={base}
+                                    viewer={viewer}
+                                    dashboard={dashboard}
+                                    observation={observation}
+                                />
+                                {!observation && access?.isManager === true && (
+                                    <ClubDisbandRequest key={`${sessionKey}:${result.clubId}`} api={api} clubId={result.clubId} />
+                                )}
+                            </>
                         ) : (
                             <WorkspaceTabView
                                 label={sectionLabel}

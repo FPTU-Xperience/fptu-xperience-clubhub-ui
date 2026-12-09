@@ -60,12 +60,6 @@ export function publicGuidePlan(origin, personal = true) {
                 'Xem lịch hoạt động của các CLB bạn đang tham gia để sắp xếp thời gian.',
             ),
             page(
-                '/study-schedule',
-                '.v2-study-schedule-period',
-                'Lịch học',
-                'Chọn học kỳ và block để xem hoặc nhập thời khóa biểu. Kiểm tra lịch học trước khi chọn hoạt động.',
-            ),
-            page(
                 '/personal-experience',
                 '.personal-experience-page h1',
                 'Trải nghiệm cá nhân',

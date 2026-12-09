@@ -9,17 +9,18 @@ export default function FundingPlanFields({ api, draft, change }) {
     useEffect(() => {
         let active = true;
         setState({});
-        if (draft.period) api.request(`/api/v1/semesters/${encodeURIComponent(draft.period.trim())}/approved-experience-policies`)
+        if (draft.fundingEnabled && draft.period) api.request(`/api/v1/semesters/${encodeURIComponent(draft.period.trim())}/approved-experience-policies`)
             .then(data => {
                 if (!Array.isArray(data?.items)) throw new Error('Danh sách chính sách không hợp lệ.');
                 if (active) setState({ data });
             }).catch(error => { if (active) setState({ error }); });
         return () => { active = false; };
-    }, [api, draft.period, retry]);
-    if (!draft.fundingEnabled) return <p>Hồ sơ này được tạo theo luồng cũ. Chính sách lịch sử được giữ theo phiên bản đã lưu.</p>;
+    }, [api, draft.fundingEnabled, draft.period, retry]);
     return <fieldset className="v2-raw-funding-fields">
         <legend>Dự toán quỹ điểm thô</legend>
-        <p>CTSV giữ quỹ khi duyệt mở. Điểm chỉ được ghi sau khi báo cáo đóng và toàn bộ kết quả được duyệt.</p>
+        <label><span><input type="checkbox" checked={draft.fundingEnabled} onChange={(event) => change('fundingEnabled', event.target.checked)} /> Đề xuất quỹ điểm thô</span></label>
+        {!draft.fundingEnabled ? <p>Hồ sơ sẽ được gửi theo quy trình không chấm XP.</p> : <>
+            <p>CTSV giữ quỹ khi duyệt mở. Điểm chỉ được ghi sau khi báo cáo đóng và toàn bộ kết quả được duyệt.</p>
         {state.error && <p role="alert">{state.error.message} <button type="button" onClick={() => setRetry(x => x + 1)}>Tải lại chính sách</button></p>}
         {!state.data && !state.error && <p role="status">Đang tải chính sách được duyệt…</p>}
         {state.data?.items.length === 0 && <p>Học kỳ chưa có chính sách có hiệu lực. Liên hệ CTSV trước khi gửi duyệt.</p>}
@@ -33,5 +34,6 @@ export default function FundingPlanFields({ api, draft, change }) {
         <label>Trụ cột chính <select name="fundingPillar" value={draft.fundingAttributes?.pillarWeights?.[0]?.pillar ?? ''} onChange={e => change('fundingAttributes', { ...draft.fundingAttributes, pillarWeights: e.target.value ? [{ pillar: e.target.value, weight: 1 }] : [] })}>
             <option value="">Chọn trụ cột</option>{pillars.map(([value, label]) => <option key={value} value={value}>{label} · 100%</option>)}
         </select></label>
+        </>}
     </fieldset>;
 }

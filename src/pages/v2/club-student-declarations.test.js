@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     canViewClubDeclarations,
+    clubDeclarationAction,
+    clubDeclarationStageLabel,
     filterClubDeclarations,
     loadClubDeclarationDetail,
     loadClubDeclarations,
@@ -17,12 +19,35 @@ test('club declaration visibility respects delegated capability, explicit denial
     );
     assert.equal(canViewClubDeclarations(true, { canViewStudentDeclarations: false }), true);
     assert.equal(canViewClubDeclarations(true, { canViewStudentDeclarations: true }, true), false);
+    const delegated = {
+        isApprovedMember: true, capabilities: ['club.declarations.process'], accessValidUntilUtc: '2099-01-01T00:00:00Z',
+    };
+    assert.equal(canViewClubDeclarations(false, {}, false, delegated), true);
+    assert.equal(canViewClubDeclarations(false, {}, true, delegated), false);
+    assert.equal(canViewClubDeclarations(false, {}, false, { ...delegated, accessValidUntilUtc: '2020-01-01' }), false);
     const [club] = selectionFromClubAccess(
         [{ clubId: 7, isApprovedMember: true, canViewStudentDeclarations: true }],
         [{ id: 7, code: 'C7', name: 'Club' }],
     );
     assert.equal(club.canViewStudentDeclarations, true);
     assert.equal(club.role, 'MEMBER');
+});
+
+test('club declarations present the action and stage from the current version and capabilities', () => {
+    const pending = {
+        version: 'current', status: 'SUBMITTED', clubReviewStatus: 'PENDING', ctsvSubmissionStatus: 'NOT_SUBMITTED',
+        capabilities: { canClubReview: true },
+    };
+    assert.equal(clubDeclarationAction(pending), 'REVIEW');
+    assert.equal(clubDeclarationStageLabel(pending), 'Chờ CLB xét duyệt');
+    const accepted = { ...pending, clubReviewStatus: 'APPROVED', capabilities: { canSubmitToStudentAffairs: true } };
+    assert.equal(clubDeclarationAction(accepted), 'FORWARD');
+    assert.equal(clubDeclarationStageLabel(accepted), 'Chờ CLB chuyển CTSV');
+    const forwarded = { ...accepted, ctsvSubmissionStatus: 'SUBMITTED' };
+    assert.equal(clubDeclarationAction(forwarded), null);
+    assert.equal(clubDeclarationStageLabel(forwarded), 'CTSV đang xét duyệt');
+    assert.equal(clubDeclarationAction({ ...pending, version: null }), null);
+    assert.equal(clubDeclarationAction({ ...pending, capabilities: {} }), null);
 });
 test('club declarations use one server-scoped page and send filters before pagination', async () => {
     const calls = [];
