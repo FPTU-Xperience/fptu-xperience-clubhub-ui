@@ -79,7 +79,7 @@ export default function ActivityRecap({ api, activityId }) {
             {!data?.canSubmit && data?.myFeedback && <Feedback item={data.myFeedback} />}
             {data?.canReview && (
                 <>
-                    <h3>Góp ý của thành viên</h3>
+                    <h3>Góp ý đã gửi</h3>
                     {!data.items.length && <p>Chưa có góp ý.</p>}
                     {data.items.map((item) => <Feedback key={item.version} item={item} />)}
                     {page > 1 && <button type="button" className="v2-button" onClick={() => setPage(page - 1)}>Trang trước</button>}

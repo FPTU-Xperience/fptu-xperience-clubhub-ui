@@ -66,6 +66,7 @@ export default function NotificationPopover({ status, data = [], retry, onClose,
                         </>;
                         return <li key={notification.id} className={notification.isRead ? 'is-read' : 'is-unread'}>
                             {notification.targetPath ? <Link className="v2-notice-target" to={notification.targetPath}
+                                aria-label={`Mở thông báo ${notification.title}`}
                                 onClick={() => {
                                     if (!legacy && !notification.isRead) void markRead(notification.id);
                                     onClose();

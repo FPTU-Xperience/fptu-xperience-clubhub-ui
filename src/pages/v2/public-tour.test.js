@@ -142,10 +142,10 @@ test('public plan covers main student tabs while staff only see applicable navig
         '/activities',
         '/my-clubs',
         '/my-schedule',
-        '/study-schedule',
         '/personal-experience',
         '/profile',
     ])
         assert.ok(studentPaths.has(path));
+    assert.equal(studentPaths.has('/study-schedule'), false);
     assert.ok(!publicGuidePlan('/', false).some((item) => item.path === '/my-clubs'));
 });

@@ -15,7 +15,6 @@ const navigation = [
 const personalNavigation = [
     ['/my-clubs', 'Câu lạc bộ'],
     ['/my-schedule', 'Lịch trình'],
-    ['/study-schedule', 'Lịch học'],
     ['/personal-experience', 'Trải nghiệm cá nhân'],
 ];
 

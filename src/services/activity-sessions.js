@@ -109,7 +109,7 @@ export function sessionPayload(draft, expectedVersion, editing = false) {
             closesAt,
             geofence,
             manualConfirmationEnabled: draft.manualConfirmationEnabled === true,
-            qrRotationSeconds: 30,
+            qrRotationSeconds: 300,
         },
     };
 }
@@ -163,11 +163,12 @@ export function validateManualAttendance(value, activityId, sessionId, status, a
         throw new Error('Máy chủ chưa xác nhận đúng lượt điểm danh. Tải lại để đối chiếu.');
     return row;
 }
-export async function sessionMutation(api, activityId, path, body, key, method = 'POST') {
+export async function sessionMutation(api, activityId, path, body, key, method = 'POST', signal) {
     return api.request(`/api/activities/${encodeURIComponent(activityId)}/${path}`, {
         method,
         headers: { 'Idempotency-Key': key },
         body: JSON.stringify(body),
+        ...(signal && { signal }),
     });
 }
 export function validateSessionMutation(value, activityId, previousVersion, creating = false) {
@@ -186,7 +187,10 @@ export function attendanceError(error) {
         return 'Dữ liệu điểm danh của phiên chưa sẵn sàng. Liên hệ ban tổ chức nếu tải lại vẫn gặp lỗi.';
     if (error?.status === 503)
         return 'Tạm thời không tải được dữ liệu điểm danh. Vui lòng thử lại.';
-    if (/QR is invalid|invalid.*challenge|expired.*session/i.test(error?.message || ''))
+    if (error?.code === 'ATTENDANCE_CODE_USED') return 'Mã đã được dùng hoặc sinh viên đã có lượt điểm danh.';
+    if (error?.code === 'REGISTRATION_REQUIRED') return 'Bạn cần đăng ký hoạt động trước khi điểm danh.';
+    if (error?.code === 'ATTENDANCE_CLOSED') return 'Phiên này hiện đã đóng điểm danh.';
+    if (error?.code === 'INVALID_ATTENDANCE_CHALLENGE' || /QR is invalid|invalid.*challenge|expired.*session/i.test(error?.message || ''))
         return 'Mã xác thực không hợp lệ, đã hết hạn hoặc thuộc phiên khác. Lấy mã mới từ người tổ chức.';
     if (/geofence|accurate location/i.test(error?.message || ''))
         return 'Vị trí chưa đáp ứng khu vực hoặc độ chính xác của phiên. Lấy lại vị trí hoặc gửi minh chứng để đề nghị xác nhận.';

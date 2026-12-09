@@ -48,14 +48,29 @@ export function mapMyClubSelection(value) {
 }
 
 export function mapMyMembershipApplications(value) {
-    const statuses = new Set(['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN']);
+    const statuses = new Set(['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'DECLINED']);
     return rows(value)
         .map((raw) => {
             const applicationId = text(raw.applicationId || raw.id);
             const clubId = text(raw.club?.clubId || raw.clubId);
             const status = text(raw.status).toUpperCase();
             if (!applicationId || !clubId || !statuses.has(status)) return null;
-            return { applicationId, club: { clubId, name: text(raw.club?.name || raw.clubName, 'Câu lạc bộ'), logoUrl: text(raw.club?.logoUrl), clubCode: text(raw.club?.clubCode || raw.clubCode) }, reason: text(raw.reason), status, requestedAtUtc: text(raw.requestedAtUtc), reviewedAtUtc: text(raw.reviewedAtUtc), canWithdraw: status === 'PENDING' && raw.canAcceptInvitation !== true && raw.canWithdraw === true, canAcceptInvitation: status === 'PENDING' && raw.canAcceptInvitation === true };
+            return {
+                applicationId,
+                club: {
+                    clubId,
+                    name: text(raw.club?.name || raw.clubName, 'Câu lạc bộ'),
+                    logoUrl: text(raw.club?.logoUrl),
+                    clubCode: text(raw.club?.clubCode || raw.clubCode),
+                },
+                reason: text(raw.reason),
+                status,
+                requestedAtUtc: text(raw.requestedAtUtc),
+                reviewedAtUtc: text(raw.reviewedAtUtc),
+                canWithdraw: status === 'PENDING' && raw.canAcceptInvitation !== true && raw.canDeclineInvitation !== true && raw.canWithdraw === true,
+                canAcceptInvitation: status === 'PENDING' && raw.canAcceptInvitation === true,
+                canDeclineInvitation: status === 'PENDING' && raw.canDeclineInvitation === true,
+            };
         })
         .filter(Boolean);
 }
@@ -64,7 +79,7 @@ export const APPLICATION_RESULT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function visibleSentApplications(applications, now = Date.now()) {
     return applications.filter((application) => {
-        if (application.canAcceptInvitation) return false;
+        if (application.canAcceptInvitation || application.canDeclineInvitation) return false;
         if (application.status === 'PENDING') return true;
         if (!['APPROVED', 'REJECTED'].includes(application.status)) return false;
         const reviewedAt = Date.parse(application.reviewedAtUtc);
@@ -76,21 +91,33 @@ function useRequest(loader, mapper, sessionKey, keepPrevious = true) {
     const mediaRevision = usePublicMediaRevision('club');
     const gate = useRef(createRequestGate());
     const [version, setVersion] = useState(0);
-    const [result, setResult] = useState({ status: 'loading', data: [] });
+    const [result, setResult] = useState({ status: 'loading', data: [], completedVersion: 0 });
     useEffect(() => {
         const id = gate.current.next();
         setResult((current) => keepPrevious && current.sessionKey === sessionKey && current.status === 'populated'
-            ? current : { sessionKey, status: 'loading', data: [] });
+            ? current : { sessionKey, status: 'loading', data: [], completedVersion: current.completedVersion });
         Promise.resolve().then(loader).then((value) => {
             if (!gate.current.isCurrent(id)) return;
             const data = mapper(value);
-            setResult({ sessionKey, status: data.length ? 'populated' : 'empty', data });
+            setResult({ sessionKey, status: data.length ? 'populated' : 'empty', data, completedVersion: version });
         }).catch((error) => {
-            if (gate.current.isCurrent(id)) setResult({ sessionKey, status: classifyMyClubsError(error), data: [], error });
+            if (!gate.current.isCurrent(id)) return;
+            setResult({
+                sessionKey,
+                status: classifyMyClubsError(error),
+                data: [],
+                error,
+                completedVersion: version,
+            });
         });
         return () => gate.current.invalidate();
     }, [loader, mapper, sessionKey, version, mediaRevision, keepPrevious]);
-    return { ...(result.sessionKey === sessionKey ? result : { status: 'loading', data: [] }), retry: () => setVersion((item) => item + 1) };
+    const { completedVersion, ...requestResult } = result;
+    return {
+        ...(requestResult.sessionKey === sessionKey ? requestResult : { status: 'loading', data: [] }),
+        isRefreshing: completedVersion !== version,
+        retry: () => setVersion((item) => item + 1),
+    };
 }
 
 export function useMyClubSelection(api, sessionKey) {

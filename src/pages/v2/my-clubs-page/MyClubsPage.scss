@@ -170,7 +170,7 @@
     letter-spacing: -0.04em;
 }
 .v2-my-club-body > p,
-.v2-my-applications p {
+.v2-my-membership-applications p {
     color: var(--v2-muted);
     font-size: 12px;
 }
@@ -212,19 +212,100 @@
 .v2-my-applications {
     margin-top: 28px;
     padding: 24px;
+    scroll-margin-top: 84px;
 }
-.v2-my-applications h2 {
-    margin: 6px 0;
+.v2-my-applications > h2 {
+    margin: 0 0 8px;
     font-size: 21px;
 }
+.v2-my-applications-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--v2-line);
+}
+.v2-my-applications-toolbar .media-editor-tabs {
+    flex-wrap: wrap;
+    column-gap: clamp(12px, 3vw, 24px);
+    row-gap: 0;
+    min-width: 0;
+    border-bottom: 0;
+    font-size: 14px;
+}
+.v2-my-applications-refresh {
+    display: grid;
+    flex: 0 0 30px;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    margin-inline-start: auto;
+    padding: 0;
+    border: 1px solid var(--v2-line);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--v2-muted);
+    cursor: pointer;
+}
+.v2-my-applications-refresh:hover {
+    border-color: var(--v2-orange);
+    color: var(--v2-orange);
+}
+.v2-my-applications-refresh:focus-visible {
+    outline: 2px solid var(--v2-orange);
+    outline-offset: 2px;
+}
+.v2-my-applications-refresh[aria-busy='true'] {
+    cursor: wait;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .v2-my-applications-refresh[data-hover-spin]:hover svg {
+        animation: v2-spin 480ms ease-out;
+    }
+    .v2-my-applications-refresh[aria-busy='true'] svg {
+        animation: v2-spin 700ms linear infinite;
+    }
+}
+.v2-my-applications-panel {
+    padding-top: 16px;
+}
+.v2-my-applications-panel > .v2-button {
+    margin-bottom: 16px;
+}
+:is(.v2-my-membership-applications, .v2-my-applications-empty) + .v2-my-membership-applications {
+    margin: 24px 0 16px;
+}
 .v2-my-applications-header {
-    margin-bottom: 24px;
+    margin-bottom: 12px;
+}
+.v2-my-applications-header h3,
+.v2-my-formation-applications h3 {
+    margin: 0 0 4px;
+    font-size: 16px;
+}
+.v2-my-formation-applications {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+}
+.v2-my-formation-applications article {
+    width: 100%;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--v2-line);
+    overflow-wrap: anywhere;
+}
+.v2-my-applications-empty,
+.v2-my-formation-applications p {
+    margin: 0;
+    color: var(--v2-muted);
+}
+.v2-my-formation-applications article .v2-button {
+    margin-top: 8px;
 }
 .v2-my-application-status.is-approved {
     background: #dcfce7;
     color: #166534;
 }
-.v2-my-application-status.is-rejected {
+.v2-my-application-status:is(.is-rejected, .is-declined) {
     background: #fee2e2;
     color: #b91c1c;
 }
@@ -319,5 +400,17 @@
     }
     .v2-my-club-body {
         padding: 18px;
+    }
+}
+@media (max-width: 600px) {
+    .v2-my-applications {
+        padding: 16px;
+    }
+    .v2-my-application {
+        flex-wrap: wrap;
+    }
+    .v2-my-application > div:nth-child(2) {
+        flex-basis: calc(100% - 62px);
+        overflow-wrap: anywhere;
     }
 }

@@ -15,7 +15,7 @@ import {
     validateAttendanceRoster,
 } from '../../../services/activity-sessions';
 import { formatAttendanceStatus } from '../../../locales/vi';
-import { AttendanceQrDisplay } from './AttendanceQr';
+import OrganizerAttendanceCode from './OrganizerAttendanceCode';
 import './ActivitySessions.scss';
 
 function SessionForm({ activity, session, busy, error, onSave }) {
@@ -115,7 +115,7 @@ function SessionForm({ activity, session, busy, error, onSave }) {
                         Cho phép người có quyền xác minh điểm danh thủ công
                     </span>
                 </label>
-                <p>Mã xác thực máy chủ có hiệu lực 30 giây. Điểm danh và ghi nhận điểm được xử lý riêng.</p>
+                <p>Mã xác thực của phiên đổi mỗi 5 phút.</p>
                 {error && <p role="alert">{error}</p>}
                 <button className="v2-button v2-button--primary">{busy ? 'Đang lưu…' : 'Lưu phiên'}</button>
             </fieldset>
@@ -361,6 +361,7 @@ function SessionRoster({ activity, session, revision }) {
 
 export default function ActivitySessionManagement({ activity, onChanged }) {
     const { api, user } = useAuth();
+    const [rosterRevision, setRosterRevision] = useState(0);
     const [state, setState] = useState({}),
         [revision, setRevision] = useState(0),
         [busy, setBusy] = useState(false),
@@ -370,11 +371,10 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
         [booking, setBooking] = useState(null),
         [decision, setDecision] = useState(null),
         [selected, setSelected] = useState(null),
-        [challenge, setChallenge] = useState(null);
+        [qrSession, setQrSession] = useState(null);
     const generation = useRef(0),
         lock = useRef(false),
-        keys = useRef(new Map()),
-        expiry = useRef(null);
+        keys = useRef(new Map());
     useEffect(() => {
         setNotice('');
         keys.current.clear();
@@ -385,11 +385,10 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
         setEditing(null);
         setBooking(null);
         setDecision(null);
-        setChallenge(null);
+        setQrSession(null);
         setError('');
         setBusy(false);
         lock.current = false;
-        clearTimeout(expiry.current);
         api.request(`/api/activities/${encodeURIComponent(activity.id)}/sessions`)
             .then((value) => {
                 if (generation.current === ticket) setState({ data: validateSessions(value, activity.id) });
@@ -399,7 +398,6 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
             });
         return () => {
             generation.current++;
-            clearTimeout(expiry.current);
         };
     }, [api, activity.id, user?.id, revision]);
     const mutate = async (path, body, previousVersion, creating = false, method = 'POST', expectedId = null) => {
@@ -426,40 +424,6 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
             setBusy(false);
             setRevision((value) => value + 1);
             onChanged?.();
-        } catch (issue) {
-            if (generation.current === ticket) setError(attendanceError(issue));
-        } finally {
-            if (generation.current === ticket) {
-                lock.current = false;
-                setBusy(false);
-            }
-        }
-    };
-    const issueChallenge = async (row) => {
-        if (lock.current) return;
-        const ticket = generation.current;
-        lock.current = true;
-        setBusy(true);
-        setError('');
-        setChallenge(null);
-        clearTimeout(expiry.current);
-        try {
-            const value = await api.request(
-                `/api/activities/${encodeURIComponent(activity.id)}/sessions/${row.id}/attendance-challenge`,
-            );
-            const lifetime = Date.parse(value.expiresAt) - Date.parse(value.serverTime);
-            if (
-                value.sessionId !== row.id ||
-                typeof value.challenge !== 'string' ||
-                !value.challenge ||
-                !Number.isFinite(lifetime) ||
-                lifetime <= 0 ||
-                lifetime > 30000
-            )
-                throw new Error('Máy chủ chưa cấp mã phiên hợp lệ.');
-            if (generation.current !== ticket) return;
-            setChallenge(value);
-            expiry.current = setTimeout(() => setChallenge(null), lifetime);
         } catch (issue) {
             if (generation.current === ticket) setError(attendanceError(issue));
         } finally {
@@ -522,11 +486,7 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                                     <button
                                         className="v2-button"
                                         disabled={busy}
-                                        onClick={() => {
-                                            setSelected(row.id);
-                                            setChallenge(null);
-                                            clearTimeout(expiry.current);
-                                        }}
+                                        onClick={() => setSelected(row.id)}
                                     >
                                         Xem điểm danh phiên #{row.id}
                                     </button>
@@ -542,13 +502,13 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                                             Sửa phiên #{row.id}
                                         </button>
                                     )}
-                                    {row.capabilities?.canIssueChallenge === true && (
+                                    {row.capabilities?.canRedeemAttendanceCode === true && (
                                         <button
-                                            className="v2-button"
+                                            className="v2-button v2-button--primary"
                                             disabled={busy}
-                                            onClick={() => issueChallenge(row)}
+                                            onClick={() => setQrSession(row)}
                                         >
-                                            Tạo QR điểm danh phiên #{row.id}
+                                            Quét mã cá nhân phiên #{row.id}
                                         </button>
                                     )}
                                     {row.capabilities?.canClose === true && (
@@ -579,31 +539,18 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                             </article>
                         ))}
                     </div>
-                    {challenge && (
-                        <div>
-                            <h3>QR điểm danh phiên #{challenge.sessionId}</h3>
-                            <AttendanceQrDisplay activityId={activity.id} challenge={challenge} />
-                            <label>
-                                Mã do máy chủ cấp
-                                <textarea
-                                    aria-label="Mã do máy chủ cấp"
-                                    readOnly
-                                    value={challenge.challenge}
-                                    rows={3}
-                                />
-                            </label>
-                            <p>
-                                Hết hạn {sessionDate(challenge.expiresAt)}. Cung cấp mã hiện tại cho người tham gia; lấy
-                                mã mới sau khi hết hạn.
-                            </p>
-                        </div>
+                    {qrSession && (
+                        <V2Modal title={`Quét mã điểm danh phiên #${qrSession.id}`} onClose={() => setQrSession(null)}>
+                            <OrganizerAttendanceCode api={api} activityId={activity.id} sessionId={qrSession.id}
+                                onVerified={() => { setRosterRevision((value) => value + 1); onChanged?.(); }} />
+                        </V2Modal>
                     )}
                     {chosen && (
                         <SessionRoster
                             key={`${user?.id}:${chosen.id}`}
                             activity={activity}
                             session={chosen}
-                            revision={revision}
+                            revision={`${revision}:${rosterRevision}`}
                         />
                     )}
                 </>
