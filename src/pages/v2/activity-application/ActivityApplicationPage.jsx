@@ -29,6 +29,7 @@ import {
 import WorkspacePolicyStatus from '../../../components/v2/activity-detail/WorkspacePolicyStatus';
 import ApplicationVenuePicker from './ApplicationVenuePicker';
 import FundingPlanFields from './FundingPlanFields';
+import { applicationStatusLabels } from './application-inbox.js';
 
 const steps = ['Thông tin hoạt động', 'Action & dự toán Xperience Point', 'Phân công nhân sự', 'Kiểm tra & gửi duyệt'];
 function Field({ label, value, onChange, options, multiline, ...props }) {
@@ -117,6 +118,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const backTo = base ? `${base}/activities${viewedSemester ? `?${new URLSearchParams({ semester: viewedSemester })}` : ''}` : '/v2/my-clubs';
     const total = applicationEstimate(draft);
     const submitted = receipt?.status === 'SUBMITTED';
+    const decided = receipt?.status === 'APPROVED' || receipt?.status === 'REJECTED';
     const resumeQuery = new URLSearchParams(location.search);
     if (receipt) resumeQuery.set('applicationId', receipt.id);
     useEffect(() => {
@@ -136,12 +138,11 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 const value = await api.getActivityApplication(requestedId);
                 if (
                     !validReceipt(value) ||
+                    !Object.hasOwn(applicationStatusLabels, value.status) ||
                     !Array.isArray(value.actions) ||
                     String(value.clubId) !== String(workspace?.clubId || context?.clubId)
                 )
                     throw new Error('Hồ sơ không hợp lệ hoặc không thuộc CLB này.');
-                if (!['DRAFT', 'REVISION_REQUESTED', 'SUBMITTED'].includes(value.status))
-                    throw new Error('Hồ sơ đã được xử lý; không thể chỉnh sửa tại đây.');
                 const restored = {
                     ...newApplication(value.clubId, value.period),
                     ...value,
@@ -178,7 +179,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         };
     }, [api, requestedId, workspace?.clubId, context?.clubId, retry]);
     useEffect(() => {
-        if (!canEdit || readOnly || submitted || stage !== 2) return;
+        if (!canEdit || readOnly || submitted || decided || stage !== 2) return;
         let active = true;
         setStaffingRoster(null);
         setStaffingError('');
@@ -191,7 +192,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 if (active) setStaffingError(issue.message || 'Không tải được danh sách thành viên.');
             });
         return () => { active = false; };
-    }, [api, canEdit, draft.clubId, readOnly, stage, staffingRetry, submitted]);
+    }, [api, canEdit, draft.clubId, readOnly, stage, staffingRetry, submitted, decided]);
     useEffect(() => {
         if (!validationIssue) return;
         const panel = formRef.current?.querySelector(`[data-step="${validationIssue.stage}"]`);
@@ -244,7 +245,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         setValidationIssue(null);
     };
     const save = async (submit) => {
-        if (lock.current || readOnly || !canEdit || (submit && !canSubmit)) return;
+        if (lock.current || readOnly || !canEdit || submitted || decided || (submit && !canSubmit)) return;
         const validation = applicationValidationIssue(draft, undefined, Date.now(), submit, staffingRoster ?? [], semester);
         if (validation) {
             setError(validation.message);
@@ -333,13 +334,13 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
             <header className="v2-report-editor-heading">
                 <div>
                     <span className="v2-report-editor-eyebrow">HỒ SƠ ĐỀ XUẤT HOẠT ĐỘNG</span>
-                    <h1>Tạo hoạt động</h1>
+                    <h1>{receipt?.title || 'Tạo hoạt động'}</h1>
                     <p>
                         {workspace?.name || access?.clubName} · Duyệt kế hoạch và ngân sách Xperience Point trước khi
                         triển khai
                     </p>
                 </div>
-                <span className="v2-application-badge">{submitted ? 'Chờ CTSV duyệt' : receipt?.status === 'REVISION_REQUESTED' ? 'Cần bổ sung hồ sơ' : 'Bản nháp kế hoạch'}</span>
+                <span className="v2-application-badge">{applicationStatusLabels[receipt?.status || 'DRAFT']}</span>
             </header>
             {receipt?.status === 'REVISION_REQUESTED' && (
                 <section className="v2-report-editor-card" role="status">
@@ -361,7 +362,17 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     <strong>2. CTSV duyệt tổng kết</strong>Sau đó mới ghi nhận Xperience Point chính thức
                 </span>
             </div>
-            {submitted ? (
+            {decided ? (
+                <section className="v2-report-editor-card" role="status">
+                    <h2>Hồ sơ #{receipt.id} · {applicationStatusLabels[receipt.status]}</h2>
+                    {receipt.status === 'REJECTED' && receipt.reviewReason && <p>{receipt.reviewReason}</p>}
+                    {receipt.status === 'APPROVED' && Number.isSafeInteger(receipt.activityId) && receipt.activityId > 0 && (
+                        <Link className="v2-button" to={base ? `${base}/activities/${receipt.activityId}` : `/activities/${receipt.activityId}`}>
+                            Mở hoạt động
+                        </Link>
+                    )}
+                </section>
+            ) : submitted ? (
                 <section className="v2-report-editor-card" role="status">
                     <CheckCircle2 size={32} />
                     <h2>Đã gửi hồ sơ #{receipt.id}</h2>

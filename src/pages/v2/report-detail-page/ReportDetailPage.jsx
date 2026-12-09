@@ -177,7 +177,7 @@ export function ReportDetailContent({
             <header className="v2-report-heading">
                 <div>
                     <span className="v2-report-eyebrow">HỒ SƠ BÁO CÁO · #{report.id}</span>
-                    <h1>{report.title || reportTemplateLabel(report) || formatReportType(report.reportType)}</h1>
+                    <h1>{report.title || report.details?.[0]?.activityName || reportTemplateLabel(report) || formatReportType(report.reportType)}</h1>
                     <p>
                         {report.clubName || 'Câu lạc bộ'} · {report.period || 'Chưa cập nhật kỳ báo cáo'}
                     </p>

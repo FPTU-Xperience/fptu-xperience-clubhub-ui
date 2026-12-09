@@ -91,7 +91,10 @@ export default function CampusActivityOperations({ api, activityId, encode = JSO
                     )}
                 </div>
             ))}
-            {data?.status === 'Scheduled' && (
+            {data?.status === 'Scheduled' && data.publicationStatus === 'DRAFT' && (
+                <p>Có thể lập phiên thủ công trong bản nháp. Công bố hoạt động trước khi bật điểm danh QR.</p>
+            )}
+            {data?.status === 'Scheduled' && ['DRAFT', 'PUBLISHED'].includes(data.publicationStatus) && (
                 <form className="v2-activity-recap-form" onSubmit={(event) => {
                     event.preventDefault();
                     const form = event.currentTarget;

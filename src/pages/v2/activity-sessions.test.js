@@ -154,4 +154,5 @@ test('versioned session mutation uses the real route and stable idempotency key'
     assert.equal(validateSessionMutation(receipt, 4, version), receipt);
     assert.throws(() => validateSessionMutation({ ...receipt, version }, 4, version));
     assert.match(attendanceError({ message: 'The QR is invalid, expired or belongs to another session.' }), /hết hạn/);
+    assert.match(attendanceError({ code: 'SOURCE_SNAPSHOT_UNAVAILABLE', status: 503 }), /ban tổ chức/);
 });

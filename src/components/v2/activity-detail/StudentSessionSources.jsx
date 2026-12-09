@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, MapPin, ScanLine } from 'lucide-react';
+import ClubContributionSubmission from '../experience/ClubContributionSubmission';
 import ManualAttendanceRequest from '../experience/ManualAttendanceRequest';
 import V2Modal from '../common/modal/V2Modal';
 import { PersonalAttendanceCode } from './AttendanceQr';
@@ -97,7 +98,12 @@ export default function StudentSessionSources({ api, activityId, onChanged, atte
                                             Yêu cầu xác nhận điểm danh
                                         </button>
                                     )}
-
+                                    {row.sourceActions?.contribution === 'REQUIRES_SUBMISSION_VALIDATION' &&
+                                        row.source?.clubId > 0 && row.activityVersion &&
+                                        Array.isArray(row.source.attributes?.pillarWeights) && (
+                                            <ClubContributionSubmission key={`${row.version}:${row.activityVersion}`} api={api}
+                                                session={row} source={row.source} activityVersion={row.activityVersion} />
+                                        )}
                                 </article>
                             );
                         })}

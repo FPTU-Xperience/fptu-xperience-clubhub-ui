@@ -37,6 +37,7 @@ export function mapActivityDetailItem(raw = {}) {
         registrationVersion: typeof raw.registrationVersion === 'string' ? raw.registrationVersion : null,
         isEligible: raw.isEligible === true,
         isInternal: typeof raw.isInternal === 'boolean' ? raw.isInternal : null,
+        usesCampusOperations: raw.usesCampusOperations === true,
         version: typeof raw.version === 'string' ? raw.version : null,
         discoveryTags: readDiscoveryTags(raw.discoveryTags),
         tagSelection: raw.tagSelection ?? null,

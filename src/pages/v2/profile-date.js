@@ -12,7 +12,10 @@ export function parseBirthDate(value) {
     if (Number(year) < 1 || Number(month) < 1 || Number(month) > 12 || Number(day) < 1 || Number(day) > days[Number(month) - 1]) {
         throw new Error('Ngày sinh không hợp lệ. Vui lòng kiểm tra ngày, tháng và năm.');
     }
-    return `${year}-${month}-${day}`;
+    const date = `${year}-${month}-${day}`;
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' }).format();
+    if (date > today) throw new Error('Ngày sinh không được ở tương lai.');
+    return date;
 }
 export function formatBirthDateInput(value) {
     const digits = value.replace(/\D/g, '').slice(0, 8);

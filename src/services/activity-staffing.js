@@ -72,7 +72,15 @@ export function recruitmentPayload(draft, actions) {
         positions,
     };
 }
+const reviewMessages = {
+    INVALID_REVIEW: 'Nhập lý do trước khi từ chối đơn đăng ký.',
+    POSITION_FULL: 'Vị trí này đã đủ người.',
+    ACTION_FULL: 'Nhiệm vụ này đã đủ người theo kế hoạch.',
+    POSITION_UNAVAILABLE: 'Vị trí này không còn mở.',
+    RECRUITMENT_CLOSED: 'Đợt tuyển dụng đã đóng.',
+};
+
 export const staffingError = (issue) =>
-    [404, 405, 501].includes(issue?.status)
+    reviewMessages[issue?.code] || ([404, 405, 501].includes(issue?.status)
         ? 'Máy chủ chưa hỗ trợ phân công và tuyển dụng hoạt động. Chưa có thay đổi nào được xác nhận.'
-        : issue?.message || 'Không thể tải hoặc cập nhật phân công và tuyển dụng.';
+        : issue?.message || 'Không thể tải hoặc cập nhật phân công và tuyển dụng.');

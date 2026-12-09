@@ -3,8 +3,8 @@ import { Link2, Upload, X } from 'lucide-react';
 import ActivityResources from '../../../../../components/v2/activity-detail/ActivityResources';
 import V2Modal from '../../../../../components/v2/common/modal/V2Modal';
 import {
-    safeResourceUrl,
     validateActivityFile,
+    validateActivityMediaLink,
 } from '../../../../../components/v2/activity-detail/activity-resources-data';
 
 export default function ActivityResourceEditor({ kind, resources, drafts, onAdd, onRemove, onSave, canSave, busy, capabilities }) {
@@ -39,9 +39,11 @@ export default function ActivityResourceEditor({ kind, resources, drafts, onAdd,
     const addLink = (event) => {
         event.preventDefault();
         const values = Object.fromEntries(new FormData(event.currentTarget));
-        const url = safeResourceUrl(values.url);
-        if (!url) {
-            setError('Nhập một liên kết HTTPS hợp lệ.');
+        let url;
+        try {
+            url = validateActivityMediaLink(values.url);
+        } catch (issue) {
+            setError(issue.message);
             return;
         }
         onAdd([
@@ -185,7 +187,7 @@ export default function ActivityResourceEditor({ kind, resources, drafts, onAdd,
                                 <option value="CLUB">Trong CLB</option>
                             </select>
                         </label>
-                        <p>YouTube có thể xem nhúng; các liên kết khác mở ở trang riêng.</p>
+                        <p>Hỗ trợ YouTube, Google Drive, Google Tài liệu, Google Biểu mẫu, OneDrive, GitHub, Figma và Canva.</p>
                         {error && (
                             <p role="alert" className="v2-activity-profile-error">
                                 {error}

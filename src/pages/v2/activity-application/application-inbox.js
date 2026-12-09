@@ -1,3 +1,11 @@
+export const applicationStatusLabels = {
+    DRAFT: 'Bản nháp',
+    REVISION_REQUESTED: 'Cần bổ sung',
+    SUBMITTED: 'Chờ CTSV duyệt',
+    APPROVED: 'Đã duyệt',
+    REJECTED: 'Đã từ chối',
+};
+
 export function applicationInboxPage(value, clubId) {
     if (
         !Array.isArray(value?.items) ||
@@ -8,7 +16,7 @@ export function applicationInboxPage(value, clubId) {
                 !Number.isSafeInteger(row.id) ||
                 row.id <= 0 ||
                 String(row.clubId) !== String(clubId) ||
-                !['DRAFT', 'REVISION_REQUESTED', 'SUBMITTED', 'APPROVED', 'REJECTED'].includes(row.status),
+                !Object.hasOwn(applicationStatusLabels, row.status),
         )
     )
         throw new Error('Danh sách hồ sơ hoạt động không hợp lệ.');

@@ -79,12 +79,12 @@ test('weekly bulk templates normalize input and reject duplicate or invalid cell
     assert.throws(() => normalizeStudyTemplate([], '3W'), /không hợp lệ/);
 });
 
-test('production route and personal navigation own the study schedule without demo state', () => {
+test('the study schedule has a route and stays hidden from personal navigation', () => {
     const app = readFileSync(new URL('./V2App.jsx', import.meta.url), 'utf8');
     const rail = readFileSync(new URL('../../components/v2/common/leftrail/LeftRail.jsx', import.meta.url), 'utf8');
     const page = readFileSync(new URL('./personal-pages/StudySchedulePage.jsx', import.meta.url), 'utf8');
     assert.match(app, /path="study-schedule"/);
-    assert.match(rail, /'\/study-schedule', 'Lịch học'/);
+    assert.doesNotMatch(rail, /\/study-schedule/);
     assert.match(page, /PersonalPageHeading/);
     assert.doesNotMatch(page, /DemoContext|\/v2\/demo/);
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarCheck2, CalendarPlus, ChevronRight, ClipboardCheck, Flag } from 'lucide-react';
+import { CalendarCheck2, CalendarPlus, ChevronRight, ClipboardCheck, Flag, Wallet } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import V2Modal from '../../../components/v2/common/modal/V2Modal';
 import { workspaceSemesterKey, workspaceSemesterQuery } from '../club-workspace-page/workspace-semester-data';
@@ -7,8 +7,8 @@ import { REPORT_TEMPLATES, eligibleReportActivities, reportTemplateUrl } from '.
 import { reportDate } from './report-detail-data';
 import './ReportTemplateModal.scss';
 
-const icons = [ClipboardCheck, CalendarPlus, Flag, CalendarCheck2];
-export default function ReportTemplateModal({ api, workspace, semester, onClose, basePath = '/reports' }) {
+const icons = [ClipboardCheck, CalendarPlus, Flag, CalendarCheck2, Wallet];
+export default function ReportTemplateModal({ api, workspace, semester, onClose, canUseTemplate, basePath = '/reports' }) {
     const navigate = useNavigate();
     const [selectingActivity, setSelectingActivity] = useState(false);
     const [selectedId, setSelectedId] = useState('');
@@ -138,6 +138,7 @@ export default function ReportTemplateModal({ api, workspace, semester, onClose,
             </p>
             <div className="v2-report-template-list">
                 {REPORT_TEMPLATES.map((template, index) => {
+                    if (canUseTemplate && !canUseTemplate(template)) return null;
                     const Icon = icons[index];
                     return (
                         <button

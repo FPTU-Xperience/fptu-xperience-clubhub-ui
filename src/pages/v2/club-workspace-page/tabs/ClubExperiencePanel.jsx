@@ -8,6 +8,12 @@ const targets = {
 };
 const empty = { title: '', targetActivityCount: 0, targetSessionCount: 0, targetUniqueParticipantCount: 0 };
 
+function sourceError(error, section) {
+    if (error?.status === 403) return `Bạn chưa có quyền xem ${section}.`;
+    if (error?.status >= 500) return `Dịch vụ tạm thời không tải được ${section}.`;
+    return error?.message || `Không tải được ${section}.`;
+}
+
 export default function ClubExperiencePanel({ clubId, semester, readOnly }) {
     const { api, user } = useAuth();
     const [period, setPeriod] = useState(semester?.code || semester?.id || '');
@@ -42,7 +48,10 @@ export default function ClubExperiencePanel({ clubId, semester, readOnly }) {
                 plan: plan.value,
                 statistics: statistics.value,
                 planMissing: plan.reason?.status === 404,
-                error: statistics.reason || (plan.reason?.status !== 404 ? plan.reason : null),
+                errors: [
+                    plan.status === 'rejected' && plan.reason?.status !== 404 && sourceError(plan.reason, 'kế hoạch học kỳ'),
+                    statistics.status === 'rejected' && sourceError(statistics.reason, 'thống kê trải nghiệm'),
+                ].filter(Boolean),
             });
             if (plan.value) setDraft(plan.value);
         });
@@ -103,7 +112,7 @@ export default function ClubExperiencePanel({ clubId, semester, readOnly }) {
                 <p role="status">Đang tải…</p>
             ) : (
                 <>
-                    {result.error && <p role="alert">{result.error.message}</p>}
+                    {result.errors.map((message) => <p key={message} role="alert">{message}</p>)}
                     <button
                         type="button"
                         className="v2-button"

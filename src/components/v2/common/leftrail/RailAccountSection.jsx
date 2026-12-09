@@ -11,6 +11,7 @@ export default function RailAccountSection({ user, profile, avatarUrl, api, onSt
     const location = useLocation();
     const navigate = useNavigate();
     const accountMenuRef = useRef(null);
+    const accountTriggerRef = useRef(null);
     const notificationTriggerRef = useRef(null);
     const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
     const { theme, toggleTheme } = useTheme();
@@ -31,6 +32,8 @@ export default function RailAccountSection({ user, profile, avatarUrl, api, onSt
             if (event.key === 'Escape') {
                 notifications.close();
                 setIsAccountMenuOpen(false);
+                if (isAccountMenuOpen) accountTriggerRef.current?.focus();
+                else notificationTriggerRef.current?.focus();
             }
         };
         window.addEventListener('keydown', dismissOnEscape);
@@ -94,6 +97,7 @@ export default function RailAccountSection({ user, profile, avatarUrl, api, onSt
                             )}
                         </button>
                         <button
+                            ref={accountTriggerRef}
                             className="v2-left-rail-account-trigger"
                             type="button"
                             aria-label="Mở menu tài khoản"

@@ -65,9 +65,9 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                 >
                     {null}
                 </PageState>
-                {result.status === 'not-found' && (
-                    <Link className="v2-button" to={observation ? '/clubs' : '/my-clubs'}>
-                        {observation ? 'Về danh sách CLB' : 'Về CLB của tôi'}
+                {['not-found', 'forbidden'].includes(result.status) && (
+                    <Link className="v2-button" to={observation || result.status === 'forbidden' ? '/clubs' : '/my-clubs'}>
+                        {observation || result.status === 'forbidden' ? 'Về danh sách CLB' : 'Về CLB của tôi'}
                     </Link>
                 )}
             </div>
@@ -140,7 +140,7 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                                 base={base}
                                 semester={semesterSelection.semester}
                                 reportId={reportEditId}
-                                readOnly={observation}
+                                readOnly={observation || semesterSelection.semester?.editable === false}
                             />
                         ) : reportDetailId ? (
                             <ReportDetailPage
@@ -150,7 +150,7 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                                 reportId={reportDetailId}
                                 workspace={result.workspace}
                                 base={base}
-                                readOnly={observation}
+                                readOnly={observation || semesterSelection.semester?.editable === false}
                             />
                         ) : activityDetailId ? (
                             <ActivityManagementPage

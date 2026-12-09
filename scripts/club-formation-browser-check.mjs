@@ -2,14 +2,62 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createServer } from 'vite';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const fixture = `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {MemoryRouter} from 'react-router-dom';
-import Form from '/src/pages/v2/my-clubs-page/ClubRegistrationModal.jsx';import Applications from '/src/pages/v2/my-clubs-page/MyClubFormationApplications.jsx';import ClubPage from '/src/pages/v2/club-workspace-page/tabs/ClubPageTab.jsx';import '/src/styles/index.scss';import '/src/pages/v2/V2App.scss';
-const user={id:100,name:'Requester',email:'requester@example.test',campusCode:'HCM'};
-const request=async(path,options={})=>{const r=await fetch('/__formation'+path,{...options,headers:{'Content-Type':'application/json',...options.headers}});const body=await r.json();if(!r.ok)throw Object.assign(new Error(body.message),{status:r.status});return body;};
-const api={request,getMyClubApplications:()=>request('/api/clubs/applications/me'),createClubApplication:(body,key)=>request('/api/clubs/applications',{method:'POST',body:JSON.stringify(body),headers:{'Idempotency-Key':key}}),updateClubApplication:(id,body,key)=>request('/api/clubs/applications/'+id,{method:'PUT',body:JSON.stringify(body),headers:{'Idempotency-Key':key}}),getClub:id=>request('/api/clubs/'+id),updateClubPublicProfile:(id,body)=>request('/api/clubs/'+id+'/public-profile',{method:'PATCH',body:JSON.stringify(body)})};window.__TAB_TEST_AUTH__={user,api};
-function App(){const[open,setOpen]=useState(false),[application,setApplication]=useState(null),[revision,setRevision]=useState(0),[workspace,setWorkspace]=useState(false);return <MemoryRouter><main style={{padding:16,maxWidth:1100,margin:'auto'}}><button onClick={()=>{setApplication(null);setOpen(true)}}>Mở form thành lập</button><button onClick={()=>setWorkspace(true)}>Mở workspace đã duyệt</button>{open&&<Form key={application?.id||'new'} api={api} user={user} application={application} onClose={()=>setOpen(false)} onCreated={()=>{setOpen(false);setRevision(x=>x+1)}}/>}<Applications api={api} userId={100} revision={revision} onRevise={row=>{setApplication(row);setOpen(true)}}/>{workspace&&<ClubPage manager workspace={{clubId:1,name:'Formation Club'}}/>}</main></MemoryRouter>}createRoot(document.getElementById('root')).render(<App/>);`;
+const fixture = `
+import React, { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import MyClubsPage from '/src/pages/v2/my-clubs-page/MyClubsPage.jsx';
+import { PinnedClubsProvider } from '/src/pages/v2/pinned-clubs.jsx';
+import ClubPage from '/src/pages/v2/club-workspace-page/tabs/ClubPageTab.jsx';
+import '/src/styles/index.scss';
+import '/src/pages/v2/V2App.scss';
+
+const user = { id: 100, name: 'Requester', email: 'requester@example.test', campusCode: 'HCM' };
+const request = async (path, options = {}) => {
+    const response = await fetch('/__formation' + path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...options.headers },
+    });
+    const body = await response.json();
+    if (!response.ok) throw Object.assign(new Error(body.message), { status: response.status });
+    return body;
+};
+const api = {
+    request,
+    getMyClubSelection: async () => [],
+    getMyMembershipApplications: () => request('/api/clubs/me/membership-applications'),
+    getMyClubApplications: () => request('/api/clubs/applications/me'),
+    createClubApplication: (body, key) => request('/api/clubs/applications', {
+        method: 'POST', body: JSON.stringify(body), headers: { 'Idempotency-Key': key },
+    }),
+    updateClubApplication: (id, body, key) => request('/api/clubs/applications/' + id, {
+        method: 'PUT', body: JSON.stringify(body), headers: { 'Idempotency-Key': key },
+    }),
+    getClub: (id) => request('/api/clubs/' + id),
+    updateClubPublicProfile: (id, body) => request('/api/clubs/' + id + '/public-profile', {
+        method: 'PATCH', body: JSON.stringify(body),
+    }),
+};
+window.__TAB_TEST_AUTH__ = { user, api, hasPermission: () => true };
+
+function App() {
+    const [workspace, setWorkspace] = useState(false);
+    return (
+        <MemoryRouter initialEntries={['/my-clubs']}>
+            <PinnedClubsProvider accountKey="100" api={api}>
+                <main className="v2-app" style={{ display: 'block', maxWidth: 1100, margin: 'auto' }}>
+                    <button onClick={() => setWorkspace(true)}>Mở workspace đã duyệt</button>
+                    <MyClubsPage api={api} sessionKey="100" />
+                    {workspace && <ClubPage manager workspace={{ clubId: 1, name: 'Formation Club' }} />}
+                </main>
+            </PinnedClubsProvider>
+        </MemoryRouter>
+    );
+}
+createRoot(document.getElementById('root')).render(<App />);
+`;
 const server = await createServer({
-    server: { host: '127.0.0.1', port: 4185, strictPort: true },
+    server: { host: 'localhost', port: 5173, strictPort: true, open: false },
     plugins: [
         {
             name: 'formation-fixture',
@@ -56,6 +104,9 @@ try {
         page.setDefaultTimeout(25000);
         const errors = [];
         page.on('pageerror', (e) => errors.push(e.message));
+        let membershipClubName = 'Membership Club';
+        let membershipRead;
+        let formationRead;
         let application = null,
             submits = 0,
             updates = 0,
@@ -82,7 +133,15 @@ try {
             const send = (body, status = 200) =>
                 route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
             if (req.method() === 'GET') {
-                if (path === '/api/clubs/applications/me') return send(application ? [application] : []);
+                if (path === '/api/clubs/applications/me') {
+                    await formationRead;
+                    return send(application ? [application] : []);
+                }
+                if (path === '/api/clubs/me/membership-applications') {
+                    await membershipRead;
+                    return send([{ id: 20, clubId: 2, clubName: membershipClubName, status: 'Pending' }]);
+                }
+                if (path === '/api/clubs/emergency-nominations/me') return send({ items: [], total: 0 });
                 if (path === '/api/clubs/1') return send(club);
                 if (path === '/api/clubs/categories') return send([{ code: 'TECHNOLOGY', name: 'Công nghệ' }]);
                 throw new Error('Unexpected read ' + path);
@@ -141,8 +200,25 @@ try {
             }
             throw new Error('Unexpected mutation ' + path);
         });
-        await page.goto('http://127.0.0.1:4185/__formation-qa', { waitUntil: 'domcontentloaded' });
-        await page.getByRole('button', { name: 'Mở form thành lập', exact: true }).click();
+        await page.goto('http://localhost:5173/__formation-qa', { waitUntil: 'domcontentloaded' });
+        const applicationsSection = page.getByRole('region', { name: 'Đơn của tôi', exact: true });
+        const refresh = applicationsSection.getByRole('button', { name: 'Tải lại đơn', exact: true });
+        const busyRefresh = refresh.and(page.locator('[aria-busy="true"]'));
+        const idleRefresh = refresh.and(page.locator('[aria-busy="false"]'));
+        const refreshIcon = refresh.locator('svg');
+        const membershipTab = applicationsSection.getByRole('tab', { name: 'Đơn gia nhập CLB', exact: true });
+        const formationTab = applicationsSection.getByRole('tab', { name: 'Đơn thành lập CLB', exact: true });
+        await applicationsSection.getByText('Membership Club', { exact: true }).waitFor();
+        assert.equal(await refresh.textContent(), '');
+        assert.equal(await refreshIcon.count(), 1);
+        assert.ok(await refresh.evaluate((button) => {
+            const rect = button.getBoundingClientRect();
+            const bar = button.parentElement.getBoundingClientRect();
+            return rect.width === 30 && rect.height === 30 && Math.abs(bar.right - rect.right) <= 1;
+        }));
+        await refresh.hover();
+        assert.notEqual(await refreshIcon.evaluate((icon) => getComputedStyle(icon).animationName), 'none');
+        await page.getByRole('button', { name: 'Đăng ký mở CLB', exact: true }).click();
         const dialog = page.getByRole('dialog');
         for (const name of [
             'logoUrl',
@@ -177,11 +253,24 @@ try {
         assert.equal(submits, 2);
         await page.getByText('Chờ xét duyệt · HCM', { exact: false }).waitFor();
         await page.reload();
+        await formationTab.click();
         await page.getByText('Chờ xét duyệt · HCM', { exact: false }).waitFor();
         application.status = 'NeedsRevision';
         application.version = versions[1];
         application.reviewNote = 'Clarify activities';
-        await page.getByRole('button', { name: 'Tải lại đơn thành lập', exact: true }).click();
+        membershipClubName = 'Updated Membership Club';
+        const delayedFormation = Promise.withResolvers();
+        formationRead = delayedFormation.promise;
+        await refresh.click();
+        await busyRefresh.waitFor();
+        assert.equal(await refreshIcon.evaluate((icon) => getComputedStyle(icon).animationIterationCount), 'infinite');
+        assert.equal(await formationTab.getAttribute('aria-selected'), 'true');
+        await membershipTab.click();
+        await applicationsSection.getByText(membershipClubName, { exact: true }).waitFor();
+        assert.equal(await busyRefresh.count(), 1);
+        delayedFormation.resolve();
+        await idleRefresh.waitFor();
+        await formationTab.click();
         await page.getByRole('button', { name: 'Bổ sung và gửi lại', exact: true }).click();
         assert.equal(await page.locator('[name="code"]').inputValue(), 'FORM26');
         await page.locator('[name="mainActivities"]').fill('Workshops and mentoring');
@@ -191,7 +280,20 @@ try {
         assert.equal(updates, 1);
         application.status = 'Approved';
         application.approvedManagerName = 'Selected President';
-        await page.getByRole('button', { name: 'Tải lại đơn thành lập', exact: true }).click();
+        await membershipTab.click();
+        membershipClubName = 'Final Membership Club';
+        const delayedMembership = Promise.withResolvers();
+        membershipRead = delayedMembership.promise;
+        await refresh.click();
+        await busyRefresh.waitFor();
+        await applicationsSection.locator('a[href="/my-clubs/FORM26"]').waitFor({ state: 'attached' });
+        assert.equal(await busyRefresh.count(), 1);
+        delayedMembership.resolve();
+        await idleRefresh.waitFor();
+        assert.equal(await refreshIcon.evaluate((icon) => getComputedStyle(icon).animationName), 'none');
+        await applicationsSection.getByText(membershipClubName, { exact: true }).waitFor();
+        assert.equal(await membershipTab.getAttribute('aria-selected'), 'true');
+        await formationTab.click();
         await page.getByRole('link', { name: 'Vào Club Workspace', exact: true }).waitFor();
         await page.getByRole('button', { name: 'Mở workspace đã duyệt', exact: true }).click();
         await page.getByRole('button', { name: 'Chỉnh sửa thông tin CLB', exact: true }).click();
@@ -222,7 +324,7 @@ try {
         await page.close();
     }
     console.log(
-        'FORMATION_BROWSER_OK: required fields plus Viết tắt, no optional submission, retry key/duplicate guard, persisted queue/revision/resubmit, approved workspace supplemental persistence at 1440/390. API isolated.',
+        'FORMATION_BROWSER_OK: submission, revision, shared refresh from both tabs, and approved workspace editing at 1440/390. API isolated.',
     );
 } finally {
     await browser?.close();

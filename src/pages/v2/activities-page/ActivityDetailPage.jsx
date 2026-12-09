@@ -70,7 +70,7 @@ export function PublicActivityProfile({
     const clubLink = <ClubNavigationLinks clubCode={clubCode} workspacePath={workspacePath} />;
     const campusActivity = !activity.clubId;
     const showRecap = activity.status === 'COMPLETED' &&
-        (tab === 'recap' || (campusActivity && activity.isRegistered));
+        (tab === 'recap' || (!observation && registered));
     const interaction = useDiscoveryInteraction(
         workspaceRead || observation ? null : api,
         'activity',

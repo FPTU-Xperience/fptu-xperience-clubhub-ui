@@ -1,4 +1,4 @@
-import { clubCapability } from '../../../../services/club-capabilities';
+import { clubCapability, clubDraftReport, clubLeadership } from '../../../../services/club-capabilities';
 import { useListQuery } from '../../use-list-query';
 import { useWorkspaceSemester } from '../WorkspaceSemesterContext';
 import { workspaceSemesterQuery, workspaceSemesterKey } from '../workspace-semester-data';
@@ -16,11 +16,12 @@ const statusLabel = (status) =>
     ({
         Draft: 'Bản nháp',
         Submitted: 'Đã nộp',
-        'Awaiting Finance': 'Chờ tài chính',
-        'Under Review': 'Đang duyệt',
+        AwaitingFinance: 'Chờ tài chính',
+        UnderReview: 'Đang duyệt',
         Approved: 'Đã duyệt',
         Rejected: 'Cần chỉnh sửa',
-    })[status] || status;
+        Archived: 'Lưu trữ',
+    })[String(status || '').replace(/\s+/g, '')] || status;
 
 export default function ReportsTab({ workspace, readOnly = false }) {
     const [list, setList] = useListQuery({ page: 1 });
@@ -30,8 +31,10 @@ export default function ReportsTab({ workspace, readOnly = false }) {
     const location = useLocation();
     const clubId = workspace?.clubId;
     const { api, clubAccess } = useAuth();
-    const canCreate = clubAccess.some((access) => String(access.clubId) === String(clubId) && clubCapability(access, 'club.reports.draft.write'));
+    const access = clubAccess.find((item) => String(item.clubId) === String(clubId));
+    const canCreate = clubCapability(access, 'club.reports.draft.write') || clubCapability(access, 'club.finance.draft.write');
     const { semester } = useWorkspaceSemester();
+    const canCreateInSemester = canCreate && !readOnly && semester?.editable !== false;
     useEffect(() => {
         setChoosingTemplate(false);
     }, [clubId, semester]);
@@ -48,8 +51,7 @@ export default function ReportsTab({ workspace, readOnly = false }) {
                 semester?.reportPeriod ? `Báo cáo trong ${semester.label}.` : 'Báo cáo toàn CLB theo quyền truy cập.'
             }
             action={
-                canCreate &&
-                !readOnly && (
+                canCreateInSemester && (
                     <button
                         type="button"
                         className="v2-button v2-button--primary"
@@ -63,7 +65,7 @@ export default function ReportsTab({ workspace, readOnly = false }) {
         >
             {(records) => (
                 <>
-                    {canCreate && <ClubExperiencePanel key={`${clubId}:${semester?.id}`} clubId={clubId} semester={semester} readOnly={readOnly} />}
+                    {clubLeadership(access) && <ClubExperiencePanel key={`${clubId}:${semester?.id}`} clubId={clubId} semester={semester} readOnly={readOnly || semester?.editable === false} />}
                     {result.status === 'loading' && (
                         <p className="v2-workspace-data-note" role="status">
                             Đang tải báo cáo…
@@ -135,13 +137,14 @@ export default function ReportsTab({ workspace, readOnly = false }) {
                             </button>
                         </div>
                     )}
-                    {choosingTemplate && canCreate && !readOnly && (
+                    {choosingTemplate && canCreateInSemester && (
                         <ReportTemplateModal
                             key={`${clubId}:${workspaceSemesterKey(semester)}`}
                             api={api}
                             workspace={workspace}
                             semester={semester}
                             basePath={location.pathname.replace(/\/$/, '')}
+                            canUseTemplate={(template) => clubDraftReport(access, template)}
                             onClose={() => setChoosingTemplate(false)}
                         />
                     )}

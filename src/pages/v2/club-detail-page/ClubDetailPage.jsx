@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import ClubPublicContent, { ClubRulesContent } from '../../../components/v2/club-detail/ClubPublicContent';
 import V2Modal from '../../../components/v2/common/modal/V2Modal';
@@ -49,31 +49,36 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
     const [form, setForm] = useState(() => joinProfile(viewer));
     const [submitting, setSubmitting] = useState(false);
     const [joinError, setJoinError] = useState('');
-    const [joined, setJoined] = useState(false);
+    const submissionRef = useRef(false);
+    const [pendingScope, setPendingScope] = useState(null);
+    const membershipScope = `${sessionKey}:${club?.id ?? ''}`;
+    const joined = pendingScope === membershipScope;
     const [params] = useSearchParams();
     const invitationId = params.get('invitation');
     const [invitation, setInvitation] = useState(null);
     useEffect(() => {
         let active = true;
         setInvitation(null);
-        if (affairs || !invitationId || !club?.id) return undefined;
+        if (affairs || !viewer || !club?.id) return undefined;
         api.getMyMemberships()
             .then((memberships) => {
-                const match = (Array.isArray(memberships) ? memberships : memberships?.items || []).find(
-                    (member) =>
-                        String(member.id) === invitationId &&
-                        String(member.clubId) === String(club.id) &&
-                        isPendingClubInvitation(member),
-                );
-                if (active && match) setInvitation({ id: match.id, clubId: String(club.id) });
+                if (!active) return;
+                const items = Array.isArray(memberships) ? memberships : memberships?.items || [];
+                const pending = items.find((member) => String(member.clubId) === String(club.id) &&
+                    String(member.status).toUpperCase() === 'PENDING');
+                if (isPendingClubInvitation(pending)) {
+                    if (String(pending.id) === invitationId) setInvitation({ id: pending.id, clubId: String(club.id) });
+                } else if (pending) {
+                    setPendingScope(membershipScope);
+                }
             })
             .catch((issue) => {
-                if (active) setJoinError(issue?.message || 'Không thể tải lời mời.');
+                if (active && invitationId) setJoinError(issue?.message || 'Không thể tải lời mời.');
             });
         return () => {
             active = false;
         };
-    }, [api, club?.id, invitationId, sessionKey, affairs]);
+    }, [api, club?.id, invitationId, membershipScope, affairs, viewer]);
     const acceptingInvitation =
         invitation && String(invitation.id) === invitationId && invitation.clubId === String(club?.id);
     const updateForm = (event) => {
@@ -96,11 +101,12 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
     const submitJoin = async (event) => {
         event.preventDefault();
         const clubId = Number(club?.id);
-        if (affairs || !Number.isSafeInteger(clubId) || clubId <= 0 || submitting) return;
+        if (affairs || joined || !Number.isSafeInteger(clubId) || clubId <= 0 || submissionRef.current) return;
         if (!form.fullName || !form.dateOfBirth || !form.email || !form.phoneNumber) {
             setJoinError('Hãy cập nhật ngày sinh và số điện thoại trong Hồ sơ cá nhân trước khi gửi hồ sơ.');
             return;
         }
+        submissionRef.current = true;
         setSubmitting(true);
         setJoinError('');
         try {
@@ -122,11 +128,17 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
                 message: form.message.trim() || null,
                 ...(acceptingInvitation ? { invitationId: Number(invitation.id) } : {}),
             });
-            setJoined(true);
+            setPendingScope(membershipScope);
             setJoinOpen(false);
         } catch (error) {
-            setJoinError(error?.message || 'Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
+            if (error?.code === 'CLUB_APPLICATION_PENDING') {
+                setPendingScope(membershipScope);
+                setJoinOpen(false);
+            } else {
+                setJoinError(error?.message || 'Không thể gửi hồ sơ lúc này. Vui lòng thử lại.');
+            }
         } finally {
+            submissionRef.current = false;
             setSubmitting(false);
         }
     };

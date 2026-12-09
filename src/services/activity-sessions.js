@@ -183,6 +183,10 @@ export function validateSessionMutation(value, activityId, previousVersion, crea
     return value;
 }
 export function attendanceError(error) {
+    if (error?.code === 'SOURCE_SNAPSHOT_UNAVAILABLE')
+        return 'Dữ liệu điểm danh của phiên chưa sẵn sàng. Liên hệ ban tổ chức nếu tải lại vẫn gặp lỗi.';
+    if (error?.status === 503)
+        return 'Tạm thời không tải được dữ liệu điểm danh. Vui lòng thử lại.';
     if (error?.code === 'ATTENDANCE_CODE_USED') return 'Mã đã được dùng hoặc sinh viên đã có lượt điểm danh.';
     if (error?.code === 'REGISTRATION_REQUIRED') return 'Bạn cần đăng ký hoạt động trước khi điểm danh.';
     if (error?.code === 'ATTENDANCE_CLOSED') return 'Phiên này hiện đã đóng điểm danh.';

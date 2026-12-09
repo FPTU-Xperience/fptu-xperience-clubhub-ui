@@ -39,7 +39,7 @@ export default function ActivitiesPage({ api, sessionKey }) {
     return (
         <div className="v2-public-content v2-activities-page">
             <header className="v2-page-heading">
-                <h1 className="v2-page-heading-title">Tất cả hoạt động sắp tới</h1>
+                <h1 className="v2-page-heading-title">{quests ? 'Nhiệm vụ cấp trường' : 'Tất cả hoạt động'}</h1>
             </header>
             <nav className="v2-tabs" aria-label="Nội dung Hoạt động">
                 <button type="button" className={!quests ? 'active' : ''} aria-pressed={!quests} onClick={() => changeView(false)}>Hoạt động</button>

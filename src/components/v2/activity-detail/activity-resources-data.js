@@ -11,6 +11,8 @@ const fileTypes = {
     mp4: ['MEDIA', 'video/mp4', 100],
     webm: ['MEDIA', 'video/webm', 100],
 };
+const youtubeHosts = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'youtube-nocookie.com', 'www.youtube-nocookie.com']);
+const externalMediaHosts = new Set(['docs.google.com', 'drive.google.com', 'forms.gle', 'onedrive.live.com', '1drv.ms', 'github.com', 'www.figma.com', 'www.canva.com']);
 
 export function safeResourceUrl(value) {
     if (/^\/api\/activities\/\d+\/resources\/[a-f0-9-]{36}\/download$/i.test(value || '')) return value;
@@ -33,12 +35,33 @@ export function youtubeEmbedUrl(value) {
     const safe = safeResourceUrl(value);
     if (!safe || safe.startsWith('/')) return '';
     const url = new URL(safe);
+    if (url.port || !youtubeHosts.has(url.hostname)) return '';
     let id;
-    if (url.hostname === 'youtu.be') id = url.pathname.slice(1);
-    else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'www.youtube-nocookie.com'].includes(url.hostname)) {
-        id = url.searchParams.get('v') || url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)$/)?.[1];
+    if (url.hostname === 'youtu.be') id = url.pathname.replace(/^\/+/, '');
+    else if (url.pathname === '/watch') {
+        const ids = url.searchParams.getAll('v');
+        if (ids.length === 1) id = ids[0];
+    } else {
+        const embed = url.pathname.match(/^\/embed\/([^/]+)$/)?.[1];
+        id = embed || (!url.hostname.endsWith('youtube-nocookie.com') && url.pathname.match(/^\/shorts\/([^/]+)$/)?.[1]);
     }
     return /^[\w-]{11}$/.test(id || '') ? `https://www.youtube-nocookie.com/embed/${id}` : '';
+}
+
+export function validateActivityMediaLink(value) {
+    const input = String(value || '').trim();
+    const safe = safeResourceUrl(input);
+    if (!safe || safe.startsWith('/') || input.length > 2000 || /\s/.test(input))
+        throw new Error('Nhập một liên kết HTTPS hợp lệ, tối đa 2.000 ký tự.');
+
+    const url = new URL(safe);
+    if (url.port || (!youtubeHosts.has(url.hostname) && !externalMediaHosts.has(url.hostname)))
+        throw new Error('Dùng liên kết HTTPS từ YouTube, Google Drive, Google Tài liệu, Google Biểu mẫu, OneDrive, GitHub, Figma hoặc Canva.');
+
+    if (!youtubeHosts.has(url.hostname)) return safe;
+    const embed = youtubeEmbedUrl(safe);
+    if (!embed) throw new Error('Nhập liên kết tới một video YouTube hợp lệ.');
+    return embed;
 }
 
 export function validateActivityFile(file, kind) {

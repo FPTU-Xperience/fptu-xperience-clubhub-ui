@@ -236,7 +236,10 @@ export default function ClubRegistrationModal({ api, user, application, onClose,
                                     {members.length > 1 && (
                                         <button
                                             type="button"
-                                            onClick={() => setMembers((current) => current.filter((key) => key !== id))}
+                                            onClick={() => {
+                                                setFoundingMemberCount((count) => Number(count) === members.length ? members.length - 1 : count);
+                                                setMembers((current) => current.filter((key) => key !== id));
+                                            }}
                                         >
                                             Xóa
                                         </button>

@@ -5,6 +5,40 @@
     color: var(--v2-ink);
 }
 
+:root[data-theme='dark'] .v2-profile-page {
+    --v2-ink: var(--theme-text);
+    --v2-muted: var(--theme-text-secondary);
+    --v2-line: var(--theme-border);
+
+    :is(.v2-profile-panel, .v2-profile-stat, .v2-profile-term select) {
+        background: var(--theme-surface-raised);
+    }
+
+    .v2-profile-grow h1 { color: var(--theme-text); }
+    .v2-profile-radar { color: var(--theme-border); }
+
+    .v2-button:not(.primary, .v2-button--primary) {
+        background: var(--theme-surface-raised);
+        color: var(--theme-text);
+    }
+
+    .v2-modal {
+        background: var(--theme-surface);
+        color: var(--theme-text);
+        border-color: var(--theme-border);
+    }
+
+    .v2-modal-header,
+    .v2-modal-footer,
+    .v2-profile-form-private { border-color: var(--theme-border); }
+    .v2-modal-footer { background: var(--theme-surface); }
+    .v2-modal-header h2 { color: var(--theme-text); }
+    .v2-modal-close { color: var(--theme-text-secondary); }
+    .v2-modal-close:hover { background: var(--theme-surface-raised); }
+    .v2-profile-form :is(input, select, textarea) { background: var(--theme-surface-raised); }
+    .v2-profile-form-error { color: var(--theme-toast-error); }
+}
+
 .v2-profile-cover {
     position: relative;
     min-height: 210px;

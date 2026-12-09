@@ -73,7 +73,8 @@ export async function loadClubEventTasks(api, clubId, actorId, filters = {}, man
                     .filter(
                         (row) =>
                             recruitmentIds.has(String(row.id)) ||
-                            !(row.publicationStatus === 'LEGACY' && row.sourceApplicationId == null),
+                            row.sourceApplicationId != null ||
+                            (!Object.hasOwn(row, 'sourceApplicationId') && row.publicationStatus !== 'LEGACY'),
                     )
                     .map((row) => ({ id: row.id, title: row.title })),
                 ...recruitment.map((row) => ({ id: row.activityId, title: row.activityTitle })),

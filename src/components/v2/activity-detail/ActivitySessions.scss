@@ -36,6 +36,17 @@
         color: #047857;
         border-radius: 8px;
     }
+    .v2-session-contribution {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--v2-border, #dfe5ed);
+
+        summary {
+            padding: 6px 0;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    }
 }
 .v2-attendance-qr {
     display: block;
