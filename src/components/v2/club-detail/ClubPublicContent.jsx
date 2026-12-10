@@ -76,10 +76,10 @@ function AboutPanel({ club, overview, onOpen, editorial, onEdit }) {
             <EditorialBody editorial={editorial} fallback={club.description?.trim() || missingDescription} fallbackClass="club-public-prose" />
             {onEdit && <DetailButton onClick={onEdit}>Chỉnh sửa nội dung</DetailButton>}
             {club.discoveryTags?.length > 0 && (
-                <div className="club-public-topics">
+                <section className="club-public-topics" aria-label="Chủ đề">
                     <h3>Chủ đề</h3>
                     <DiscoveryTagList tags={club.discoveryTags} />
-                </div>
+                </section>
             )}
             {overview ? <DetailButton onClick={onOpen}>Xem giới thiệu</DetailButton> : (
                 <dl className="club-public-facts club-public-facts--grid">
