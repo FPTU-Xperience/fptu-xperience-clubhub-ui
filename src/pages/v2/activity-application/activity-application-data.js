@@ -14,6 +14,14 @@ export const ACTIVITY_SCALES = [
     ['National', 'Toàn quốc', 2.2],
     ['International', 'Quốc tế', 3],
 ];
+// Appendix A2 / FPTU Xperience proposal, page 3.
+export const EFFORT_TIERS = [
+    ['T1', 'Tối đa 2 giờ', 10],
+    ['T2', 'Nửa ngày', 25],
+    ['T3', '8–30 giờ', 60],
+    ['T4', '30–100 giờ', 150],
+    ['T5', 'Dự án cả kỳ', 400],
+];
 export const formatXp = (value) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 }).format(value);
 export const activityTimeUtc = (value) => new Date(`${value}:00+07:00`).toISOString();
 export const newAction = (values = {}) => ({
@@ -54,6 +62,20 @@ export const newApplication = (clubId, period = '') => ({
     staffing: [],
     recruitment: { enabled: false, visibility: 'PUBLIC', eligibility: 'SCHOOL_STUDENTS', actionIds: [] },
 });
+export function newActivityPlan(clubId, period) {
+    const draft = newApplication(clubId, period);
+    return {
+        ...draft,
+        fundingEnabled: true,
+        automaticFunding: true,
+        fundingAttributes: { tier: '', pillarWeights: [] },
+        actions: [
+            newAction({ name: 'Tham gia hoạt động', verificationMethod: 'ATTENDANCE' }),
+            newAction({ name: 'Hỗ trợ tổ chức', contributionRole: 'Organizer' }),
+            newAction({ name: 'Chủ trì hoạt động', contributionRole: 'Leader' }),
+        ],
+    };
+}
 export const STAFFING_KINDS = [
     ['HOST', 'Host', 'Chủ nhiệm, Phó chủ nhiệm, Thư ký hoặc thành viên Event', 'Leader'],
     ['STAFF', 'Staff', 'thành viên thường', 'Organizer'],
@@ -98,6 +120,50 @@ export function applicationEstimate(draft) {
     }));
     return { actions, rawXp: actions.reduce((sum, item) => sum + item.rawXp, 0) };
 }
+// New plans use the same base points, role and scale as funded settlement.
+// Keep saved legacy plans editable with their original approved assumptions.
+export function prepareActivityPlan(draft) {
+    if (!draft.automaticFunding) return draft;
+    const base = EFFORT_TIERS.find(([tier]) => tier === draft.fundingAttributes?.tier)?.[2];
+    const actions = draft.actions.map(action => ({
+        ...action,
+        basePoints: base ?? action.basePoints,
+        scaleSource: 'ACTIVITY',
+        scale: null,
+        maxAwardsPerPerson: Number(action.expectedOccurrencesPerPerson),
+        maxAwardCount: Number(action.expectedPeople) * Number(action.expectedOccurrencesPerPerson),
+    }));
+    const total = applicationEstimate({ ...draft, actions }).rawXp;
+    return {
+        ...draft,
+        actions,
+        fundingAttributes: {
+            ...draft.fundingAttributes,
+            pillarWeights: ACTIVITY_TYPES.some(([key]) => key === draft.activityType)
+                ? [{ pillar: draft.activityType, weight: 1 }]
+                : [],
+        },
+        rawBudget: base && Number.isFinite(total) ? Number(total.toFixed(4)) : '',
+    };
+}
+
+// New saved plans can continue using automatic estimation when their stored
+// fields still exactly match the canonical plan. Existing custom budgets stay intact.
+export function isAutomaticActivityPlan(draft) {
+    if (!draft.actions?.length) return false;
+    const prepared = prepareActivityPlan({ ...draft, automaticFunding: true });
+    return (!draft.fundingEnabled || (
+        Number(prepared.rawBudget) === Number(draft.rawBudget)
+        && prepared.fundingAttributes.pillarWeights.length > 0
+        && JSON.stringify(prepared.fundingAttributes.pillarWeights) === JSON.stringify(draft.fundingAttributes?.pillarWeights)))
+        && draft.actions.every((action, index) => {
+            const derived = prepared.actions[index];
+            return action.basePoints === derived.basePoints
+                && action.scaleSource === derived.scaleSource
+                && action.maxAwardsPerPerson === derived.maxAwardsPerPerson
+                && action.maxAwardCount === derived.maxAwardCount;
+        });
+}
 export function applicationPermission(access, permission) {
     if (!access) return false;
     if (Array.isArray(access.permissions)) return access.permissions.includes(permission);
@@ -110,13 +176,13 @@ const infoFields = [
     ['description', 'nội dung hoạt động', 2000],
     ['objective', 'mục tiêu hoạt động', 2000],
 ];
-function activityInfoIssue(draft, now, requireComplete = false, semester) {
+function activityInfoIssue(draft, now, requireComplete = false, semester, partial = false) {
     if (!Number.isSafeInteger(Number(draft.clubId)) || Number(draft.clubId) <= 0)
         return { message: 'CLB không hợp lệ.' };
     for (const [field, label, limit] of infoFields) {
         if (field === 'location' && draft.venueIds?.length) continue;
         const value = draft[field].trim();
-        if (!value && (field !== 'objective' || requireComplete))
+        if (!value && (!partial || field === 'period') && (field !== 'objective' || requireComplete))
             return { field, message: `Vui lòng nhập ${label}.` };
         if (value.length > limit)
             return { field, message: `Giới hạn cho ${label} là ${limit.toLocaleString('vi-VN')} ký tự.` };
@@ -125,9 +191,9 @@ function activityInfoIssue(draft, now, requireComplete = false, semester) {
         return { field: 'activityType', message: 'Vui lòng chọn loại hoạt động.' };
     const start = Date.parse(`${draft.startTime}:00+07:00`);
     const end = Date.parse(`${draft.endTime}:00+07:00`);
-    if (!Number.isFinite(start) || start <= now)
+    if ((!partial || draft.startTime) && (!Number.isFinite(start) || (!partial && start <= now)))
         return { field: 'startTime', message: 'Thời gian bắt đầu phải ở tương lai.' };
-    if (!Number.isFinite(end) || end <= start)
+    if ((!partial || draft.endTime) && (!Number.isFinite(end) || (Number.isFinite(start) && end <= start)))
         return { field: 'endTime', message: 'Thời gian kết thúc phải sau thời gian bắt đầu.' };
     if ([semester?.code, semester?.id, semester?.reportPeriod, semester?.invitationCode]
         .some((id) => String(id ?? '').toLowerCase() === draft.period.trim().toLowerCase())) {
@@ -140,15 +206,15 @@ function activityInfoIssue(draft, now, requireComplete = false, semester) {
         return { field: 'scale', message: 'Quy mô hoạt động không hợp lệ.' };
     return null;
 }
-export function validateApplication(draft, now = Date.now(), throughStage = 3) {
-    const issue = activityInfoIssue(draft, now);
+export function validateApplication(draft, now = Date.now(), throughStage = 3, partial = false) {
+    const issue = activityInfoIssue(draft, now, false, undefined, partial);
     if (issue) return issue.message;
     if (throughStage === 0) return '';
     if (!draft.actions.length || draft.actions.length > 100) return 'Hồ sơ cần từ 1 đến 100 action.';
     if (new Set(draft.actions.map((action) => action.clientId)).size !== draft.actions.length)
         return 'Mã action bị trùng.';
     for (const action of draft.actions) {
-        if (!action.name.trim()) return 'Nhập tên cho tất cả action.';
+        if (!partial && !action.name.trim()) return 'Nhập tên cho tất cả phần việc.';
         if (action.name.trim().length > 200) return 'Tên action tối đa 200 ký tự.';
         const basePoints = Number(action.basePoints);
         if (!Number.isFinite(basePoints) || basePoints <= 0)
@@ -184,7 +250,7 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3) {
         applicationEstimate(draft).rawXp > Number.MAX_SAFE_INTEGER
     )
         return 'Tổng Xperience Point vượt giới hạn tính toán. Vui lòng giảm số lượng hoặc điểm nền.';
-    if (!draft.independentActionsConfirmed)
+    if (!partial && !draft.independentActionsConfirmed)
         return 'Xác nhận các action đại diện phần việc độc lập để tránh cộng trùng Xperience Point.';
     if (throughStage === 1) return '';
     if (draft.recruitment.enabled) {
@@ -206,10 +272,12 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3) {
     return '';
 }
 // Return the owning step so both step navigation and final submit validate the same draft.
-export function applicationValidationIssue(draft, throughStage = 3, now = Date.now(), requireComplete = false, candidates, semester) {
-    const infoIssue = activityInfoIssue(draft, now, requireComplete, semester);
+export function applicationValidationIssue(draft, throughStage = 3, now = Date.now(), requireComplete = false, candidates, semester, partial = false) {
+    const infoIssue = activityInfoIssue(draft, now, requireComplete, semester, partial);
     if (infoIssue) return { ...infoIssue, stage: 0 };
     if (draft.fundingEnabled && throughStage >= 1) {
+        if (draft.automaticFunding && !EFFORT_TIERS.some(([tier]) => tier === draft.fundingAttributes?.tier))
+            return { stage: 1, field: 'fundingTier', message: 'Chọn mức công sức phù hợp với hoạt động.' };
         const budget = Number(draft.rawBudget);
         if (!Number.isFinite(budget) || budget <= 0 || budget > 1_000_000_000 || Math.abs(budget * 10000 - Math.round(budget * 10000)) > 0.00001)
             return { stage: 1, field: 'rawBudget', message: 'Nhập dự toán điểm thô dương, tối đa bốn chữ số thập phân.' };
@@ -219,7 +287,7 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
             return { stage: 1, field: 'fundingTier', message: 'Chọn mức đóng góp và trụ cột cho dự toán.' };
     }
     for (let stage = 1; stage <= Math.min(throughStage, 2); stage++) {
-        const message = validateApplication(draft, now, stage);
+        const message = validateApplication(draft, now, stage, partial);
         if (message) return { message, stage };
         if (stage === 2 && requireComplete) {
             const issue = staffingIssue(draft, candidates);
@@ -238,8 +306,8 @@ export function applicationPayload(draft) {
         objective: draft.objective.trim(),
         location: draft.venueIds?.length ? '' : draft.location.trim(),
         ...(draft.venueIds?.length && { venueIds: draft.venueIds }),
-        startTimeUtc: activityTimeUtc(draft.startTime),
-        endTimeUtc: activityTimeUtc(draft.endTime),
+        startTimeUtc: draft.startTime ? activityTimeUtc(draft.startTime) : null,
+        endTimeUtc: draft.endTime ? activityTimeUtc(draft.endTime) : null,
         scale: draft.scale,
         ...(draft.fundingEnabled && {
             rawBudget: Number(draft.rawBudget), policyVersion: draft.policyVersion,

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import '../../../components/v2/activity-detail/RawFunding.scss';
+import { EFFORT_TIERS, formatXp } from './activity-application-data';
 
 const pillars = [['Academic', 'Học tập'], ['Research', 'Nghiên cứu'], ['Global', 'Quốc tế'], ['CultureSports', 'Thể thao & văn hóa'], ['Community', 'Cộng đồng'], ['Entrepreneurship', 'Khởi nghiệp']];
 
-export default function FundingPlanFields({ api, draft, change }) {
+export default function FundingPlanFields({ api, draft, change, setDraft, estimate }) {
     const [state, setState] = useState({});
+    const [balance, setBalance] = useState({});
     const [retry, setRetry] = useState(0);
     useEffect(() => {
         let active = true;
@@ -12,28 +14,59 @@ export default function FundingPlanFields({ api, draft, change }) {
         if (draft.fundingEnabled && draft.period) api.request(`/api/v1/semesters/${encodeURIComponent(draft.period.trim())}/approved-experience-policies`)
             .then(data => {
                 if (!Array.isArray(data?.items)) throw new Error('Danh sách chính sách không hợp lệ.');
-                if (active) setState({ data });
+                if (active) {
+                    setState({ data });
+                    if (data.items.length === 1 && draft.automaticFunding)
+                        setDraft(current => current.period === draft.period && !current.policyVersion
+                            ? { ...current, policyVersion: data.items[0].policyVersion }
+                            : current);
+                }
             }).catch(error => { if (active) setState({ error }); });
         return () => { active = false; };
-    }, [api, draft.fundingEnabled, draft.period, retry]);
+    }, [api, draft.period, draft.fundingEnabled, draft.automaticFunding, setDraft, retry]);
+    useEffect(() => {
+        let active = true;
+        setBalance({});
+        if (draft.fundingEnabled && draft.clubId && draft.period) {
+            api.request(`/api/v1/raw-funding/${encodeURIComponent(draft.clubId)}?${new URLSearchParams({ semesterId: draft.period, page: 1 })}`)
+                .then(data => {
+                    if (data?.unit !== 'RAW_POINTS' || !Number.isFinite(data.available))
+                        throw new Error('Không nhận được số dư quỹ hợp lệ.');
+                    if (active) setBalance({ available: data.available });
+                })
+                .catch(error => { if (active) setBalance({ error }); });
+        }
+        return () => { active = false; };
+    }, [api, draft.clubId, draft.period, draft.fundingEnabled, retry]);
+    if (!draft.fundingEnabled) return <p>Hoạt động này không đề xuất quỹ điểm. Vẫn cần có kế hoạch và nhân sự để CTSV xét duyệt.</p>;
+    const selectedPolicy = state.data?.items.find(item => item.policyVersion === draft.policyVersion);
+    const tierOptions = EFFORT_TIERS.map(([id, description, base]) =>
+        <option key={id} value={id}>{id} · {description} · {base} điểm nền</option>);
     return <fieldset className="v2-raw-funding-fields">
-        <legend>Dự toán quỹ điểm thô</legend>
-        <label><span><input type="checkbox" checked={draft.fundingEnabled} onChange={(event) => change('fundingEnabled', event.target.checked)} /> Đề xuất quỹ điểm thô</span></label>
-        {!draft.fundingEnabled ? <p>Hồ sơ sẽ được gửi theo quy trình không chấm XP.</p> : <>
-            <p>CTSV giữ quỹ khi duyệt mở. Điểm chỉ được ghi sau khi báo cáo đóng và toàn bộ kết quả được duyệt.</p>
+        <legend>Điểm trải nghiệm</legend>
+        <p>Chọn mức công sức thực tế. Điểm chỉ được ghi nhận sau khi CTSV duyệt tổng kết và kết quả đóng góp.</p>
         {state.error && <p role="alert">{state.error.message} <button type="button" onClick={() => setRetry(x => x + 1)}>Tải lại chính sách</button></p>}
         {!state.data && !state.error && <p role="status">Đang tải chính sách được duyệt…</p>}
         {state.data?.items.length === 0 && <p>Học kỳ chưa có chính sách có hiệu lực. Liên hệ CTSV trước khi gửi duyệt.</p>}
-        <label>Chính sách có hiệu lực <select name="policyVersion" value={draft.policyVersion ?? ''} onChange={e => change('policyVersion', e.target.value)}>
+        {draft.automaticFunding && state.data?.items.length === 1 && selectedPolicy ? (
+            <p>Chính sách học kỳ: đã áp dụng tự động (duyệt {new Date(selectedPolicy.approvedAt).toLocaleDateString('vi-VN')}).</p>
+        ) : <label>Chính sách tính điểm <select name="policyVersion" value={draft.policyVersion ?? ''} onChange={e => change('policyVersion', e.target.value)}>
             <option value="">Chọn chính sách</option>{state.data?.items.map(x => <option key={x.policyVersion} value={x.policyVersion}>Phê duyệt {new Date(x.approvedAt).toLocaleString('vi-VN')}</option>)}
+            {draft.policyVersion && state.data && !selectedPolicy && <option value={draft.policyVersion}>Phiên bản đã lưu</option>}
+        </select></label>}
+        <label>Mức công sức <select name="fundingTier" value={draft.fundingAttributes?.tier ?? ''} onChange={e => change('fundingAttributes', { ...draft.fundingAttributes, tier: e.target.value })}>
+            <option value="">Chọn mức công sức</option>{tierOptions}
         </select></label>
-        <label>Dự toán điểm thô <input name="rawBudget" type="number" min="0.0001" step="0.0001" max="1000000000" value={draft.rawBudget ?? ''} onChange={e => change('rawBudget', e.target.value)} /></label>
-        <label>Mức độ đóng góp <select name="fundingTier" value={draft.fundingAttributes?.tier ?? ''} onChange={e => change('fundingAttributes', { ...draft.fundingAttributes, tier: e.target.value })}>
-            <option value="">Chọn mức T</option>{['T1', 'T2', 'T3', 'T4', 'T5'].map(x => <option key={x} value={x}>{x}</option>)}
-        </select></label>
+        {draft.automaticFunding ? <p>Trụ cột XP: <strong>{pillars.find(([key]) => key === draft.activityType)?.[1] ?? 'Chọn ở bước thông tin'}</strong> (theo loại hoạt động).</p> :
         <label>Trụ cột chính <select name="fundingPillar" value={draft.fundingAttributes?.pillarWeights?.[0]?.pillar ?? ''} onChange={e => change('fundingAttributes', { ...draft.fundingAttributes, pillarWeights: e.target.value ? [{ pillar: e.target.value, weight: 1 }] : [] })}>
             <option value="">Chọn trụ cột</option>{pillars.map(([value, label]) => <option key={value} value={value}>{label} · 100%</option>)}
-        </select></label>
-        </>}
+        </select></label>}
+        {draft.automaticFunding ? <dl>
+            <div><dt>Quỹ đề xuất</dt><dd>{draft.rawBudget !== '' && Number.isFinite(estimate.rawXp) ? `${formatXp(draft.rawBudget)} điểm thô` : 'Chưa xác định'}</dd></div>
+            <div><dt>Quỹ khả dụng</dt><dd>{Number.isFinite(balance.available) ? `${formatXp(balance.available)} điểm thô` : 'Chưa tải được'}</dd></div>
+            {Number.isFinite(balance.available) && draft.rawBudget !== '' && <div><dt>Còn lại nếu được duyệt</dt><dd>{formatXp(balance.available - draft.rawBudget)} điểm thô</dd></div>}
+        </dl> : <label>Dự toán điểm thô <input name="rawBudget" type="number" min="0.0001" step="0.0001" max="1000000000" value={draft.rawBudget ?? ''} onChange={e => change('rawBudget', e.target.value)} /></label>}
+        {balance.error && <p role="status">Chưa kiểm tra được số dư quỹ. <button type="button" onClick={() => setRetry(x => x + 1)}>Thử lại</button></p>}
+        {Number.isFinite(balance.available) && Number(draft.rawBudget) > balance.available && <p role="alert">Dự toán vượt số dư quỹ. Điều chỉnh kế hoạch hoặc liên hệ CTSV trước khi gửi.</p>}
     </fieldset>;
 }
