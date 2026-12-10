@@ -29,6 +29,7 @@ function useImagePreview(file, savedUrl) {
 export default function ClubPageTab({ manager = false, workspace }) {
     const clubId = workspace?.clubId;
     const { api, user, clubAccess } = useAuth();
+    const sessionKey = user?.id || user?.email || 'anonymous';
     const { semester } = useWorkspaceSemester();
     const [clubRecord, setClub] = useState(null);
     const club = useEntityMedia('club', clubRecord);

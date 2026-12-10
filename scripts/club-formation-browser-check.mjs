@@ -143,6 +143,7 @@ try {
                 }
                 if (path === '/api/clubs/emergency-nominations/me') return send({ items: [], total: 0 });
                 if (path === '/api/clubs/1') return send(club);
+                if (path === '/api/activities/editorial/club/1') return send({ body: null, version: null, files: [], canEdit: true });
                 if (path === '/api/clubs/categories') return send([{ code: 'TECHNOLOGY', name: 'Công nghệ' }]);
                 throw new Error('Unexpected read ' + path);
             }
@@ -314,8 +315,12 @@ try {
         assert.equal(patches, 1);
         await page.reload();
         await page.getByRole('button', { name: 'Mở workspace đã duyệt', exact: true }).click();
+        const preview = page.getByRole('article', { name: 'Xem trước trang CLB' });
+        await preview.getByRole('button', { name: 'Chỉnh sửa nội dung', exact: true }).waitFor();
+        await preview.getByRole('tab', { name: 'Tham gia CLB', exact: true }).click();
         await page.getByText('Open to students who can attend weekly.', { exact: true }).waitFor();
-        await page.getByText('Respect other members.\nRecord attendance honestly.', { exact: true }).waitFor();
+        await preview.getByRole('tab', { name: 'Nội quy', exact: true }).click();
+        await page.getByText('Respect other members. Record attendance honestly.', { exact: true }).waitFor();
         await page.getByText('Thông tin phục vụ vận hành CLB', { exact: true }).click();
         await page.getByText('Thiết bị cần thiết: Microphones', { exact: true }).waitFor();
         await page.screenshot({ path: 'TestResults/formation/workspace-' + width + '.png', fullPage: true });
