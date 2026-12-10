@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../../context/AuthContext';
 import { ThemeProvider } from '../../context/ThemeContext';
@@ -29,6 +30,8 @@ import GuidedHelp from '../../components/guided-help/GuidedHelp';
 import { clubGuidePlan } from '../../components/guided-help/guide-plans';
 import { campusLabel } from './profile-options';
 import usePublicGuide from '../../components/guided-help/usePublicGuide';
+import HelpChat, { HelpChatLauncher } from '../../components/help-chat/HelpChat';
+import { askClubHelp, resolveClubHelpTarget } from '../../components/help-chat/help-targets';
 import { isAffairsViewer } from './affairs-access';
 import DiscoveryCaptureProvider from './DiscoveryCaptureProvider';
 import { SharedActivityRoute, SharedCheckInRoute, SharedClubRoute } from './ShareEntryRoutes';
@@ -47,11 +50,19 @@ function StudentQuestsPage({ api, sessionKey }) {
     </div>;
 }
 
+const helpChatEnabled = import.meta.env.VITE_HELP_CHAT_ENABLED === 'true';
+
 function AuthenticatedV2App() {
     const { user, clubAccess, api } = useAuth();
     const location = useLocation();
     const sessionKey = user?.id || user?.email || 'anonymous';
     const publicGuide = usePublicGuide(sessionKey, !isAffairsViewer(user));
+    const [helpScope, setHelpScope] = useState(null);
+    const currentHelpScope = JSON.stringify([sessionKey, location.key]);
+    const chatOpen = helpScope === currentHelpScope;
+    useEffect(() => setHelpScope(null), [currentHelpScope]);
+    const openHelp = () => setHelpScope(currentHelpScope);
+    const closeHelp = () => setHelpScope(null);
     const { profileImages, profileResult } = usePersonalMedia();
 
     const workspace = location.pathname.startsWith('/my-clubs/') || /^\/ctsv\/clubs\/[^/]+\/workspace(?:\/|$)/.test(location.pathname);
@@ -66,7 +77,7 @@ function AuthenticatedV2App() {
                     Đến nội dung chính
                 </a>
                 {!workspace && (
-                    <LeftRail user={user} profile={profileResult.data?.profile} avatarUrl={profileImages.images.avatar} api={api} onStartGuide={publicGuide.start} />
+                    <LeftRail user={user} profile={profileResult.data?.profile} avatarUrl={profileImages.images.avatar} api={api} onStartGuide={helpChatEnabled ? openHelp : publicGuide.start} />
                 )}
                 <main id="v2-main" className="v2-main">
                     <Routes>
@@ -126,7 +137,11 @@ function AuthenticatedV2App() {
                     </Routes>
                 </main>
                 {!workspace && <Footer />}
-                {workspace && <GuidedHelp plan={clubGuidePlan(location.pathname)} routeKey={location.pathname + location.search} accountKey={sessionKey} />}
+                {workspace && (helpChatEnabled ? <HelpChatLauncher onClick={openHelp} />
+                    : <GuidedHelp plan={clubGuidePlan(location.pathname)} routeKey={location.pathname + location.search} accountKey={sessionKey} />)}
+                {helpChatEnabled && chatOpen && <HelpChat key={currentHelpScope} close={closeHelp}
+                    ask={(question, signal) => askClubHelp(api, location, question, signal)}
+                    resolveTarget={(button) => resolveClubHelpTarget(api, location, button)} />}
                 {publicGuide.notice && <p className="web-guide-notice web-guide-public-notice" role="status">{publicGuide.notice}</p>}
             </div>
         </PinnedClubsProvider>
