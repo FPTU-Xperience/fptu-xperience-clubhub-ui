@@ -242,7 +242,7 @@ try {
     assert.ok(readOnly.includes(club.name));
     assert.ok(!readOnly.includes('club-page-edit-button') && !readOnly.includes('club-page-change-'),
         'read-only preview must not expose editing controls');
-    assert.equal((readOnly.match(/role="tab"/g) || []).length, 8);
+    assert.equal((readOnly.match(/role="tab"/g) || []).length, 6);
     const manager = render(Preview, { club, manager: true, onEdit: noop });
     assert.equal((manager.match(/class="club-page-(?:edit-button|change-logo|change-cover)"/g) || []).length,
         3, 'one information edit and two image edits');

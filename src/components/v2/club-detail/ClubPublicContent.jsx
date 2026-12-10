@@ -1,13 +1,13 @@
 import { useId, useRef, useState } from 'react';
 import {
     ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Globe, LayoutGrid, Mail, MapPin,
-    FileText, Image, MessageCircle, Phone, ShieldCheck, UserPlus, Users,
+    MessageCircle, Phone, ShieldCheck, UserPlus, Users,
 } from 'lucide-react';
 import { DiscoveryTagList } from '../DiscoveryTagFields';
 import { campusLabel } from '../../../pages/v2/profile-options';
 import { STUDY_DAYS } from '../../../pages/v2/study-schedule-data';
 import DetailTabBar from '../common/DetailTabBar';
-import { EditorialBody, EditorialEditor, EditorialGallery, useEditorialContent } from '../common/EditorialContent';
+import { EditorialBody, EditorialEditor, useEditorialContent } from '../common/EditorialContent';
 import ClubPublicActivities from './ClubPublicActivities';
 import './ClubPublicContent.scss';
 
@@ -15,8 +15,6 @@ const TABS = [
     { id: 'overview', label: 'Tổng quan', icon: LayoutGrid },
     { id: 'about', label: 'Giới thiệu', icon: BookOpen },
     { id: 'activities', label: 'Hoạt động', icon: CalendarDays },
-    { id: 'media', label: 'Media', icon: Image },
-    { id: 'documents', label: 'Tài liệu', icon: FileText },
     { id: 'membership', label: 'Tham gia CLB', icon: UserPlus },
     { id: 'rules', label: 'Nội quy', icon: ShieldCheck },
     { id: 'contact', label: 'Liên hệ', icon: Mail },
@@ -70,11 +68,12 @@ function excerpt(value) {
     return `${text.slice(0, boundary > 110 ? boundary : 150)}…`;
 }
 
-function AboutPanel({ club, overview, onOpen, editorial, onEdit }) {
+function AboutPanel({ club, overview, onOpen, editorial, onEditDescription, onEditAdditional }) {
     return (
         <Panel title="Giới thiệu CLB" icon={BookOpen} className={overview ? 'club-public-intro' : ''}>
             <EditorialBody editorial={editorial} fallback={club.description?.trim() || missingDescription} fallbackClass="club-public-prose" />
-            {onEdit && <DetailButton onClick={onEdit}>Chỉnh sửa nội dung</DetailButton>}
+            {onEditDescription && <DetailButton onClick={onEditDescription}>Chỉnh sửa giới thiệu</DetailButton>}
+            {onEditAdditional && <DetailButton onClick={onEditAdditional}>Chỉnh sửa nội dung bổ sung</DetailButton>}
             {club.discoveryTags?.length > 0 && (
                 <section className="club-public-topics" aria-label="Chủ đề">
                     <h3>Chủ đề</h3>
@@ -199,12 +198,12 @@ function PlansPanel({ club }) {
     );
 }
 
-function Overview({ club, activities, select, editorial, onEdit }) {
+function Overview({ club, activities, select, editorial }) {
     const hasPlans = Boolean(club.majorEvents?.trim());
     return (
         <div className="club-public-stack club-public-overview">
             <div className="club-public-overview-lead">
-                <AboutPanel club={club} overview onOpen={() => select('about')} editorial={editorial} onEdit={onEdit} />
+                <AboutPanel club={club} overview onOpen={() => select('about')} editorial={editorial} />
                 <SchedulePanel club={club} onOpen={() => select('activities')} />
             </div>
             {(activities || hasPlans) && (
@@ -237,12 +236,15 @@ function Overview({ club, activities, select, editorial, onEdit }) {
     );
 }
 
-export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable }) {
+export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription }) {
     const uid = useId();
     const [previewTab, setPreviewTab] = useState('overview');
     const [editing, setEditing] = useState(false);
-    const editorial = useEditorialContent(api, 'club', club.id, sessionKey);
-    const edit = editable && editorial.data?.canEdit ? () => setEditing(true) : undefined;
+    const publicEditorial = useEditorialContent(editorialState ? null : api, 'club', club.id, sessionKey);
+    const source = editorialState ?? publicEditorial;
+    const editorial = pendingDescriptionFiles?.length ? { ...source,
+        descriptionFiles: [...pendingDescriptionFiles, ...source.descriptionFiles] } : source;
+    const editAdditional = editable && editorial.data?.canEdit && editorial.data.body ? () => setEditing(true) : undefined;
     const active = TABS.find(({ id }) => id === (selectedTab ?? previewTab))?.id ?? 'overview';
     const tabs = useRef({});
     const select = onTabChange ?? setPreviewTab;
@@ -264,10 +266,11 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
     };
 
     const panels = {
-        overview: <Overview club={club} activities={activities} select={focusTab} editorial={editorial} onEdit={edit} />,
+        overview: <Overview club={club} activities={activities} select={focusTab} editorial={editorial} />,
         about: (
             <div className="club-public-columns">
-                <AboutPanel club={club} editorial={editorial} onEdit={edit} />
+                <AboutPanel club={club} editorial={editorial}
+                    onEditDescription={onEditDescription} onEditAdditional={editAdditional} />
                 <LeadersPanel leaders={club.publicLeaders} />
             </div>
         ),
@@ -284,8 +287,6 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
                 <SchedulePanel club={club} />
             </div>
         ),
-        media: <Panel title="Media" icon={Image}><EditorialGallery editorial={editorial} kind="MEDIA" /></Panel>,
-        documents: <Panel title="Tài liệu" icon={FileText}><EditorialGallery editorial={editorial} kind="DOCUMENT" /></Panel>,
         membership: <MembershipPanel club={club} action={membershipAction} />,
         rules: (
             <Panel title="Nội quy câu lạc bộ" icon={ShieldCheck} className="club-public-reading">
@@ -325,7 +326,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
                     {active === id && panels[id]}
                 </div>
             ))}
-            {editing && edit && <EditorialEditor editorial={editorial} fallback={club.description} onClose={() => setEditing(false)} />}
+            {editing && editAdditional && <EditorialEditor editorial={editorial} fallback={club.description} onClose={() => setEditing(false)} />}
         </div>
     );
 }

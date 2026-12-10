@@ -298,7 +298,11 @@ try {
         await page.getByRole('link', { name: 'Vào Club Workspace', exact: true }).waitFor();
         await page.getByRole('button', { name: 'Mở workspace đã duyệt', exact: true }).click();
         await page.getByRole('button', { name: 'Chỉnh sửa thông tin CLB', exact: true }).click();
-        await page.getByRole('tab', { name: 'Thông tin bổ sung', exact: true }).click();
+        const infoEditor = page.getByRole('dialog', { name: 'Chỉnh sửa thông tin CLB' });
+        assert.equal(await infoEditor.getByRole('tab', { name: 'Giới thiệu', exact: true }).getAttribute('aria-selected'), 'true');
+        const introduction = infoEditor.getByRole('textbox', { name: 'Giới thiệu CLB', exact: true });
+        assert.equal(await introduction.getAttribute('contenteditable'), 'true');
+        await infoEditor.getByRole('tab', { name: 'Thông tin bổ sung', exact: true }).click();
         for (const [label, value] of [
             ['Địa điểm sinh hoạt', 'Campus Hall'],
             ['Sự kiện lớn dự kiến', 'Annual festival'],
@@ -316,7 +320,15 @@ try {
         await page.reload();
         await page.getByRole('button', { name: 'Mở workspace đã duyệt', exact: true }).click();
         const preview = page.getByRole('article', { name: 'Xem trước trang CLB' });
-        await preview.getByRole('button', { name: 'Chỉnh sửa nội dung', exact: true }).waitFor();
+        await preview.getByRole('tab', { name: 'Giới thiệu', exact: true }).click();
+        await preview.getByRole('button', { name: 'Chỉnh sửa giới thiệu', exact: true }).click();
+        const aboutEditor = page.getByRole('dialog', { name: 'Chỉnh sửa thông tin CLB' });
+        const aboutTab = aboutEditor.getByRole('tab', { name: 'Giới thiệu', exact: true });
+        assert.equal(await aboutTab.getAttribute('aria-selected'), 'true');
+        const aboutField = aboutEditor.getByRole('textbox', { name: 'Giới thiệu CLB', exact: true });
+        assert.equal(await aboutField.getAttribute('contenteditable'), 'true');
+        await aboutEditor.getByRole('button', { name: 'Thêm liên kết', exact: true }).waitFor();
+        await aboutEditor.getByRole('button', { name: 'Hủy', exact: true }).click();
         await preview.getByRole('tab', { name: 'Tham gia CLB', exact: true }).click();
         await page.getByText('Open to students who can attend weekly.', { exact: true }).waitFor();
         await preview.getByRole('tab', { name: 'Nội quy', exact: true }).click();

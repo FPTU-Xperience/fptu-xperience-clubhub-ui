@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import RichDescriptionField from '../../../../../components/v2/common/RichDescriptionField';
 import { Eye } from 'lucide-react';
 import V2Modal from '../../../../../components/v2/common/modal/V2Modal';
 import { CLUB_PAGE_FIELDS as fields, CLUB_PAGE_TABS as tabs } from './club-page-fields';
@@ -6,7 +7,7 @@ import ClubScheduleEditor from './ClubScheduleEditor';
 import { useWorkspaceSemester } from '../../WorkspaceSemesterContext';
 import { persistedClubScheduleLabel } from './club-schedule-data';
 
-export default function ClubPageInfoModal({ club: sourceClub, saving, error, onClose, onPreview, api }) {
+export default function ClubPageInfoModal({ club: sourceClub, saving, error, onClose, onPreview, api, descriptionDraft, editorial }) {
     const { semester } = useWorkspaceSemester();
     const club = {
         ...sourceClub,
@@ -34,7 +35,7 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
     const [draft, setDraft] = useState(() =>
         Object.fromEntries(fields.map(({ name }) => [name, String(club[name] ?? '')])),
     );
-    const [activeTab, setActiveTab] = useState(tabs[0].id);
+    const [activeTab, setActiveTab] = useState('description');
     const [validation, setValidation] = useState('');
     const controls = useRef({});
     const tabButtons = useRef({});
@@ -43,7 +44,7 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
         setActiveTab(tabs.find((tab) => tab.fields.includes(name)).id);
         requestAnimationFrame(() => {
             controls.current[name]?.focus();
-            controls.current[name]?.reportValidity();
+            controls.current[name]?.reportValidity?.();
         });
     };
     const submit = (event) => {
@@ -55,7 +56,13 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
             revealInvalid('name');
             return;
         }
-        const invalid = fields.find(({ name }) => !controls.current[name]?.checkValidity());
+        const descriptionLimit = fields.find(({ name }) => name === 'description').maxLength;
+        if (values.description.length > descriptionLimit) {
+            setValidation(`Mô tả CLB vượt giới hạn lưu trữ ${descriptionLimit.toLocaleString('vi-VN')} ký tự.`);
+            revealInvalid('description');
+            return;
+        }
+        const invalid = fields.find(({ name }) => name !== 'description' && !controls.current[name]?.checkValidity());
         if (invalid) {
             revealInvalid(invalid.name);
             return;
@@ -119,6 +126,18 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
                                     .map(({ name, label, options, multiline, hint, ...constraints }) => {
                                         if (name === 'category' && api)
                                             options = categories || { [draft.category]: draft.category };
+                                        if (name === 'description') return (
+                                            <div className="is-wide" key={name} ref={(node) => {
+                                                controls.current[name] = node?.querySelector('[role="textbox"]');
+                                            }}>
+                                                <RichDescriptionField id="club-page-description" name="description" label={label} value={draft.description}
+                                                    maxLength={constraints.maxLength} disabled={saving} draft={descriptionDraft} editorial={editorial}
+                                                    onChange={(value) => {
+                                                        setDraft((current) => ({ ...current, description: value }));
+                                                        setValidation('');
+                                                    }} />
+                                            </div>
+                                        );
                                         if (name === 'scheduleLabel')
                                             return (
                                                 <div className="is-wide" key={name}>
@@ -172,8 +191,7 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
                                                         rows={
                                                             name === 'rules'
                                                                 ? 12
-                                                                : name === 'description' ||
-                                                                    name === 'membershipRequirements'
+                                                                : name === 'membershipRequirements'
                                                                   ? 6
                                                                   : 3
                                                         }

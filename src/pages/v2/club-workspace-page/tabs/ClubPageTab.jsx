@@ -10,6 +10,8 @@ import './ClubPageTab.scss';
 import { useEntityMedia } from '../../../../components/media/EntityMediaContext';
 import { subscribePublicMediaSaved } from '../../../../services/public-media-sync';
 import { clubSchedulePayload } from './club-page/club-schedule-data';
+import { useEditorialContent } from '../../../../components/v2/common/EditorialContent';
+import { saveDescriptionFiles, useDescriptionDraft } from '../../../../components/v2/common/description-attachments';
 import { DiscoveryTagEditor } from '../../../../components/v2/DiscoveryTagFields';
 
 function useImagePreview(file, savedUrl) {
@@ -30,6 +32,8 @@ export default function ClubPageTab({ manager = false, workspace }) {
     const clubId = workspace?.clubId;
     const { api, user, clubAccess } = useAuth();
     const sessionKey = user?.id || user?.email || 'anonymous';
+    const editorial = useEditorialContent(api, 'club', clubId, sessionKey);
+    const descriptionDraft = useDescriptionDraft(`clubhub-description:${sessionKey}:club:${clubId}`);
     const { semester } = useWorkspaceSemester();
     const [clubRecord, setClub] = useState(null);
     const club = useEntityMedia('club', clubRecord);
@@ -165,7 +169,7 @@ export default function ClubPageTab({ manager = false, workspace }) {
         setNotice('');
     };
     const saveInfo = async () => {
-        if (!canText || saving || !club || !profileDraft) return;
+        if (!canText || saving || !club || !profileDraft || !descriptionDraft.ready) return;
         const fields = profileDraft;
         const version = requestVersion.current;
         setSaving(true);
@@ -178,10 +182,16 @@ export default function ClubPageTab({ manager = false, workspace }) {
                 payload.schedule = clubSchedulePayload(fields.scheduleLabel, semester);
                 delete payload.scheduleLabel;
             }
+            if (Object.hasOwn(fields, 'description')) {
+                const savedFiles = await saveDescriptionFiles(api, 'club', clubId, fields.description, descriptionDraft.pending);
+                if (version !== requestVersion.current) return;
+                if (savedFiles) editorial.update(savedFiles);
+            }
             const updated = await api.updateClubPublicProfile(clubId, payload);
             if (version !== requestVersion.current) return;
             setClub((current) => ({ ...current, ...fields, ...(updated || {}) }));
             setProfileDraft(null);
+            if (Object.hasOwn(fields, 'description')) await descriptionDraft.finish();
             setNotice('Đã cập nhật thông tin trang CLB.');
         } catch (issue) {
             if (version !== requestVersion.current) return;
@@ -231,6 +241,8 @@ export default function ClubPageTab({ manager = false, workspace }) {
                 <ClubPagePreview
                     api={api}
                     sessionKey={sessionKey}
+                    editorial={editorial}
+                    pendingDescriptionFiles={profileDraft ? descriptionDraft.pending : undefined}
                     club={{ ...previewClub, name: previewClub.name || workspace?.name }}
                     logo={logo}
                     cover={cover}
@@ -310,6 +322,8 @@ export default function ClubPageTab({ manager = false, workspace }) {
                     error={modalError}
                     onClose={closeEditor}
                     onPreview={previewInfo}
+                    descriptionDraft={descriptionDraft}
+                    editorial={editorial}
                 />
             )}
         </section>
