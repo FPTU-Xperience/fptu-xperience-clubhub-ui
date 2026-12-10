@@ -191,11 +191,12 @@ async function checkDiscovery(page, errors) {
     await page.getByRole('heading', { name: club.name }).waitFor();
     assert.deepEqual(await page.locator('.v2-club-grid h3').allTextContents(), [untaggedClub.name, club.name]);
     await page.getByRole('link', { name: `Khám phá ${club.name}` }).click();
+    const topics = page.getByRole('region', { name: 'Chủ đề', exact: true });
     for (const { label } of club.discoveryTags)
-        await tagSection.getByText(label, { exact: true }).waitFor();
+        await topics.getByText(label, { exact: true }).waitFor();
     await page.goto(`${base}/v2/clubs/${untaggedClub.code}`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: untaggedClub.name }).waitFor();
-    assert.equal(await tagSection.count(), 0);
+    assert.equal(await topics.count(), 0);
     await page.setViewportSize({ width: 390, height: 844 });
     const headingStyles = [];
     for (const path of ['clubs', 'activities']) {
