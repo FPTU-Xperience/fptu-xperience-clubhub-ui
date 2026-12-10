@@ -3,6 +3,8 @@ import test from 'node:test';
 import {
     campusAttendanceLocations,
     googleAttendanceMapUrl,
+    googleMapsShortLink,
+    loadAttendanceCampuses,
     parseGoogleMapsCoordinates,
 } from './attendance-location.js';
 
@@ -40,7 +42,7 @@ test('rejects unusable coordinates and links without an exact Google Maps locati
 test('opens Google Maps at each campus coordinate or searches for the entered venue', () => {
     assert.deepEqual(
         campusAttendanceLocations.map(({ id }) => id),
-        ['hcm', 'hn', 'dn'],
+        ['hcm', 'han', 'dan'],
     );
     for (const { latitude, longitude } of campusAttendanceLocations) {
         const url = new URL(googleAttendanceMapUrl({ latitude, longitude }, 'Other location'));
@@ -50,4 +52,26 @@ test('opens Google Maps at each campus coordinate or searches for the entered ve
     }
     const url = new URL(googleAttendanceMapUrl(null, ' Hội trường A '));
     assert.equal(url.searchParams.get('query'), 'Hội trường A');
+});
+
+test('adds and overrides campus presets from deploy configuration', () => {
+    const configured = loadAttendanceCampuses(
+        JSON.stringify([
+            { campusCode: 'can', label: 'Campus bổ sung', latitude: 10, longitude: 105 },
+            { campusCode: 'HAN', label: 'Hà Nội', latitude: 21, longitude: 105 },
+            { campusCode: 'invalid', label: 'Vị trí sai', latitude: 100, longitude: 105 },
+        ]),
+    );
+    assert.equal(configured.length, 4);
+    assert.equal(configured.find(({ campusCode }) => campusCode === 'HAN').latitude, 21);
+    assert.equal(configured.find(({ campusCode }) => campusCode === 'CAN').label, 'Campus bổ sung');
+    assert.deepEqual(loadAttendanceCampuses('invalid JSON'), campusAttendanceLocations);
+});
+
+test('recognizes only HTTPS Google Maps short links for opening directly', () => {
+    assert.equal(googleMapsShortLink('https://maps.app.goo.gl/example'), 'https://maps.app.goo.gl/example');
+    assert.equal(googleMapsShortLink('https://goo.gl/maps/example'), 'https://goo.gl/maps/example');
+    assert.equal(googleMapsShortLink('https://maps.app.goo.gl.example.org/example'), null);
+    assert.equal(googleMapsShortLink('https://goo.gl/example'), null);
+    assert.equal(googleMapsShortLink('http://maps.app.goo.gl/example'), null);
 });

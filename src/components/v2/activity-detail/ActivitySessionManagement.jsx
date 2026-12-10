@@ -19,7 +19,7 @@ import { formatAttendanceStatus } from '../../../locales/vi';
 import OrganizerAttendanceCode from './OrganizerAttendanceCode';
 import './ActivitySessions.scss';
 
-function SessionForm({ activity, session, busy, error, onSave }) {
+function SessionForm({ activity, session, campusCode, busy, error, onSave }) {
     const policy = session?.attendancePolicy;
     const [draft, setDraft] = useState(() => ({
         startAt: localSessionDate(session?.startTime || activity.startTime),
@@ -94,6 +94,8 @@ function SessionForm({ activity, session, busy, error, onSave }) {
                         <AttendanceLocationPicker
                             latitude={draft.latitude}
                             longitude={draft.longitude}
+                            radiusMeters={draft.radiusMeters}
+                            campusCode={campusCode}
                             location={draft.location}
                             onPick={pickCoordinates}
                         />
@@ -587,6 +589,7 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                 >
                     <SessionForm
                         activity={activity}
+                        campusCode={activity.organizerCampusCode ?? activity.campusCode ?? user?.campusCode}
                         session={editing.id ? editing : null}
                         busy={busy}
                         error={error}

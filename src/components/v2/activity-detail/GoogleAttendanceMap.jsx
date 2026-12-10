@@ -11,14 +11,29 @@ async function loadMaps(apiKey) {
     return importLibrary('maps');
 }
 
-export default function GoogleAttendanceMap({ apiKey, center, coordinates, onPick }) {
+function updateMap({ map, marker, geofence }, { focus, point, zoom, radius }) {
+    if (point) marker.setCenter(point);
+    marker.setMap(point ? map : null);
+    if (point && radius > 0) {
+        geofence.setCenter(point);
+        geofence.setRadius(radius);
+        geofence.setMap(map);
+        map.fitBounds(geofence.getBounds(), 24);
+    } else {
+        geofence.setMap(null);
+        map.setCenter(focus);
+        map.setZoom(zoom);
+    }
+}
+
+export default function GoogleAttendanceMap({ apiKey, center, coordinates, radiusMeters, onPick }) {
     const canvasRef = useRef(null);
     const instance = useRef(null);
     const selection = useRef(null);
     const pick = useRef(onPick);
     const [status, setStatus] = useState('loading');
     const { latitude, longitude } = coordinates ?? {};
-    const { latitude: centerLatitude, longitude: centerLongitude } = center;
+    const { latitude: centerLatitude, longitude: centerLongitude } = center ?? {};
 
     useEffect(() => {
         pick.current = onPick;
@@ -27,15 +42,15 @@ export default function GoogleAttendanceMap({ apiKey, center, coordinates, onPic
     useEffect(() => {
         const point =
             Number.isFinite(latitude) && Number.isFinite(longitude) ? { lat: latitude, lng: longitude } : null;
-        const focus = point ?? { lat: centerLatitude, lng: centerLongitude };
-        selection.current = { focus, point };
-        if (!instance.current) return;
-
-        const { map, marker } = instance.current;
-        map.setCenter(focus);
-        if (point) marker.setCenter(point);
-        marker.setMap(point ? map : null);
-    }, [centerLatitude, centerLongitude, latitude, longitude]);
+        const campus = Number.isFinite(centerLatitude) && Number.isFinite(centerLongitude);
+        selection.current = {
+            focus: point ?? (campus ? { lat: centerLatitude, lng: centerLongitude } : { lat: 16, lng: 106 }),
+            zoom: point || campus ? 18 : 5,
+            point,
+            radius: Number.isFinite(radiusMeters) && radiusMeters > 0 ? radiusMeters : 0,
+        };
+        if (instance.current) updateMap(instance.current, selection.current);
+    }, [centerLatitude, centerLongitude, latitude, longitude, radiusMeters]);
 
     useEffect(() => {
         if (!apiKey) return undefined;
@@ -45,6 +60,7 @@ export default function GoogleAttendanceMap({ apiKey, center, coordinates, onPic
         let alive = true;
         let failed = false;
         let clickListener;
+        let tilesListener;
 
         function showError() {
             failed = true;
@@ -62,10 +78,10 @@ export default function GoogleAttendanceMap({ apiKey, center, coordinates, onPic
             .then(({ Map, Circle }) => {
                 if (!alive || failed) return;
 
-                const { focus, point } = selection.current;
+                const { focus, zoom } = selection.current;
                 const map = new Map(canvas, {
                     center: focus,
-                    zoom: 18,
+                    zoom,
                     draggableCursor: 'crosshair',
                     gestureHandling: 'cooperative',
                     clickableIcons: false,
@@ -80,22 +96,31 @@ export default function GoogleAttendanceMap({ apiKey, center, coordinates, onPic
                     strokeColor: '#ffffff',
                     strokeWeight: 2,
                 });
-                instance.current = { map, marker };
-                if (point) {
-                    marker.setCenter(point);
-                    marker.setMap(map);
-                }
+                const geofence = new Circle({
+                    clickable: false,
+                    fillColor: '#2563eb',
+                    fillOpacity: 0.18,
+                    strokeColor: '#1d4ed8',
+                    strokeWeight: 2,
+                });
+                instance.current = { map, marker, geofence };
+                tilesListener = map.addListener('tilesloaded', () => {
+                    tilesListener.remove();
+                    if (alive && !failed) setStatus('ready');
+                });
+                updateMap(instance.current, selection.current);
                 clickListener = map.addListener('click', ({ latLng }) => {
                     if (latLng) pick.current({ latitude: latLng.lat(), longitude: latLng.lng() });
                 });
-                if (!failed) setStatus('ready');
             })
             .catch(showError);
 
         return () => {
             alive = false;
             clickListener?.remove();
+            tilesListener?.remove();
             instance.current?.marker.setMap(null);
+            instance.current?.geofence.setMap(null);
             instance.current = null;
             canvas.replaceChildren();
             if (window.gm_authFailure === handleAuthFailure) window.gm_authFailure = previousAuthFailure;
@@ -118,6 +143,9 @@ export default function GoogleAttendanceMap({ apiKey, center, coordinates, onPic
                 )
             )}
             <div className="v2-attendance-google-map__canvas" ref={canvasRef} hidden={unavailable} />
+            {status === 'ready' && coordinates && Number.isFinite(radiusMeters) && radiusMeters > 0 && (
+                <p>Bán kính điểm danh {radiusMeters} m</p>
+            )}
         </section>
     );
 }

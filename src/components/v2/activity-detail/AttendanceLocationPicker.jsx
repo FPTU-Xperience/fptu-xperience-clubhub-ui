@@ -1,22 +1,25 @@
 import { lazy, Suspense, useId, useState } from 'react';
 import {
-    campusAttendanceLocations,
     googleAttendanceMapUrl,
+    googleMapsShortLink,
+    loadAttendanceCampuses,
     parseGoogleMapsCoordinates,
     readAttendanceCoordinates,
 } from '../../../services/attendance-location';
 
 const GoogleAttendanceMap = lazy(() => import('./GoogleAttendanceMap'));
 const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim();
-const initialMapCenter = campusAttendanceLocations.find(({ id }) => id === 'hn');
+const campusAttendanceLocations = loadAttendanceCampuses(import.meta.env.VITE_ATTENDANCE_CAMPUSES);
 
-export default function AttendanceLocationPicker({ latitude, longitude, location, onPick }) {
+export default function AttendanceLocationPicker({ latitude, longitude, radiusMeters, campusCode, location, onPick }) {
     const [showMap, setShowMap] = useState(false);
     const [input, setInput] = useState('');
     const [invalidInput, setInvalidInput] = useState(false);
     const campusId = useId();
     const helpId = useId();
     const coordinates = readAttendanceCoordinates(latitude, longitude);
+    const preferredCampus = campusAttendanceLocations.find((option) => option.campusCode === campusCode?.toUpperCase());
+    const shortLink = googleMapsShortLink(input);
     const campus = campusAttendanceLocations.find(
         (option) => option.latitude === coordinates?.latitude && option.longitude === coordinates?.longitude,
     );
@@ -76,8 +79,9 @@ export default function AttendanceLocationPicker({ latitude, longitude, location
                 <Suspense fallback={<p role="status">Đang tải bản đồ…</p>}>
                     <GoogleAttendanceMap
                         apiKey={mapsApiKey}
-                        center={initialMapCenter}
+                        center={preferredCampus}
                         coordinates={coordinates}
+                        radiusMeters={Number(radiusMeters)}
                         onPick={onPick}
                     />
                 </Suspense>
@@ -94,21 +98,29 @@ export default function AttendanceLocationPicker({ latitude, longitude, location
                         onKeyDown={(event) => {
                             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                                 event.preventDefault();
-                                if (input.trim()) applyCoordinates();
+                                if (input.trim() && !shortLink) applyCoordinates();
                             }
                         }}
                         aria-invalid={invalidInput}
                         aria-describedby={helpId}
                     />
                 </label>
-                <button type="button" className="v2-button" disabled={!input.trim()} onClick={applyCoordinates}>
-                    Áp dụng
-                </button>
+                {shortLink ? (
+                    <a className="v2-button" href={shortLink} target="_blank" rel="noopener noreferrer">
+                        Mở liên kết rút gọn
+                    </a>
+                ) : (
+                    <button type="button" className="v2-button" disabled={!input.trim()} onClick={applyCoordinates}>
+                        Áp dụng
+                    </button>
+                )}
             </div>
             <p id={helpId} role={invalidInput ? 'alert' : undefined}>
-                {invalidInput
-                    ? 'Hãy dán cặp vĩ độ, kinh độ hợp lệ hoặc liên kết Google Maps có tọa độ ghim.'
-                    : 'Nhấp chuột phải vào vị trí trên Google Maps, sao chép tọa độ rồi dán vào ô trên.'}
+                {shortLink
+                    ? 'Mở liên kết, sao chép tọa độ của ghim rồi dán vào ô trên.'
+                    : invalidInput
+                      ? 'Hãy dán cặp vĩ độ, kinh độ hợp lệ hoặc liên kết Google Maps có tọa độ ghim.'
+                      : 'Nhấp chuột phải vào vị trí trên Google Maps, sao chép tọa độ rồi dán vào ô trên.'}
             </p>
         </div>
     );

@@ -30,6 +30,19 @@ jobs:
             - name: Install browser validation dependencies
               run: |
                   npx --no-install playwright install --with-deps chromium
+
+            - name: Validate attendance and Google Maps in browser
+              run: node scripts/attendance-browser-check.mjs
+              env:
+                  VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.CLUBHUB_GOOGLE_MAPS_TEST_API_KEY }}
+
+            - name: Save live Google Maps evidence
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: attendance-google-maps-live
+                  path: TestResults/attendance/google-maps-live.png
+                  if-no-files-found: ignore
             - name: Verify club referral submission, revision and processing
               run: |
                   export CHROME_PATH="$(node -e "console.log(require('playwright').chromium.executablePath())")"
