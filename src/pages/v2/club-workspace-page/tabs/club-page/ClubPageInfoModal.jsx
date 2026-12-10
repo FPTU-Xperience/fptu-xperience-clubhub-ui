@@ -1,3 +1,4 @@
+import DetailTabBar from '../../../../../components/v2/common/DetailTabBar';
 import { useEffect, useRef, useState } from 'react';
 import RichDescriptionField from '../../../../../components/v2/common/RichDescriptionField';
 import { Eye } from 'lucide-react';
@@ -90,7 +91,7 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
             <form className="club-page-modal-form" onSubmit={submit} aria-busy={saving} noValidate>
                 <p>Xem trước nội dung trên trang CLB, sau đó xác nhận lưu thay đổi.</p>
                 {categoryError && <p role="status">{categoryError}</p>}
-                <div className="club-page-info-tabs" role="tablist" aria-label="Nội dung chỉnh sửa">
+                <DetailTabBar className="v2-workspace-view-tabs" role="tablist" aria-label="Nội dung chỉnh sửa">
                     {tabs.map((tab, index) => (
                         <button
                             key={tab.id}
@@ -109,7 +110,7 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
                             {tab.label}
                         </button>
                     ))}
-                </div>
+                </DetailTabBar>
                 <div className="club-page-info-panels">
                     {tabs.map((tab) => (
                         <div

@@ -1,3 +1,4 @@
+import DetailTabBar from '../../../../../components/v2/common/DetailTabBar';
 import { useListQuery } from '../../../use-list-query';
 import { useWorkspaceSemester } from '../../WorkspaceSemesterContext';
 import { useEffect, useRef, useState } from 'react';
@@ -232,11 +233,10 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                             }}
                         />
                     )}
-                    <div className="v2-member-switch" aria-label="Quản lý cộng đồng">
+                    <DetailTabBar className="v2-workspace-view-tabs v2-member-switch" role="group" aria-label="Quản lý cộng đồng">
                         {!recruitmentOnly && (
                             <button
                                 type="button"
-                                className="v2-button"
                                 aria-pressed={tab === 'members'}
                                 onClick={() => setTab('members')}
                             >
@@ -246,7 +246,6 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                         {
                             <button
                                 type="button"
-                                className="v2-button"
                                 aria-pressed={tab === 'governance'}
                                 onClick={() => setTab('governance')}
                             >
@@ -255,13 +254,12 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                         }
                         {!readOnly && <button
                             type="button"
-                            className="v2-button"
                             aria-pressed={tab === 'applications'}
                             onClick={() => setTab('applications')}
                         >
                             Quản lý đơn <CountBadge count={pending?.length} label="đơn chờ duyệt" />
                         </button>}
-                    </div>
+                    </DetailTabBar>
                     {tab === 'governance' && (
                         <>
                         <ClubGovernance

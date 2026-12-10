@@ -80,6 +80,70 @@ export const STAFFING_KINDS = [
     ['HOST', 'Host', 'Chủ nhiệm, Phó chủ nhiệm, Thư ký hoặc thành viên Event', 'Leader'],
     ['STAFF', 'Staff', 'thành viên thường', 'Organizer'],
 ];
+export function newFixedApplication(clubId, period) {
+    return {
+        ...newApplication(clubId, period), fixedActionXp: true, includeStaff: false, objectives: [''],
+        independentActionsConfirmed: true,
+        actions: [
+            newAction({ name: 'Check-in', verificationMethod: 'ATTENDANCE', expectedPeople: 100, maxAwardCount: 100 }),
+            newAction({ name: 'Chủ trì hoạt động', contributionRole: 'Leader', basePoints: 75 }),
+        ],
+        recruitment: { enabled: false, visibility: 'PRIVATE', eligibility: 'CLUB_MEMBERS', actionIds: [] },
+    };
+}
+
+export function staffingRange(attendees, role) {
+    const suggested = Math.max(1, Math.ceil((Number(attendees) || 0) / (role === 'Leader' ? 200 : 100)));
+    return { suggested, min: Math.ceil(suggested * 0.5), max: Math.floor(suggested * 1.5) };
+}
+
+export function changePlannedAttendees(actions, previous, value) {
+    return actions.map((action) => {
+        if (!['Leader', 'Organizer'].includes(action.contributionRole)) return { ...action, expectedPeople: value };
+        const before = staffingRange(previous, action.contributionRole);
+        const after = staffingRange(value, action.contributionRole);
+        const count = Number(action.expectedPeople);
+        return { ...action, expectedPeople: count === before.suggested ? after.suggested
+            : Math.max(after.min, Math.min(after.max, count)) };
+    });
+}
+
+export function upgradeActivityDraft(draft) {
+    if (draft.fixedActionXp || draft.actions.filter((action) => action.verificationMethod === 'ATTENDANCE').length > 1)
+        return draft;
+    const findRoleAction = (kind, role) => draft.actions.find((action) => action.contributionRole === role)
+        ?? draft.actions.find((action) => draft.staffing.some((row) => row.assignmentKind === kind && row.actionClientId === action.clientId));
+    const checkIn = draft.actions.find((action) => action.verificationMethod === 'ATTENDANCE');
+    const host = findRoleAction('HOST', 'Leader');
+    const staff = findRoleAction('STAFF', 'Organizer');
+    const attendees = checkIn?.expectedPeople || 100;
+    const standard = newFixedApplication(draft.clubId, draft.period);
+    const used = new Set();
+    const prepare = (previous, defaults) => {
+        if (!previous) return defaults;
+        if (used.has(previous.clientId)) return { ...defaults, basePoints: previous.basePoints };
+        used.add(previous.clientId);
+        return { ...defaults, clientId: previous.clientId, basePoints: previous.basePoints };
+    };
+    const attendeeAction = prepare(checkIn, { ...standard.actions[0], expectedPeople: attendees });
+    const hostAction = prepare(host, { ...standard.actions[1], expectedPeople: staffingRange(attendees, 'Leader').suggested });
+    const staffAction = staff ? prepare(staff, newAction({ name: 'Hỗ trợ hoạt động', contributionRole: 'Organizer',
+        expectedPeople: staffingRange(attendees, 'Organizer').suggested })) : null;
+    const actions = [attendeeAction, hostAction, ...(staffAction ? [staffAction] : []), ...draft.actions
+        .filter((action) => !used.has(action.clientId))
+        .map((action) => ({ ...action, contributionRole: 'Contributor', expectedPeople: attendees }))];
+    const actionIds = draft.recruitment.actionIds.filter((id) => id !== attendeeAction.clientId && actions.some((action) => action.clientId === id));
+    return {
+        ...draft, fixedActionXp: true, includeStaff: Boolean(staffAction), independentActionsConfirmed: true,
+        objectives: draft.objective ? [draft.objective] : [''], actions,
+        staffing: draft.staffing.filter((row) => row.assignmentKind === 'HOST' || staffAction).map((row) => ({
+            ...row, actionClientId: row.assignmentKind === 'HOST' ? hostAction.clientId : staffAction.clientId,
+        })),
+        recruitment: { ...draft.recruitment, actionIds, enabled: draft.recruitment.enabled && actionIds.length > 0,
+            visibility: draft.recruitment.eligibility === 'CLUB_MEMBERS' ? 'PRIVATE' : 'PUBLIC' },
+    };
+}
+
 export function staffingAction(actions, kind) {
     const preferredRole = STAFFING_KINDS.find(([id]) => id === kind)?.[3];
     return actions.find((action) => action.contributionRole === preferredRole)?.clientId ?? actions[0]?.clientId ?? '';
@@ -89,6 +153,7 @@ export const recruitmentCapacity = (draft, action) =>
 function staffingIssue(draft, candidates) {
     const rows = draft.staffing;
     for (const [kind, label, memberRole] of STAFFING_KINDS) {
+        if (kind === 'STAFF' && draft.fixedActionXp && !draft.includeStaff) continue;
         if (!rows.some((row) => row.assignmentKind === kind))
             return { message: `Chọn ít nhất một ${memberRole} làm ${label}.`, field: `staffing-${kind}` };
     }
@@ -104,7 +169,11 @@ function staffingIssue(draft, candidates) {
     }
     return null;
 }
-export function actionEstimate(action, activityScale) {
+export function actionEstimate(action, activityScale, fixedActionXp = false) {
+    if (fixedActionXp) {
+        const points = Number(action.basePoints);
+        return { perOccurrence: points, rawXp: points * Number(action.expectedPeople) };
+    }
     const role = ACTION_ROLES.find(([id]) => id === action.contributionRole)?.[2];
     const scale = ACTIVITY_SCALES.find(
         ([id]) => id === (action.scaleSource === 'ACTIVITY' ? activityScale : action.scale),
@@ -116,7 +185,7 @@ export function actionEstimate(action, activityScale) {
 export function applicationEstimate(draft) {
     const actions = draft.actions.map((action) => ({
         clientId: action.clientId,
-        ...actionEstimate(action, draft.scale),
+        ...actionEstimate(action, draft.scale, draft.fixedActionXp),
     }));
     return { actions, rawXp: actions.reduce((sum, item) => sum + item.rawXp, 0) };
 }
@@ -180,6 +249,11 @@ function activityInfoIssue(draft, now, requireComplete = false, semester, partia
     if (!Number.isSafeInteger(Number(draft.clubId)) || Number(draft.clubId) <= 0)
         return { message: 'CLB không hợp lệ.' };
     for (const [field, label, limit] of infoFields) {
+        if (field === 'objective' && draft.fixedActionXp) {
+            if (requireComplete && !draft.objectives?.some((value) => value.trim()))
+                return { field: 'objective-0', message: 'Nhập ít nhất một mục tiêu.' };
+            continue;
+        }
         if (field === 'location' && draft.venueIds?.length) continue;
         const value = draft[field].trim();
         if (!value && (!partial || field === 'period') && (field !== 'objective' || requireComplete))
@@ -223,21 +297,17 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
             return `Điểm nền của ${action.name} tối đa 100.000 và có tối đa 4 chữ số thập phân.`;
         if (
             !['ACTIVITY', 'OVERRIDE'].includes(action.scaleSource) ||
-            !Number.isFinite(actionEstimate(action, draft.scale).rawXp)
+            !Number.isFinite(actionEstimate(action, draft.scale, draft.fixedActionXp).rawXp)
         )
             return 'Vai trò hoặc quy mô action không hợp lệ.';
         const limits = { expectedPeople: 100000, expectedOccurrencesPerPerson: 1000, maxAwardsPerPerson: 1000, maxAwardCount: 1000000 };
         for (const [field, limit] of Object.entries(limits)) {
+            if (draft.fixedActionXp && field !== 'expectedPeople') continue;
             if (!Number.isSafeInteger(Number(action[field])) || Number(action[field]) <= 0)
                 return `Số người, số lượt và giới hạn của ${action.name} phải là số nguyên dương.`;
             if (Number(action[field]) > limit)
                 return `Số người, số lượt hoặc giới hạn của ${action.name} vượt mức cho phép.`;
         }
-        if (
-            Number(action.maxAwardsPerPerson) < Number(action.expectedOccurrencesPerPerson) ||
-            Number(action.maxAwardCount) < Number(action.expectedPeople) * Number(action.expectedOccurrencesPerPerson)
-        )
-            return `Giới hạn cấp điểm của ${action.name} phải bao phủ kế hoạch dự kiến.`;
         if (
             !['ATTENDANCE', 'WORK_REVIEW'].includes(action.verificationMethod) ||
             action.completionMode !== 'FULL_ONLY' ||
@@ -275,7 +345,24 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
 export function applicationValidationIssue(draft, throughStage = 3, now = Date.now(), requireComplete = false, candidates, semester, partial = false) {
     const infoIssue = activityInfoIssue(draft, now, requireComplete, semester, partial);
     if (infoIssue) return { ...infoIssue, stage: 0 };
-    if (draft.fundingEnabled && throughStage >= 1) {
+    if (draft.fixedActionXp && throughStage >= 1) {
+        const attendees = draft.actions.find((action) => action.verificationMethod === 'ATTENDANCE')?.expectedPeople;
+        for (const [index, action] of draft.actions.entries()) {
+            if (!action.name.trim()) return { stage: 1, field: `action-name-${index}`, message: 'Nhập tên phần việc.' };
+            const points = Number(action.basePoints);
+            if (!Number.isFinite(points) || points <= 0 || points > 100000 || Number(points.toFixed(4)) !== points)
+                return { stage: 1, field: `action-xp-${index}`, message: 'XP mỗi người phải lớn hơn 0, tối đa 100.000 và có tối đa 4 số thập phân.' };
+            const count = Number(action.expectedPeople);
+            if (!Number.isInteger(count) || count < 1 || count > 100000)
+                return { stage: 1, field: 'expectedPeople', message: 'Số người dự kiến phải là số nguyên từ 1 đến 100.000.' };
+            if (['Leader', 'Organizer'].includes(action.contributionRole)) {
+                const { min, max } = staffingRange(attendees, action.contributionRole);
+                if (count < min || count > max)
+                    return { stage: 1, field: `action-count-${index}`, message: `Chọn số lượng từ ${min} đến ${max} người.` };
+            }
+        }
+    }
+    if (!draft.fixedActionXp && draft.fundingEnabled && throughStage >= 1) {
         if (draft.automaticFunding && !EFFORT_TIERS.some(([tier]) => tier === draft.fundingAttributes?.tier))
             return { stage: 1, field: 'fundingTier', message: 'Chọn mức công sức phù hợp với hoạt động.' };
         const budget = Number(draft.rawBudget);
@@ -296,7 +383,9 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
     }
     return null;
 }
-export function applicationPayload(draft) {
+export function applicationPayload(draft, { allowIncomplete = false } = {}) {
+    const toUtc = (value) => !value || allowIncomplete && !Number.isFinite(Date.parse(`${value}:00+07:00`))
+        ? null : activityTimeUtc(value);
     return {
         clubId: Number(draft.clubId),
         period: draft.period.trim(),
@@ -304,12 +393,13 @@ export function applicationPayload(draft) {
         activityType: draft.activityType,
         description: draft.description.trim(),
         objective: draft.objective.trim(),
+        ...(draft.fixedActionXp && { fixedActionXp: true, includeStaff: draft.includeStaff, objectives: draft.objectives.map((text) => text.trim()).filter(Boolean) }),
         location: draft.venueIds?.length ? '' : draft.location.trim(),
         ...(draft.venueIds?.length && { venueIds: draft.venueIds }),
-        startTimeUtc: draft.startTime ? activityTimeUtc(draft.startTime) : null,
-        endTimeUtc: draft.endTime ? activityTimeUtc(draft.endTime) : null,
+        startTimeUtc: toUtc(draft.startTime),
+        endTimeUtc: toUtc(draft.endTime),
         scale: draft.scale,
-        ...(draft.fundingEnabled && {
+        ...(!draft.fixedActionXp && draft.fundingEnabled && {
             rawBudget: Number(draft.rawBudget), policyVersion: draft.policyVersion,
             fundingAttributes: { ...draft.fundingAttributes, role: 'Participant', scale: draft.scale, result: 'None' },
         }),
@@ -324,9 +414,9 @@ export function applicationPayload(draft) {
             scaleSource: action.scaleSource,
             scale: action.scaleSource === 'ACTIVITY' ? null : action.scale,
             expectedPeople: Number(action.expectedPeople),
-            expectedOccurrencesPerPerson: Number(action.expectedOccurrencesPerPerson),
-            maxAwardsPerPerson: Number(action.maxAwardsPerPerson),
-            maxAwardCount: Number(action.maxAwardCount),
+            expectedOccurrencesPerPerson: draft.fixedActionXp ? 1 : Number(action.expectedOccurrencesPerPerson),
+            maxAwardsPerPerson: draft.fixedActionXp ? 1 : Number(action.maxAwardsPerPerson),
+            maxAwardCount: Number(draft.fixedActionXp ? action.expectedPeople : action.maxAwardCount),
             verificationMethod: action.verificationMethod,
             completionMode: action.completionMode,
             stackingRule: action.stackingRule,

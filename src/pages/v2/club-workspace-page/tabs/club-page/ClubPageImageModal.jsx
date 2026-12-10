@@ -84,6 +84,7 @@ export default function ClubPageImageModal({
                 </p>
                 {!cover && (
                     <MediaEditorTabs
+                        variant="workspace"
                         id={id}
                         items={[
                             ['image', 'Ảnh'],

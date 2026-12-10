@@ -72,16 +72,53 @@
         padding: 0;
         accent-color: #ea580c;
     }
-    .v2-application-location-toggle {
-        margin-block: 16px 12px;
-        font-weight: 550;
-    }
-    .booking-workspace {
+    .v2-application-venue {
         min-width: 0;
-        margin-bottom: 18px;
-        padding: clamp(10px, 2vw, 18px);
-        border: 1px solid var(--booking-line);
+        margin: 18px 0;
+        padding: 12px clamp(12px, 2vw, 18px) 16px;
+        border: 1px solid var(--v2-line, #dbe5f0);
         border-radius: 12px;
+
+        > legend {
+            padding: 0 6px;
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        > .v2-report-editor-field { margin-bottom: 0; }
+        .booking-workspace { min-width: 0; }
+        .booking-venue-search { width: 100%; min-width: 0; }
+    }
+
+    .v2-application-venue-modes {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+        gap: 8px;
+        margin-bottom: 14px;
+
+        > button {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 8px 12px;
+            border: 1px solid var(--v2-line, #dbe5f0);
+            border-radius: 8px;
+            background: var(--v2-surface, #fff);
+            color: inherit;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+
+            &[aria-pressed='true'] {
+                border-color: #fdba74;
+                background: #fff7ed;
+                color: #9a3412;
+            }
+
+            &:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+        }
     }
     .v2-application-total {
         background: #fff7ed;
@@ -164,4 +201,64 @@
             min-width: 480px;
         }
     }
+}
+.v2-action-plan-list {
+    display: grid;
+    gap: 10px;
+    padding: 4px 8px 4px 2px;
+
+    > .v2-action-plan-card { margin-block: 0; }
+}
+
+.v2-action-plan-list--scrollable {
+    max-height: var(--action-list-height, none);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+}
+
+.v2-action-plan-card {
+    display: grid;
+    gap: 8px;
+    margin-block: 8px;
+    padding: 12px 16px;
+    border: 1px solid var(--v2-line, #dbe5f0);
+    border-radius: 12px;
+
+    h3 { margin: 0; }
+    small { color: var(--v2-muted, #637895); }
+}
+
+.v2-application-staffing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 12px;
+    align-items: start;
+}
+
+.v2-application-assignment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.v2-application-tags fieldset {
+    border: 0;
+    border-radius: 12px;
+    background: var(--v2-surface-soft, #f4f7fb);
+}
+
+.v2-application-field-error { color: var(--v2-danger, #b91c1c); }
+
+.v2-application-toast {
+    position: fixed;
+    inset: auto 20px 24px auto;
+    z-index: 25;
+    padding: 12px 18px;
+    border-radius: 10px;
+    color: #065f46;
+    background: #d1fae5;
+    box-shadow: 0 4px 16px #0f172a26;
 }

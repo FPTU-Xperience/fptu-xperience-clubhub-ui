@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, FileText } from 'lucide-react';
+import { useAuth } from '../../../../../context/AuthContext';
 import DirectoryPagination from '../../../../../components/v2/directory-pagination/DirectoryPagination';
 import { reportTemplateUrl } from '../../../report-detail-page/report-templates';
 import {
@@ -8,17 +10,46 @@ import {
     applicationResumeUrl,
     applicationStatusLabels as labels,
 } from '../../../activity-application/application-inbox.js';
+import { applicationDraftKey, readApplicationDraft } from '../../../activity-application/application-local-draft.js';
 import './ActivityApplicationInbox.scss';
+
+function ApplicationCard({ row, to, localDraft }) {
+    const title = localDraft?.draft.title?.trim() || row.title || (row.id ? `Đơn #${row.id}` : 'Đơn chưa có tiêu đề');
+    const action = row.status === 'REVISION_REQUESTED' ? 'Bổ sung hồ sơ'
+        : row.status === 'DRAFT' ? 'Tiếp tục bản nháp' : 'Xem hồ sơ';
+    return (
+        <li className="v2-application-card">
+            <div className="v2-application-card-heading">
+                <span className="v2-application-card-icon"><FileText size={19} aria-hidden="true" /></span>
+                <div>
+                    {row.id && <small>Đơn #{row.id}</small>}
+                    <h3>{title}</h3>
+                </div>
+                <span className="v2-application-card-status" data-status={row.status}>{labels[row.status]}</span>
+            </div>
+            {row.reviewReason && <p className="v2-application-card-review"><strong>Ý kiến CTSV</strong>{row.reviewReason}</p>}
+            <div className="v2-application-card-footer">
+                {localDraft && <small>Có nội dung lưu trên thiết bị này</small>}
+                <Link className="v2-button" to={to} aria-label={`${action}: ${title}`}>
+                    {action} <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+            </div>
+        </li>
+    );
+}
 
 export default function ActivityApplicationInbox({ api, clubId, clubCode, semester }) {
     const panelId = useId();
     const [expanded, setExpanded] = useState(true);
+    const { user } = useAuth();
     const [page, setPage] = useState(1);
     const [status, setStatus] = useState('ALL');
     const [attempt, retry] = useState(0);
     const [result, setResult] = useState(null);
     const [error, setError] = useState('');
     const period = semester?.id;
+    const pendingDraft = status === 'ALL' || status === 'DRAFT'
+        ? readApplicationDraft(applicationDraftKey(user?.id, clubId, period)) : null;
     useEffect(() => {
         let active = true;
         setResult(null);
@@ -76,55 +107,32 @@ export default function ActivityApplicationInbox({ api, clubId, clubCode, semest
                 </div>
             </div>
             <div id={panelId} hidden={!expanded}>
-                <p>Theo dõi xét duyệt và bổ sung hồ sơ trong học kỳ đang chọn.</p>
-                <label>
-                    Trạng thái hồ sơ{' '}
-                    <select
-                        value={status}
-                        onChange={(event) => {
-                            setStatus(event.target.value);
-                            setPage(1);
-                        }}
-                    >
-                        <option value="ALL">Tất cả</option>
-                        {Object.entries(labels).map(([value, label]) => (
-                            <option key={value} value={value}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
-                </label>
+                <div className="v2-tabs v2-application-inbox-filters" role="group" aria-label="Trạng thái hồ sơ">
+                    {[['ALL', 'Tất cả'], ...Object.entries(labels)].map(([value, label]) => (
+                        <button key={value} type="button" className={status === value ? 'active' : ''}
+                            aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }}>
+                            {label}
+                        </button>
+                    ))}
+                </div>
                 {!period && <p>Chọn học kỳ để tải hồ sơ.</p>}
                 {period && !result && !error && <p role="status">Đang tải hồ sơ…</p>}
                 {error && <p role="alert">{error}</p>}
+                {(pendingDraft || result) && (
+                    <ul className="v2-application-inbox-list">
+                        {pendingDraft && page === 1 && (
+                            <ApplicationCard row={{ status: 'DRAFT' }} localDraft={pendingDraft} to={editor} />
+                        )}
+                        {result?.items.map((row) => (
+                            <ApplicationCard key={row.id} row={row} to={applicationResumeUrl(editor, row.id, period)}
+                                localDraft={['DRAFT', 'REVISION_REQUESTED'].includes(row.status)
+                                    ? readApplicationDraft(applicationDraftKey(user?.id, clubId, period, row.id)) : null} />
+                        ))}
+                    </ul>
+                )}
                 {result && (
                     <>
-                        {!result.items.length && <p>Không có hồ sơ phù hợp trong học kỳ này.</p>}
-                        <ul className="v2-application-inbox-list">
-                            {result.items.map((row) => (
-                                <li key={row.id}>
-                                    <div>
-                                        <strong>{row.title || `Hồ sơ ${row.id}`}</strong>
-                                        <span>{labels[row.status]}</span>
-                                    </div>
-                                    {row.reviewReason && (
-                                        <p>
-                                            <strong>Ý kiến CTSV:</strong> {row.reviewReason}
-                                        </p>
-                                    )}
-                                    {row.status === 'REVISION_REQUESTED' && (
-                                        <p>Cập nhật nội dung theo ý kiến CTSV rồi gửi duyệt lại.</p>
-                                    )}
-                                    <Link className="v2-button" to={applicationResumeUrl(editor, row.id, semester.id)}>
-                                        {row.status === 'REVISION_REQUESTED'
-                                            ? 'Bổ sung hồ sơ'
-                                            : row.status === 'DRAFT'
-                                              ? 'Tiếp tục bản nháp'
-                                              : 'Xem hồ sơ'}
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
+                        {!pendingDraft && !result.items.length && <p>Không có hồ sơ phù hợp trong học kỳ này.</p>}
                         <DirectoryPagination
                             currentPage={page}
                             totalPages={Math.max(1, result.totalPages)}

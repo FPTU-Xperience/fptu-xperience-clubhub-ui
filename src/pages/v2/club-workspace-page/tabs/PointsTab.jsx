@@ -1,3 +1,4 @@
+import DetailTabBar from '../../../../components/v2/common/DetailTabBar';
 import { useEffect, useState } from 'react';
 import { Award, Sparkles, Gift, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
@@ -78,7 +79,7 @@ export default function PointsTab({ workspace, manager = false, readOnly = false
             {() => (
                 <div className="v2-club-points">
                     {manager && !readOnly && (
-                        <div className="v2-club-points-tabs" role="tablist" aria-label="Phạm vi điểm CLB">
+                        <DetailTabBar className="v2-workspace-view-tabs" role="tablist" aria-label="Phạm vi điểm CLB">
                             {[
                                 ['club', 'Tính điểm CLB'],
                                 ['mine', 'Điểm cá nhân trong CLB'],
@@ -90,13 +91,12 @@ export default function PointsTab({ workspace, manager = false, readOnly = false
                                     role="tab"
                                     aria-selected={view === key}
                                     aria-controls="club-points-panel"
-                                    className={`v2-button${view === key ? ' v2-button--primary' : ''}`}
                                     onClick={() => setSelected(key)}
                                 >
                                     {title}
                                 </button>
                             ))}
-                        </div>
+                        </DetailTabBar>
                     )}
                     <div
                         id="club-points-panel"

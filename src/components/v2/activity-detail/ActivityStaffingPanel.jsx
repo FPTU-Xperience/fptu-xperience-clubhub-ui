@@ -83,7 +83,7 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
     const change = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
     return (
         <V2Modal
-            title={recruitment ? 'Chỉnh sửa tuyển dụng' : 'Tạo nhiệm vụ tuyển dụng'}
+            title={recruitment ? 'Chỉnh sửa đợt tuyển mộ' : 'Tạo đợt tuyển mộ'}
             wide
             onClose={() => !busy && onClose()}
         >
@@ -95,7 +95,7 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
                 }}
             >
                 <fieldset disabled={busy}>
-                    <StaffingField label={<> Tên nhiệm vụ </>}>
+                    <StaffingField label={<> Tên đợt tuyển mộ </>}>
                         {' '}
                         <input
                             value={draft.title}
@@ -207,15 +207,15 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
                         </div>
                     ))}
                     <p>
-                        Nhiệm vụ này dùng chung với tab Nhiệm vụ & đóng góp của CLB. Nhận vị trí chưa đồng nghĩa hoàn
-                        thành hoặc nhận Xperience Point.
+                        Đợt tuyển mộ này cũng hiển thị trong mục Phân công và Tuyển mộ của CLB. Người được chọn vẫn
+                        cần hoàn thành phần việc để được xét ghi nhận Xperience Point.
                     </p>
                     {error && <p role="alert">{error}</p>}
                     <footer>
                         <button type="button" className="v2-button" onClick={onClose}>
                             Hủy
                         </button>
-                        <button className="v2-button v2-button--primary">{busy ? 'Đang lưu…' : 'Lưu nhiệm vụ'}</button>
+                        <button className="v2-button v2-button--primary">{busy ? 'Đang lưu…' : 'Lưu đợt tuyển mộ'}</button>
                     </footer>
                 </fieldset>
             </form>
@@ -322,7 +322,7 @@ export default function ActivityStaffingPanel({
                 <ActivityAssignmentRoster contactPoint={contactPoint} status={status} />
             </section>}
             {(status !== 'empty' || mode !== 'assignments') && (
-                <PageState status={status} title={status === 'empty' ? 'Chưa có đợt tuyển dụng' : undefined}
+                <PageState status={status} title={status === 'empty' ? 'Chưa có đợt tuyển mộ' : undefined}
                     description={readError} onRetry={reload} />
             )}
         </>
@@ -352,11 +352,11 @@ export default function ActivityStaffingPanel({
         <section className="v2-activity-staffing">
             <header>
                 <div>
-                    <h2>{mode === 'assignments' ? 'Phân công hoạt động' : 'Tuyển dụng nhân sự'}</h2>
+                    <h2>{mode === 'assignments' ? 'Phân công hoạt động' : 'Tuyển mộ nhân sự'}</h2>
                     <p>
                         {mode === 'assignments'
-                            ? 'Theo dõi host, staff và phần việc gắn với từng action.'
-                            : 'Một nhiệm vụ tuyển dụng dùng chung với Nhiệm vụ & đóng góp của CLB.'}
+                            ? 'Xem vai trò Host, Staff và phần việc của từng người.'
+                            : 'Xem các vị trí cần tuyển và theo dõi đơn ứng tuyển.'}
                     </p>
                 </div>
                 <div className="v2-staffing-header-actions">
@@ -377,7 +377,7 @@ export default function ActivityStaffingPanel({
                             disabled={busy || !data.actions.length}
                             onClick={editRecruitment}
                         >
-                            Chỉnh sửa tuyển dụng
+                            Chỉnh sửa đợt tuyển mộ
                         </button>
                     )}
                 </div>
@@ -514,13 +514,13 @@ export default function ActivityStaffingPanel({
             ) : !recruitment ? (
                 canRecruit && data.actions.length > 0 ? (
                     <section className="v2-staffing-recruitment-heading">
-                        <h3>Tạo đợt tuyển dụng đầu tiên</h3>
+                        <h3>Tạo đợt tuyển mộ đầu tiên</h3>
                         <p>Chọn các nhiệm vụ đã duyệt cần tuyển Host hoặc Staff.</p>
                         <button type="button" className="v2-button v2-button--primary" disabled={busy} onClick={editRecruitment}>
-                            Tạo nhiệm vụ tuyển dụng
+                            Tạo đợt tuyển mộ
                         </button>
                     </section>
-                ) : !manageStaffing && <PageState status="empty" title="Chưa có nhiệm vụ tuyển dụng" />
+                ) : !manageStaffing && <PageState status="empty" title="Chưa có đợt tuyển mộ" />
             ) : (
                 <>
                     <div className="v2-staffing-recruitment-heading">
@@ -543,12 +543,12 @@ export default function ActivityStaffingPanel({
                                         mutate(
                                             'recruitment/status',
                                             { status: 'OPEN', expectedVersion: data.version },
-                                            'Đã mở tuyển nhân sự.',
+                                            'Đợt tuyển mộ đã mở nhận đơn.',
                                             'PATCH',
                                         )
                                     }
                                 >
-                                    Mở tuyển dụng
+                                    Mở nhận đơn
                                 </button>
                             )}
                             {recruitment.status === 'OPEN' && (
@@ -560,12 +560,12 @@ export default function ActivityStaffingPanel({
                                         mutate(
                                             'recruitment/status',
                                             { status: 'CLOSED', expectedVersion: data.version },
-                                            'Đã đóng tuyển nhân sự.',
+                                            'Đợt tuyển mộ đã ngừng nhận đơn.',
                                             'PATCH',
                                         )
                                     }
                                 >
-                                    Đóng tuyển dụng
+                                    Ngừng nhận đơn
                                 </button>
                             )}
                         </div>
@@ -669,7 +669,7 @@ export default function ActivityStaffingPanel({
                             mutate(
                                 'recruitment',
                                 { ...body, expectedVersion: data.version },
-                                'Đã lưu nhiệm vụ tuyển dụng.',
+                                'Đã lưu đợt tuyển mộ.',
                                 recruitment ? 'PATCH' : 'POST',
                             );
                         } catch (issue) {
