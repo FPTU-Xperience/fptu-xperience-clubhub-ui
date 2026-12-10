@@ -26,6 +26,8 @@ import ActivityStaffingPanel from '../../../../../components/v2/activity-detail/
 import useActivityStaffing from '../../../../../components/v2/activity-detail/useActivityStaffing';
 import { hasRecruitmentPositions } from '../../../../../services/activity-staffing';
 import ActivityContest, { useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
+import { saveDescriptionFiles, useDescriptionDraft } from '../../../../../components/v2/common/description-attachments';
+import RichDescriptionField from '../../../../../components/v2/common/RichDescriptionField';
 import { DiscoveryTagEditor } from '../../../../../components/v2/DiscoveryTagFields';
 import { EditorialEditor, EditorialGallery, useEditorialContent } from '../../../../../components/v2/common/EditorialContent';
 import './ActivityEditing.scss';
@@ -80,6 +82,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     const showRecruitment = hasRecruitmentPositions(staffing.data);
     const tab = specialist && requestedTab === 'recruitment' && !showRecruitment ? 'assignments' : requestedTab;
     const [coreDraft, setCoreDraft] = useState(null);
+    const descriptionDraft = useDescriptionDraft(`clubhub-description:${sessionKey}:activity:${activityId}`);
     const [editorDraft, setEditorDraft] = useState(null);
     const editing = editorDraft !== null;
     const [coverOpen, setCoverOpen] = useState(false);
@@ -142,6 +145,10 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
             setError('Vui lòng nhập tên, địa điểm và mô tả hoạt động.');
             return;
         }
+        if (editorDraft.description.length > 1000) {
+            setError('Mô tả hoạt động vượt giới hạn lưu trữ 1.000 ký tự.');
+            return;
+        }
         if (!(new Date(`${editorDraft.endTime}:00+07:00`) > new Date(`${editorDraft.startTime}:00+07:00`))) {
             setError('Thời gian kết thúc phải sau thời gian bắt đầu.');
             return;
@@ -154,7 +161,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     };
     const saveCore = async (event) => {
         event.preventDefault();
-        if (busy || savingCore.current || !coreDraft || activity.sourceApplicationId) return;
+        if (busy || savingCore.current || !coreDraft || !descriptionDraft.ready || activity.sourceApplicationId) return;
         const values = coreDraft;
         if (![values.title, values.description, values.location].every((value) => value.trim())) {
             setError('Vui lòng nhập tên, địa điểm và mô tả hoạt động.');
@@ -183,7 +190,10 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
         setError('');
         setNotice('');
         try {
+            const savedFiles = await saveDescriptionFiles(api, 'activity', activity.id, payload.description, descriptionDraft.pending);
+            if (savedFiles && alive.current) editorial.update(savedFiles);
             await api.updateActivity(activity.id, payload, coreRequest.current.key);
+            await descriptionDraft.finish();
             coreRequest.current = null;
             if (alive.current) {
                 setCoreDraft(null);
@@ -393,7 +403,8 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             </button>
                         }
                     >
-                        {tab === 'overview' && <ActivityOverview activity={displayed} editorial={editorial}
+                        {tab === 'overview' && <ActivityOverview activity={displayed} editorial={coreDraft
+                            ? { ...editorial, descriptionFiles: [...descriptionDraft.pending, ...editorial.descriptionFiles] } : editorial}
                             onEdit={editorial.data?.canEdit ? () => setEditingContent(true) : undefined} />}
                         {tab === 'overview' && canContent && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} settings />}
                         {tab === 'contest' && contest.data?.enabled && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} settings={canContent} />}
@@ -432,7 +443,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         )}
                         {['documents', 'media'].includes(tab) && (
                             <>
-                                <EditorialGallery editorial={editorial} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'} showEmpty={false} />
+                                <EditorialGallery editorial={editorial} description={activity.description} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'} showEmpty={false} />
                                 <ActivityResourceEditor
                                     key={tab}
                                     kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'}
@@ -567,16 +578,9 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                                 />
                             </div>
                             <div className="v2-activity-edit-field">
-                                <label htmlFor="activity-edit-description">Mô tả</label>
-                                <textarea
-                                    id="activity-edit-description"
-                                    name="description"
-                                    value={editorDraft.description}
-                                    onChange={(event) => changeCore('description', event.target.value)}
-                                    required
-                                    rows={5}
-                                    maxLength={1000}
-                                />
+                                <RichDescriptionField id="activity-edit-description" label="Mô tả"
+                                    value={editorDraft.description} maxLength={1000} required disabled={busy} draft={descriptionDraft} editorial={editorial}
+                                    onChange={(value) => changeCore('description', value)} />
                             </div>
                             {error && (
                                 <p className="v2-activity-profile-error" role="alert">

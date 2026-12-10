@@ -9,9 +9,6 @@ export function documentLink(value) {
     }
 }
 
-export const contentLink = (title, target, image = false) =>
-    `${image ? '!' : ''}[${title.replace(/[\[\]\r\n]/g, ' ').trim() || 'Tài liệu'}](${target})`;
-
 export function editorialTokens(value) {
     const result = [];
     let end = 0;

@@ -1,3 +1,4 @@
+import { richTextPlain } from '../common/editorial-rich-text';
 import { ArrowUpRight, CalendarDays } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Pill } from '../DiscoveryLayout';
@@ -37,7 +38,7 @@ export default function ClubCard({ club, interactionApi }) {
                     </div>
                 </header>
                 <p className="v2-club-card-description">
-                    {club.description || 'Thông tin giới thiệu đang được cập nhật.'}
+                    {richTextPlain(club.description) || 'Thông tin giới thiệu đang được cập nhật.'}
                 </p>
                 <DiscoveryTagList tags={club.discoveryTags?.filter((tag) => tag.kind !== 'category')} limit={3} />
                 <div className="v2-card-footer">

@@ -1,3 +1,4 @@
+import { richTextPlain } from '../common/editorial-rich-text';
 import { CalendarDays, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import V2Modal from '../common/modal/V2Modal';
@@ -21,7 +22,7 @@ export default function ActivityDetail({ activity: input, onClose, manager }) {
                         : 'Đã lên lịch'}
             </span>
             <p className="v2-activity-description">
-                {activity.description ||
+                {richTextPlain(activity.description) ||
                     'Một buổi gặp gỡ để học điều mới, chia sẻ trải nghiệm và cùng tạo ra những kết nối ý nghĩa.'}
             </p>
             <div className="v2-activity-facts">

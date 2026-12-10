@@ -92,3 +92,15 @@ The club overview pairs its introduction with the meeting schedule and aligns th
 The student activity directory replaces the school quest tab with a recruitment tab. The recruitment endpoint returns visible, published activities with open positions and remaining capacity, taking the student's campus and club membership into account. Cards open the activity's recruitment tab. School quests remain accessible from reward links and existing bookmarks.
 
 The localhost UI also supports the production API version that predates the recruitment directory endpoint. If that endpoint is unavailable, the UI reads the student's visible activity feed and checks open club recruitments against the staffing endpoint. The signed-in localhost session loaded the empty state successfully after the fix.
+
+## Rich text descriptions for club and activity detail
+
+The shared editorial editor renders formatting and attachments while editing. It reads existing Markdown content and stores new edits as a versioned document. Files remain in the browser draft until an authorized user saves the description.
+
+Rich text also edits the description in the club information dialog, the activity proposal form, and the editable activity details dialog. The existing form save and preview actions retain formatting. The full editor still handles attachments for an existing club or activity.
+
+## Inline attachments in the club and activity forms
+
+The description editor accepts pasted images, dropped files and HTTPS links. The browser draft preserves files until the form is saved. New activity proposals receive an application ID before their files upload. Submitted proposals wait for upload confirmation, and approved activities expose only application files referenced in the published description.
+
+The club information dialog opens on Giới thiệu from both the club name edit button and the Giới thiệu tab shortcut. Both entry points use the same editable description and attachment draft.
