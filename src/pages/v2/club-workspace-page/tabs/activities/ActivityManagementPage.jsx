@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../../../context/AuthContext';
 import { Camera, Eye, Pencil } from 'lucide-react';
 import { useActivityDetail } from '../../../activity-data';
-import ActivityVisibilityControl from './ActivityVisibilityControl';
+import ActivityOperationsBar from './ActivityOperationsBar';
 import PageState from '../../../../../components/v2/PageState';
 import ActivityProfileLayout, {
     ActivityOverview,
@@ -16,17 +16,18 @@ import CoverImageModal from '../../../../../components/media/CoverImageModal';
 import ActivityResourceEditor from './ActivityResourceEditor';
 import { saveActivityResource } from '../../../../../services/activity-resources';
 import ActivityResourceManagement from '../../../../../components/v2/activity-detail/ActivityResourceManagement';
-import ActivityPublicationControl from './ActivityPublicationControl';
 import ActivityRescheduleControl from './ActivityRescheduleControl';
 import ActivityRecap from '../../../../../components/v2/activity-detail/ActivityRecap';
 import ActivityClosingReport from '../../../../../components/v2/activity-detail/ActivityClosingReport';
-import ActivityPostponement from '../../../../../components/v2/activity-detail/ActivityPostponement';
 import ActivityFinalRoles from '../../../../../components/v2/activity-detail/ActivityFinalRoles';
 import CertificateDefinitions from '../../../../../components/v2/activity-detail/CertificateDefinitions';
 import CampusActivityOperations from '../../../../../components/v2/activity-detail/CampusActivityOperations';
 import ActivityStaffingPanel from '../../../../../components/v2/activity-detail/ActivityStaffingPanel';
+import useActivityStaffing from '../../../../../components/v2/activity-detail/useActivityStaffing';
+import { hasRecruitmentPositions } from '../../../../../services/activity-staffing';
 import ActivityContest, { useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
 import { DiscoveryTagEditor } from '../../../../../components/v2/DiscoveryTagFields';
+import { EditorialEditor, EditorialGallery, useEditorialContent } from '../../../../../components/v2/common/EditorialContent';
 import './ActivityEditing.scss';
 
 const tabs = [
@@ -70,9 +71,14 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     const specialist = canContent || canStaff;
     const contest = useActivityContest(api, specialist ? activityId : null, sessionKey);
     const location = useLocation();
-    const [tab, setTab] = useState('overview');
-    const result = useActivityDetail(api, sessionKey, activityId, !specialist, specialist ? 0 : tab);
+    const [requestedTab, setTab] = useState('overview');
+    const result = useActivityDetail(api, sessionKey, activityId, !specialist, specialist ? 0 : requestedTab);
     const activity = result.data;
+    const editorial = useEditorialContent(api, 'activity', specialist && String(activity?.clubId) === String(workspace.clubId) ? activity?.id : null, sessionKey);
+    const [editingContent, setEditingContent] = useState(false);
+    const staffing = useActivityStaffing(api, specialist && activity?.clubId ? activity.id : null, sessionKey, activity?.version);
+    const showRecruitment = hasRecruitmentPositions(staffing.data);
+    const tab = specialist && requestedTab === 'recruitment' && !showRecruitment ? 'assignments' : requestedTab;
     const [coreDraft, setCoreDraft] = useState(null);
     const [editorDraft, setEditorDraft] = useState(null);
     const editing = editorDraft !== null;
@@ -318,10 +324,14 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         activity={displayed}
                         preview={Boolean(coverUrl || coreDraft)}
                         tabs={tabs.filter(([key]) =>
-                            (key !== 'attendance' || manager) && (key !== 'recap' || activity.status === 'COMPLETED') && (key !== 'contest' || contest.data?.enabled)
+                            (key !== 'attendance' || manager) && (key !== 'recap' || activity.status === 'COMPLETED') &&
+                            (key !== 'contest' || contest.data?.enabled) && (key !== 'recruitment' || showRecruitment)
                         )}
                         tab={tab}
-                        onTabChange={setTab}
+                        onTabChange={(next) => {
+                            if (next === 'assignments' || next === 'recruitment') staffing.retry();
+                            setTab(next);
+                        }}
                         actions={
                             <>
                                 {activity.isPublished === true && (
@@ -352,18 +362,20 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             </>
                         }
                         beforeTabs={
-                            <>{manager && <ActivityVisibilityControl api={api} activity={activity}
-                                disabled={busy || Boolean(coreDraft || editorDraft)} onSaved={() => result.retry()} />}
-                            {manager && activity.sourceApplicationId && <ActivityRescheduleControl key={activity.id} api={api} activity={activity} />}
-                            {manager && <ActivityPostponement key={`postpone-${activity.id}-${activity.version}`} api={api} activityId={activity.id} onChanged={result.retry} />}
-                            <ActivityPublicationControl
-                                api={api}
-                                activity={activity}
-                                access={clubAccess.find((item) => String(item.clubId) === String(activity.clubId))}
-                                busy={busy}
-                                hasUnsavedContent={Boolean(coreDraft || editorDraft || coverFile || drafts.length)}
-                                onSaved={() => result.retry()}
-                            />
+                            <>
+                                <ActivityOperationsBar
+                                    api={api}
+                                    activity={activity}
+                                    manager={manager}
+                                    access={clubAccess.find((item) => String(item.clubId) === String(activity.clubId))}
+                                    busy={busy}
+                                    visibilityDisabled={Boolean(coreDraft || editorDraft)}
+                                    hasUnsavedContent={Boolean(coreDraft || editorDraft || coverFile || drafts.length)}
+                                    onChanged={result.retry}
+                                />
+                                {manager && activity.sourceApplicationId && (
+                                    <ActivityRescheduleControl key={activity.id} api={api} activity={activity} />
+                                )}
                             </>
                         }
                         coverAction={
@@ -381,7 +393,8 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             </button>
                         }
                     >
-                        {tab === 'overview' && <ActivityOverview activity={displayed} />}
+                        {tab === 'overview' && <ActivityOverview activity={displayed} editorial={editorial}
+                            onEdit={editorial.data?.canEdit ? () => setEditingContent(true) : undefined} />}
                         {tab === 'overview' && canContent && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} settings />}
                         {tab === 'contest' && contest.data?.enabled && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} settings={canContent} />}
                         {tab === 'overview' && canContent && activity.version && (
@@ -419,6 +432,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         )}
                         {['documents', 'media'].includes(tab) && (
                             <>
+                                <EditorialGallery editorial={editorial} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'} showEmpty={false} />
                                 <ActivityResourceEditor
                                     key={tab}
                                     kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'}
@@ -444,9 +458,12 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         )}
                         {['assignments', 'recruitment'].includes(tab) && (
                             <ActivityStaffingPanel
+                                key={`${sessionKey}:${activity.id}:${tab}`}
                                 activityId={activity.id}
                                 mode={tab}
                                 manager={manager}
+                                staffing={staffing}
+                                contactPoint={activity.contactPoint}
                                 onChanged={result.retry}
                             />
                         )}
@@ -456,6 +473,8 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             </div>
                         )}
                     </ActivityProfileLayout>
+                    {editingContent && editorial.data?.canEdit && <EditorialEditor editorial={editorial}
+                        fallback={activity.description} onClose={() => setEditingContent(false)} />}
                     {coreDraft && (
                         <div className="v2-activity-preview-pending" aria-busy={busy}>
                             <div role="status">

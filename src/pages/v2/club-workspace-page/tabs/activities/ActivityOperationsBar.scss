@@ -1,0 +1,151 @@
+.v2-activity-operations {
+    container: activity-operations / inline-size;
+    margin: 18px 0 22px;
+    border: 1px solid #dee7f0;
+    border-radius: 14px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 13px;
+
+    .v2-activity-operations-grid {
+        display: grid;
+        grid-template-areas: 'publication' 'options';
+        align-items: center;
+
+        &.is-manager {
+            grid-template-areas: 'visibility postponement publication' 'options options options';
+            grid-template-columns: minmax(0, 1fr) auto auto;
+        }
+    }
+
+    .v2-activity-operation {
+        min-width: 0;
+        padding: 10px 14px;
+    }
+
+    .v2-activity-operation--visibility {
+        grid-area: visibility;
+    }
+
+    .v2-activity-operation--postponement {
+        grid-area: postponement;
+    }
+
+    .v2-activity-operation--publication {
+        grid-area: publication;
+    }
+
+    .is-manager > :is(.v2-activity-operation--postponement, .v2-activity-operation--publication) {
+        border-inline-start: 1px solid #dee7f0;
+    }
+
+    .v2-activity-operation-control,
+    .v2-activity-operation--visibility label {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px 10px;
+    }
+
+    .v2-activity-operation--visibility label > span {
+        font-weight: 650;
+    }
+
+    select {
+        min-width: 0;
+        max-width: 100%;
+        padding: 7px 8px;
+        border: 1px solid #dbe4ee;
+        border-radius: 7px;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+    }
+
+    .v2-activity-operation-details {
+        grid-area: options;
+        padding: 16px;
+        border-top: 1px solid #dee7f0;
+
+        form {
+            display: grid;
+            gap: 10px;
+            max-width: 560px;
+            justify-items: start;
+        }
+
+        form label {
+            display: grid;
+            width: 100%;
+            gap: 4px;
+        }
+
+        form :is(input, textarea) {
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            padding: 7px 9px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font: inherit;
+        }
+    }
+
+    p {
+        margin: 6px 0 0;
+        color: #52647b;
+        overflow-wrap: anywhere;
+    }
+
+    p[role='alert'] { color: #b91c1c; }
+    p[role='status'] { color: #047857; }
+
+    button[aria-expanded='true'] svg { transform: rotate(180deg); }
+
+    button[role='switch'] {
+        width: 46px;
+        height: 26px;
+        padding: 3px;
+        border: 0;
+        border-radius: 20px;
+        background: #94a3b8;
+        cursor: pointer;
+
+        span {
+            display: block;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            transition: transform 150ms ease;
+        }
+
+        &[aria-checked='true'] {
+            background: #ea580c;
+
+            span { transform: translateX(20px); }
+        }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    }
+
+    :is(button, select):focus-visible {
+        outline: 2px solid #c2410c;
+        outline-offset: 2px;
+    }
+}
+
+@container activity-operations (max-width: 740px) {
+    .v2-activity-operations .v2-activity-operations-grid.is-manager {
+        grid-template-areas: 'visibility' 'postponement' 'publication' 'options';
+        grid-template-columns: minmax(0, 1fr);
+
+        > :is(.v2-activity-operation--postponement, .v2-activity-operation--publication) {
+            border-inline-start: 0;
+            border-top: 1px solid #dee7f0;
+        }
+    }
+}

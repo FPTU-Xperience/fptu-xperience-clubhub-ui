@@ -5,18 +5,22 @@ import {
     BookOpen,
     Camera,
     Eye,
+    Files,
     FolderOpen,
     GraduationCap,
     Image as ImageIcon,
+    LayoutGrid,
     LockKeyhole,
     MapPin,
     Pencil,
     ShieldCheck,
+    Settings,
     Sparkles,
     Info,
     Undo2,
 } from 'lucide-react';
 import PageState from '../../../components/v2/PageState';
+import DetailTabBar from '../../../components/v2/common/DetailTabBar';
 import ProfileAvatar from './ProfileAvatar';
 import ProfileAvatarModal from './ProfileAvatarModal';
 import { previewProfile, toSharedProfile, useProfileMemberships } from '../profile-data';
@@ -32,6 +36,11 @@ import { useProfileExperience } from '../../../services/profile-experience.js';
 import { experienceIndexValues } from '../../../services/experience-index-values.js';
 
 const pillarLabels = ['Học tập', 'Nghiên cứu', 'Quốc tế', 'Thể thao & văn hóa', 'Cộng đồng', 'Khởi nghiệp'];
+const profileTabs = [
+    { id: 'overview', label: 'Tổng quan', icon: LayoutGrid },
+    { id: 'evidence', label: 'Minh chứng', icon: Files },
+    { id: 'settings', label: 'Cài đặt', icon: Settings },
+];
 
 function Radar({ pillars }) {
     const values = pillars?.current || Array(6).fill(0);
@@ -100,7 +109,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
     const [shared, setShared] = useState(false);
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedTab = searchParams.get('tab');
-    const tab = ['overview', 'evidence', 'settings'].includes(requestedTab) ? requestedTab : 'overview';
+    const tab = profileTabs.find(({ id }) => id === requestedTab)?.id ?? 'overview';
     const selectTab = (nextTab) => {
         const next = new URLSearchParams(searchParams);
         if (nextTab === 'overview') next.delete('tab');
@@ -368,34 +377,20 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                     </section>
                 </aside>
                 <div className="v2-profile-main">
-                    <div className="v2-profile-tabs-row">
-                        <div className="v2-profile-tabs" role="tablist" aria-label="Nội dung hồ sơ">
+                    <DetailTabBar role="tablist" aria-label="Nội dung hồ sơ">
+                        {profileTabs.map(({ id, label, icon: Icon }) => (
                             <button
+                                key={id}
+                                type="button"
                                 role="tab"
-                                aria-selected={tab === 'overview'}
-                                className={tab === 'overview' ? 'is-active' : ''}
-                                onClick={() => selectTab('overview')}
+                                aria-selected={tab === id}
+                                onClick={() => selectTab(id)}
                             >
-                                Tổng quan
+                                <Icon size={17} aria-hidden="true" />
+                                {label}
                             </button>
-                            <button
-                                role="tab"
-                                aria-selected={tab === 'evidence'}
-                                className={tab === 'evidence' ? 'is-active' : ''}
-                                onClick={() => selectTab('evidence')}
-                            >
-                                Minh chứng
-                            </button>
-                            <button
-                                role="tab"
-                                aria-selected={tab === 'settings'}
-                                className={tab === 'settings' ? 'is-active' : ''}
-                                onClick={() => selectTab('settings')}
-                            >
-                                Cài đặt
-                            </button>
-                        </div>
-                    </div>
+                        ))}
+                    </DetailTabBar>
                     {tab === 'overview' ? (
                         <>
                             {!shared && <div id="profile-certificates"><ActivityCertificates api={api} display={certificateDisplay} /></div>}

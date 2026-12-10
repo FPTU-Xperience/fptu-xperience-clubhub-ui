@@ -1,160 +1,331 @@
-import { CalendarDays, MapPin, Mail, Phone, ExternalLink, ShieldCheck, Users } from 'lucide-react';
-import { DiscoveryTagSection } from '../DiscoveryTagFields';
+import { useId, useRef, useState } from 'react';
+import {
+    ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Globe, LayoutGrid, Mail, MapPin,
+    FileText, Image, MessageCircle, Phone, ShieldCheck, UserPlus, Users,
+} from 'lucide-react';
+import { DiscoveryTagList } from '../DiscoveryTagFields';
+import { campusLabel } from '../../../pages/v2/profile-options';
+import { STUDY_DAYS } from '../../../pages/v2/study-schedule-data';
+import DetailTabBar from '../common/DetailTabBar';
+import { EditorialBody, EditorialEditor, EditorialGallery, useEditorialContent } from '../common/EditorialContent';
+import ClubPublicActivities from './ClubPublicActivities';
 import './ClubPublicContent.scss';
+
+const TABS = [
+    { id: 'overview', label: 'Tổng quan', icon: LayoutGrid },
+    { id: 'about', label: 'Giới thiệu', icon: BookOpen },
+    { id: 'activities', label: 'Hoạt động', icon: CalendarDays },
+    { id: 'media', label: 'Media', icon: Image },
+    { id: 'documents', label: 'Tài liệu', icon: FileText },
+    { id: 'membership', label: 'Tham gia CLB', icon: UserPlus },
+    { id: 'rules', label: 'Nội quy', icon: ShieldCheck },
+    { id: 'contact', label: 'Liên hệ', icon: Mail },
+];
+
+const missingRules = 'CLB chưa công bố nội quy riêng.';
+const missingRequirements = 'CLB chưa công bố điều kiện tuyển thành viên.';
+const missingDescription = 'CLB chưa cập nhật phần giới thiệu.';
 
 export function ClubRulesContent({ rules }) {
     return rules?.trim() ? (
         <div className="club-public-prose">{rules}</div>
     ) : (
-        <p className="club-public-empty">
-            CLB chưa công bố nội quy riêng. Bạn có thể liên hệ ban chủ nhiệm để được hướng dẫn trước khi đăng ký.
-        </p>
+        <p className="club-public-empty">{missingRules} Bạn có thể hỏi ban chủ nhiệm trước khi nộp hồ sơ.</p>
     );
 }
-function ContactLink({ href, children }) {
+
+function Panel({ title, icon: Icon, children, className = '' }) {
     return (
-        <a href={href} target="_blank" rel="noopener noreferrer">
+        <section className={`club-public-panel ${className}`}>
+            <h2 className="club-public-panel-title">
+                <span className="club-public-icon"><Icon size={19} aria-hidden="true" /></span>
+                {title}
+            </h2>
             {children}
-            <ExternalLink size={15} aria-hidden="true" />
-        </a>
+        </section>
     );
 }
-export default function ClubPublicContent({ club, preview = false, exposureRef }) {
-    const prefix = preview ? 'preview-club' : 'club';
+
+function Fact({ icon: Icon, label, children }) {
+    return (
+        <div className="club-public-fact">
+            <dt>{Icon && <Icon size={17} aria-hidden="true" />}{label}</dt>
+            <dd>{children}</dd>
+        </div>
+    );
+}
+
+function DetailButton({ children, onClick }) {
+    return (
+        <button className="club-public-detail-link" type="button" onClick={onClick}>
+            {children} <ArrowRight size={16} aria-hidden="true" />
+        </button>
+    );
+}
+
+function excerpt(value) {
+    const text = value?.trim().replace(/\s+/g, ' ');
+    if (!text || text.length <= 150) return text;
+    const boundary = text.lastIndexOf(' ', 150);
+    return `${text.slice(0, boundary > 110 ? boundary : 150)}…`;
+}
+
+function AboutPanel({ club, overview, onOpen, editorial, onEdit }) {
+    return (
+        <Panel title="Giới thiệu CLB" icon={BookOpen} className={overview ? 'club-public-intro' : ''}>
+            <EditorialBody editorial={editorial} fallback={club.description?.trim() || missingDescription} fallbackClass="club-public-prose" />
+            {onEdit && <DetailButton onClick={onEdit}>Chỉnh sửa nội dung</DetailButton>}
+            {club.discoveryTags?.length > 0 && (
+                <div className="club-public-topics">
+                    <h3>Chủ đề</h3>
+                    <DiscoveryTagList tags={club.discoveryTags} />
+                </div>
+            )}
+            {overview ? <DetailButton onClick={onOpen}>Xem giới thiệu</DetailButton> : (
+                <dl className="club-public-facts club-public-facts--grid">
+                    {club.category && <Fact label="Lĩnh vực">{club.category}</Fact>}
+                    {club.campusCode && <Fact label="Cơ sở">{campusLabel(club.campusCode)}</Fact>}
+                    {club.memberCount != null && <Fact label="Thành viên">{club.memberCount.toLocaleString('vi-VN')}</Fact>}
+                    {club.code && <Fact label="Mã CLB">{club.code}</Fact>}
+                    {club.founded && <Fact label="Thành lập">{club.founded}</Fact>}
+                </dl>
+            )}
+        </Panel>
+    );
+}
+
+function SchedulePanel({ club, onOpen }) {
+    const schedule = club.schedule;
+    const days = STUDY_DAYS.filter((_, index) => schedule?.weekdays.includes(index + 1));
+    const hasSchedule = days.length > 0 && schedule.startTime && schedule.endTime;
+
+    return (
+        <Panel title="Lịch sinh hoạt" icon={CalendarDays}>
+            <dl className="club-public-facts">
+                <Fact icon={Clock3} label={hasSchedule && schedule.repeatWeekly ? 'Hằng tuần' : 'Thời gian'}>
+                    {hasSchedule ? (
+                        <>
+                            {days.map(({ label }) => label).join(', ')}
+                            <br />
+                            <strong>{schedule.startTime}–{schedule.endTime}</strong>
+                        </>
+                    ) : club.scheduleLabel?.trim() || 'Đang cập nhật'}
+                </Fact>
+                {hasSchedule && schedule.semesterId && <Fact icon={BookOpen} label="Học kỳ">{schedule.semesterId}</Fact>}
+                <Fact icon={MapPin} label="Địa điểm sinh hoạt">{club.locationLabel?.trim() || 'Đang cập nhật'}</Fact>
+            </dl>
+            {onOpen && <DetailButton onClick={onOpen}>Xem hoạt động</DetailButton>}
+        </Panel>
+    );
+}
+
+function LeadersPanel({ leaders }) {
+    if (!leaders?.length) return null;
+    return (
+        <Panel title="Ban điều hành" icon={Users}>
+            <ul className="club-public-leaders">
+                {leaders.map(({ displayName, roleLabel }, index) => (
+                    <li key={`${displayName}:${roleLabel}:${index}`}>
+                        <span className="club-public-initial" aria-hidden="true">
+                            {displayName.trim().split(/\s+/).slice(-2).map((word) => word[0]).join('').toUpperCase()}
+                        </span>
+                        <div><strong>{displayName}</strong><small>{roleLabel}</small></div>
+                    </li>
+                ))}
+            </ul>
+        </Panel>
+    );
+}
+
+function ContactPanel({ club, onOpen }) {
+    const { email, phone } = club.contact || {};
+    const channels = [
+        email && { label: 'Email', value: email, href: `mailto:${email}`, icon: Mail },
+        phone && { label: 'Điện thoại', value: phone, href: `tel:${phone.replace(/[^\d+]/g, '')}`, icon: Phone },
+        club.websiteUrl && { label: 'Website chính thức', href: club.websiteUrl, icon: Globe, external: true },
+        club.socialUrl && { label: 'Trang mạng xã hội', href: club.socialUrl, icon: MessageCircle, external: true },
+    ].filter(Boolean);
+
+    return (
+        <Panel title="Kết nối với CLB" icon={Mail}>
+            {channels.length ? (
+                <ul className="club-public-channels">
+                    {channels.map(({ label, value, href, icon: Icon, external }) => (
+                        <li key={label}>
+                            <a href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
+                                <Icon size={17} aria-hidden="true" />
+                                <span><strong>{label}</strong>{value && <small>{value}</small>}</span>
+                                <ArrowUpRight size={16} aria-hidden="true" />
+                            </a>
+                        </li>
+                    ))}
+                </ul>
+            ) : <p className="club-public-empty">CLB chưa công bố email, số điện thoại hoặc trang cộng đồng.</p>}
+            {onOpen && <DetailButton onClick={onOpen}>Xem liên hệ</DetailButton>}
+        </Panel>
+    );
+}
+
+function RecruitmentStatus({ club }) {
+    const label = club.isRecruiting ? 'Đang tuyển thành viên'
+        : club.hasRecruitmentStatus ? 'Chưa mở tuyển' : 'Chưa công bố đợt tuyển';
+    return <span className={`club-public-status${club.isRecruiting ? ' is-open' : ''}`}>{label}</span>;
+}
+
+function MembershipPanel({ club, action }) {
+    return (
+        <div className="club-public-columns">
+            <Panel title="Điều kiện và cách tham gia" icon={UserPlus}>
+                <RecruitmentStatus club={club} />
+                <p className="club-public-prose">{club.membershipRequirements?.trim() || missingRequirements}</p>
+                {action && <div className="club-public-membership-action">{action}</div>}
+            </Panel>
+            <Panel title="Chuẩn bị hồ sơ" icon={BookOpen}>
+                <ol className="club-public-steps">
+                    <li><strong>Cập nhật hồ sơ cá nhân</strong><p>Kiểm tra ngày sinh và số điện thoại để ClubHub điền vào đơn.</p></li>
+                    <li><strong>Điền đơn gia nhập</strong><p>Nêu lý do muốn tham gia, đọc nội quy và xác nhận cam kết với CLB.</p></li>
+                    <li><strong>Theo dõi phản hồi</strong><p>Sau khi gửi, xem trạng thái hồ sơ trong mục Đơn của tôi.</p></li>
+                </ol>
+            </Panel>
+        </div>
+    );
+}
+
+function PlansPanel({ club }) {
+    return (
+        <Panel title="Sự kiện và chương trình dự kiến" icon={CalendarDays}>
+            <p className="club-public-prose">{club.majorEvents?.trim() || 'CLB chưa công bố kế hoạch sự kiện.'}</p>
+        </Panel>
+    );
+}
+
+function Overview({ club, activities, select, editorial, onEdit }) {
+    const hasPlans = Boolean(club.majorEvents?.trim());
+    return (
+        <div className="club-public-stack club-public-overview">
+            <div className="club-public-overview-lead">
+                <AboutPanel club={club} overview onOpen={() => select('about')} editorial={editorial} onEdit={onEdit} />
+                <SchedulePanel club={club} onOpen={() => select('activities')} />
+            </div>
+            {(activities || hasPlans) && (
+                <div className="club-public-summary-grid">
+                    {activities && (
+                        <Panel title="Hoạt động nổi bật" icon={CalendarDays}>
+                            <ClubPublicActivities result={activities} clubId={club.id} compact />
+                            <DetailButton onClick={() => select('activities')}>Xem lịch và hoạt động</DetailButton>
+                        </Panel>
+                    )}
+                    {hasPlans && <PlansPanel club={club} />}
+                </div>
+            )}
+            <div className="club-public-summary-grid">
+                <Panel title="Tham gia CLB" icon={UserPlus}>
+                    <RecruitmentStatus club={club} />
+                    <p className="club-public-prose">{excerpt(club.membershipRequirements) || missingRequirements}</p>
+                    <DetailButton onClick={() => select('membership')}>Xem cách tham gia</DetailButton>
+                </Panel>
+                <Panel title="Nội quy CLB" icon={ShieldCheck}>
+                    <p className="club-public-prose">{excerpt(club.rules) || missingRules}</p>
+                    <DetailButton onClick={() => select('rules')}>Xem nội quy</DetailButton>
+                </Panel>
+            </div>
+            <div className="club-public-summary-grid">
+                <LeadersPanel leaders={club.publicLeaders} />
+                <ContactPanel club={club} onOpen={() => select('contact')} />
+            </div>
+        </div>
+    );
+}
+
+export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable }) {
+    const uid = useId();
+    const [previewTab, setPreviewTab] = useState('overview');
+    const [editing, setEditing] = useState(false);
+    const editorial = useEditorialContent(api, 'club', club.id, sessionKey);
+    const edit = editable && editorial.data?.canEdit ? () => setEditing(true) : undefined;
+    const active = TABS.find(({ id }) => id === (selectedTab ?? previewTab))?.id ?? 'overview';
+    const tabs = useRef({});
+    const select = onTabChange ?? setPreviewTab;
+    const focusTab = (tab) => {
+        tabs.current[tab]?.focus();
+        select(tab);
+    };
+    const handleTabKey = (event) => {
+        const index = TABS.findIndex(({ id }) => id === active);
+        const destination = {
+            ArrowLeft: (index + TABS.length - 1) % TABS.length,
+            ArrowRight: (index + 1) % TABS.length,
+            Home: 0,
+            End: TABS.length - 1,
+        }[event.key];
+        if (destination === undefined) return;
+        event.preventDefault();
+        focusTab(TABS[destination].id);
+    };
+
+    const panels = {
+        overview: <Overview club={club} activities={activities} select={focusTab} editorial={editorial} onEdit={edit} />,
+        about: (
+            <div className="club-public-columns">
+                <AboutPanel club={club} editorial={editorial} onEdit={edit} />
+                <LeadersPanel leaders={club.publicLeaders} />
+            </div>
+        ),
+        activities: (
+            <div className="club-public-columns">
+                <div className="club-public-stack">
+                    {activities && (
+                        <Panel title="Hoạt động công khai" icon={CalendarDays}>
+                            <ClubPublicActivities result={activities} clubId={club.id} />
+                        </Panel>
+                    )}
+                    <PlansPanel club={club} />
+                </div>
+                <SchedulePanel club={club} />
+            </div>
+        ),
+        media: <Panel title="Media" icon={Image}><EditorialGallery editorial={editorial} kind="MEDIA" /></Panel>,
+        documents: <Panel title="Tài liệu" icon={FileText}><EditorialGallery editorial={editorial} kind="DOCUMENT" /></Panel>,
+        membership: <MembershipPanel club={club} action={membershipAction} />,
+        rules: (
+            <Panel title="Nội quy câu lạc bộ" icon={ShieldCheck} className="club-public-reading">
+                <ClubRulesContent rules={club.rules} />
+            </Panel>
+        ),
+        contact: (
+            <div className="club-public-reading">
+                <ContactPanel club={club} />
+            </div>
+        ),
+    };
+
     return (
         <div className="club-public-content">
-            {!preview && (
-                <nav className="club-public-navigation" aria-label="Nội dung trang CLB">
-                    <a href={`#${prefix}-about`}>Giới thiệu</a>
-                    <a href={`#${prefix}-membership`}>Tham gia CLB</a>
-                    <a href={`#${prefix}-rules`}>Nội quy</a>
-                    <a href={`#${prefix}-contact`}>Liên hệ</a>
-                </nav>
-            )}
-            <div className="club-public-columns">
-                <div className="club-public-main">
-                    <section ref={exposureRef} className="club-public-panel" id={`${prefix}-about`}>
-                        <header>
-                            <span>VỀ CÂU LẠC BỘ</span>
-                            <h2>Giới thiệu CLB</h2>
-                        </header>
-                        <p className="club-public-prose">
-                            {club.description || 'CLB chưa cập nhật thông tin giới thiệu.'}
-                        </p>
-                        <DiscoveryTagSection tags={club.discoveryTags || []} />
-                    </section>
-                    {club.majorEvents?.trim() && (
-                        <section className="club-public-panel">
-                            <header>
-                                <span>HOẠT ĐỘNG CỦA CLB</span>
-                                <h2>Sự kiện và chương trình dự kiến</h2>
-                            </header>
-                            <p className="club-public-prose">{club.majorEvents}</p>
-                        </section>
-                    )}
-                    <section className="club-public-panel" id={`${prefix}-membership`}>
-                        <header>
-                            <span>TRỞ THÀNH MỘT PHẦN CỦA CLB</span>
-                            <h2>Điều kiện và cách tham gia</h2>
-                        </header>
-                        {club.membershipRequirements?.trim() ? (
-                            <p className="club-public-prose">{club.membershipRequirements}</p>
-                        ) : (
-                            <p className="club-public-empty">
-                                CLB chưa công bố điều kiện tuyển riêng. Liên hệ ban chủ nhiệm để tìm hiểu đối tượng và
-                                quy trình tham gia.
-                            </p>
-                        )}
-                    </section>
-                    <section className="club-public-panel club-public-rules" id={`${prefix}-rules`}>
-                        <header>
-                            <span>
-                                <ShieldCheck size={16} aria-hidden="true" /> THÔNG TIN TỪ CLB
-                            </span>
-                            <h2>Nội quy câu lạc bộ</h2>
-                        </header>
-                        <ClubRulesContent rules={club.rules} />
-                    </section>
+            <DetailTabBar listRef={exposureRef} role="tablist" aria-label="Nội dung trang CLB">
+                {TABS.map(({ id, label, icon: Icon }) => (
+                    <button
+                        key={id}
+                        ref={(element) => { tabs.current[id] = element; }}
+                        type="button"
+                        role="tab"
+                        id={`${uid}-tab-${id}`}
+                        aria-selected={active === id}
+                        aria-controls={`${uid}-panel-${id}`}
+                        tabIndex={active === id ? 0 : -1}
+                        onKeyDown={handleTabKey}
+                        onClick={() => { if (id !== active) select(id); }}
+                    >
+                        <Icon size={17} aria-hidden="true" />{label}
+                    </button>
+                ))}
+            </DetailTabBar>
+            {TABS.map(({ id }) => (
+                <div key={id} id={`${uid}-panel-${id}`} role="tabpanel" aria-labelledby={`${uid}-tab-${id}`}
+                    tabIndex={active === id ? 0 : -1} hidden={active !== id}>
+                    {active === id && panels[id]}
                 </div>
-                <aside className="club-public-sidebar">
-                    <section className="club-public-panel">
-                        <h2>Lịch sinh hoạt</h2>
-                        <div className="club-public-fact">
-                            <CalendarDays size={19} />
-                            <div>
-                                <small>Thời gian</small>
-                                <p>{club.scheduleLabel || 'Chưa cập nhật lịch sinh hoạt.'}</p>
-                            </div>
-                        </div>
-                        <div className="club-public-fact">
-                            <MapPin size={19} />
-                            <div>
-                                <small>Địa điểm</small>
-                                <p>{club.locationLabel || 'Chưa cập nhật địa điểm.'}</p>
-                            </div>
-                        </div>
-                    </section>
-                    {!!club.publicLeaders?.length && (
-                        <section className="club-public-panel">
-                            <h2>
-                                <Users size={18} /> Ban điều hành
-                            </h2>
-                            <ul className="club-public-leaders">
-                                {club.publicLeaders.map((person, index) => (
-                                    <li key={`${person.displayName}:${person.roleLabel}:${index}`}>
-                                        <span className="club-public-initial" aria-hidden="true">
-                                            {person.displayName
-                                                .trim()
-                                                .split(/\s+/)
-                                                .slice(-2)
-                                                .map((x) => x[0])
-                                                .join('')}
-                                        </span>
-                                        <div>
-                                            <strong>{person.displayName}</strong>
-                                            <small>{person.roleLabel}</small>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    )}
-                    <section className="club-public-panel" id={`${prefix}-contact`}>
-                        <h2>Kết nối với CLB</h2>
-                        {club.contact?.email && (
-                            <div className="club-public-fact">
-                                <Mail size={18} />
-                                <div>
-                                    <small>Email</small>
-                                    <a href={`mailto:${club.contact.email}`}>{club.contact.email}</a>
-                                </div>
-                            </div>
-                        )}
-                        {club.contact?.phone && (
-                            <div className="club-public-fact">
-                                <Phone size={18} />
-                                <div>
-                                    <small>Điện thoại</small>
-                                    <a href={`tel:${club.contact.phone.replace(/[^\d+]/g, '')}`}>
-                                        {club.contact.phone}
-                                    </a>
-                                </div>
-                            </div>
-                        )}
-                        {(club.websiteUrl || club.socialUrl) && (
-                            <div className="club-public-links">
-                                {club.websiteUrl && (
-                                    <ContactLink href={club.websiteUrl}>Website chính thức</ContactLink>
-                                )}
-                                {club.socialUrl && <ContactLink href={club.socialUrl}>Trang mạng xã hội</ContactLink>}
-                            </div>
-                        )}
-                        {!club.contact?.email && !club.contact?.phone && !club.websiteUrl && !club.socialUrl && (
-                            <p className="club-public-empty">CLB chưa cập nhật kênh liên hệ.</p>
-                        )}
-                    </section>
-                </aside>
-            </div>
+            ))}
+            {editing && edit && <EditorialEditor editorial={editorial} fallback={club.description} onClose={() => setEditing(false)} />}
         </div>
     );
 }

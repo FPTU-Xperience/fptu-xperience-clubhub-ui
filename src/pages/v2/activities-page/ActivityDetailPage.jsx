@@ -9,6 +9,7 @@ import { useClubDirectory } from '../discover-data';
 import PageState from '../../../components/v2/PageState';
 import ActivityProfileLayout, { ActivityOverview } from '../../../components/v2/activity-detail/ActivityProfileLayout';
 import ActivityResources from '../../../components/v2/activity-detail/ActivityResources';
+import { EditorialGallery, useEditorialContent } from '../../../components/v2/common/EditorialContent';
 import ActivityAttendance from '../../../components/v2/activity-detail/ActivityAttendance';
 import { publicActivityResources } from '../../../components/v2/activity-detail/activity-resources-data';
 import '../../../components/v2/activity-card/ActivityCard.scss';
@@ -16,6 +17,8 @@ import './ActivityDetailPage.scss';
 import ClubNavigationLinks from '../../../components/v2/common/ClubNavigationLinks';
 import PublicShareButton from '../../../components/v2/common/PublicShareButton';
 import ActivityStaffingPanel from '../../../components/v2/activity-detail/ActivityStaffingPanel';
+import useActivityStaffing from '../../../components/v2/activity-detail/useActivityStaffing';
+import { hasRecruitmentPositions } from '../../../services/activity-staffing';
 import StudentSessionSources from '../../../components/v2/activity-detail/StudentSessionSources';
 import { useAttendanceOpen } from '../../../components/v2/activity-detail/useAttendanceOpen';
 import ActivityRecap from '../../../components/v2/activity-detail/ActivityRecap';
@@ -50,6 +53,7 @@ export function PublicActivityProfile({
     shareAction,
 }) {
     const contest = useActivityContest(api, activity.id, sessionKey);
+    const editorial = useEditorialContent(api, 'activity', activity.id, sessionKey);
     const [localTab, setLocalTab] = useState('overview');
     const [attendanceRevision, setAttendanceRevision] = useState(0);
     const [registrationChange, setRegistrationChange] = useState(null);
@@ -59,8 +63,15 @@ export function PublicActivityProfile({
     const attendanceOpen = useAttendanceOpen(api, activity.id,
         showAttendance && !['COMPLETED', 'CANCELLED', 'POSTPONED'].includes(activity.status));
     const selectedTab = activeTab ?? localTab;
-    const tab = selectedTab === 'attendance' && !showAttendance ? 'overview' : selectedTab;
+    const staffing = useActivityStaffing(api, activity.clubId ? activity.id : null, sessionKey);
+    const showRecruitment = hasRecruitmentPositions(staffing.data);
+    const tab = selectedTab === 'attendance' && !showAttendance ? 'overview'
+        : selectedTab === 'recruitment' && !showRecruitment ? 'assignments' : selectedTab;
     const setTab = onTabChange ?? setLocalTab;
+    const selectTab = (next) => {
+        if (next === 'assignments' || next === 'recruitment') staffing.retry();
+        setTab(next);
+    };
     const resources = workspaceRead || observation ? activity.resources : publicActivityResources(activity.resources);
     const membership = useMyClubSelection(api, sessionKey);
     const approvedMemberships = useMyApprovedMemberships(api, sessionKey);
@@ -68,7 +79,6 @@ export function PublicActivityProfile({
         activityWorkspacePath(activity.clubId, membership, approvedMemberships) ||
         (observation && clubCode ? `/ctsv/clubs/${encodeURIComponent(clubCode)}/workspace` : null);
     const clubLink = <ClubNavigationLinks clubCode={clubCode} workspacePath={workspacePath} />;
-    const campusActivity = !activity.clubId;
     const showRecap = activity.status === 'COMPLETED' &&
         (tab === 'recap' || (!observation && registered));
     const interaction = useDiscoveryInteraction(
@@ -79,9 +89,7 @@ export function PublicActivityProfile({
     );
     const baseTabs = tabs.filter(
         ([id]) =>
-            (id !== 'attendance' || showAttendance) &&
-            (!campusActivity || !['assignments', 'recruitment'].includes(id)) &&
-            (!observation || !['assignments', 'recruitment'].includes(id)),
+            (id !== 'attendance' || showAttendance) && (id !== 'recruitment' || showRecruitment),
     );
     const availableTabs = contest.data?.enabled ? [...baseTabs, ['contest', 'Bảng xếp hạng']] : baseTabs;
     return (
@@ -91,7 +99,7 @@ export function PublicActivityProfile({
             tabs={showRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs}
             tabBadges={attendanceOpen ? { attendance: 'Đang mở' } : undefined}
             tab={tab}
-            onTabChange={setTab}
+            onTabChange={selectTab}
             actions={
                 <>
                     {clubLink}
@@ -119,7 +127,7 @@ export function PublicActivityProfile({
                 <PageState status="loading" />
             ) : (
                 <>
-                    {tab === 'overview' && <ActivityOverview activity={activity} clubLink={clubLink} />}
+                    {tab === 'overview' && <ActivityOverview activity={activity} clubLink={clubLink} editorial={editorial} />}
                     {tab === 'rewards' && <ActivityRewards key={`${sessionKey}:${activity.id}`} api={api} activity={activity} contest={contest} />}
                     {tab === 'contest' && contest.data?.enabled && (
                         <ActivityContest
@@ -132,8 +140,13 @@ export function PublicActivityProfile({
                     )}
                     {tab === 'recap' && (showRecap ? <ActivityRecap api={api} activityId={activity.id} />
                         : <PageState status="empty" title="Tổng kết chưa mở" description="Có thể xem tổng kết khi hoạt động đã hoàn thành." />)}
-                    {tab === 'documents' && <ActivityResources resources={resources} kind="DOCUMENT" />}
-                    {tab === 'media' && <ActivityResources resources={resources} kind="MEDIA" />}
+                    {['documents', 'media'].includes(tab) && (
+                        <EditorialGallery editorial={editorial} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'} showEmpty={false} />
+                    )}
+                    {tab === 'documents' && <ActivityResources resources={resources} kind="DOCUMENT"
+                        showEmpty={!editorial.gallery.some((file) => file.kind === 'DOCUMENT')} />}
+                    {tab === 'media' && <ActivityResources resources={resources} kind="MEDIA"
+                        showEmpty={!editorial.gallery.some((file) => file.kind === 'MEDIA')} />}
                     {['media', 'documents'].includes(tab) && activity.resourceAvailability !== 'AVAILABLE' && (
                         <p role="status">Chưa tải được nguồn tài nguyên hoặc bạn chưa có quyền xem.</p>
                     )}
@@ -142,6 +155,9 @@ export function PublicActivityProfile({
                             key={`${sessionKey}:${activity.id}:${tab}`}
                             activityId={activity.id}
                             mode={tab}
+                            readOnly={observation}
+                            staffing={staffing}
+                            contactPoint={activity.contactPoint}
                         />
                     )}
                     {tab === 'attendance' && (
@@ -184,7 +200,7 @@ export default function ActivityDetailPage({ api, sessionKey }) {
     const [selection, setSelection] = useState({ activityId, tab: 'overview' });
     const params = new URLSearchParams(location.search);
     const requestedTab = params.get('tab');
-    const linkedTab = requestedTab === 'rewards' || requestedTab === 'recap' || (requestedTab === 'attendance' && !observation)
+    const linkedTab = ['rewards', 'recap', 'recruitment'].includes(requestedTab) || (requestedTab === 'attendance' && !observation)
         ? requestedTab : 'overview';
     params.delete('tab');
     const backSearch = params.size ? `?${params}` : '';

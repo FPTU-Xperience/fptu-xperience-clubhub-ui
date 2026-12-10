@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { canManageActivityPublication, saveActivityPublication } from '../../../activity-publication';
 import { publishPublicMediaSaved } from '../../../../../services/public-media-sync';
-import './ActivityPublicationControl.scss';
 
 const vietnamDateTime = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -38,7 +38,17 @@ function RegistrationFields({ activity, disabled }) {
     );
 }
 
-export default function ActivityPublicationControl({ api, activity, access, busy, hasUnsavedContent, onSaved }) {
+function PublicationAction({ expanded, panelId, onToggle, disabled }) {
+    return (
+        <button type="button" className="v2-button" aria-expanded={expanded} aria-controls={panelId}
+            onClick={onToggle} disabled={disabled}>
+            Lịch công khai <ChevronDown size={15} aria-hidden="true" />
+        </button>
+    );
+}
+
+export default function ActivityPublicationControl({ api, activity, access, busy, hasUnsavedContent, onSaved, expanded, onToggle }) {
+    const panelId = useId();
     const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
@@ -57,6 +67,7 @@ export default function ActivityPublicationControl({ api, activity, access, busy
     }, [activity]);
     const canManage = canManageActivityPublication(confirmed, access);
     const known = typeof confirmed.isPublished === 'boolean';
+    const messages = <>{error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}</>;
     const toggle = async (event, target = !confirmed.isPublished) => {
         event.preventDefault();
         if (lock.current || busy || hasUnsavedContent || !canManage) return;
@@ -116,64 +127,58 @@ export default function ActivityPublicationControl({ api, activity, access, busy
             } catch (issue) { if (alive.current) setError(issue.message); }
             finally { lock.current = false; if (alive.current) setPending(false); }
         };
-        return (
-            <section className="v2-activity-publication">
-                <div>
-                    <h2>Xuất bản & đăng ký</h2>
-                    <p>{publish ? 'Chọn cửa sổ đăng ký theo giờ Việt Nam trước khi công khai.'
-                        : operation === 'CLOSE' ? 'Đang công khai. Bạn có thể đóng đăng ký.'
-                        : 'Đã đóng đăng ký. Hoạt động vẫn hiển thị cho người có quyền xem.'}</p>
-                    {error && <p role="alert">{error}</p>}
-                    {notice && <p role="status">{notice}</p>}
+        return <>
+            <section className="v2-activity-operation v2-activity-operation--publication" aria-label="Công khai hoạt động">
+                <div className="v2-activity-operation-control">
+                    <span>{publish ? 'Bản nháp' : operation === 'CLOSE' ? 'Đã công khai' : 'Đã đóng đăng ký'}</span>
+                    {publish && <PublicationAction expanded={expanded} panelId={panelId} onToggle={onToggle} disabled={disabled} />}
+                    {operation === 'CLOSE' && <form onSubmit={submit}>
+                        <button type="submit" className="v2-button" disabled={disabled}>Đóng đăng ký</button>
+                    </form>}
                 </div>
-                {operation && (
-                    <form key={confirmed.version} onSubmit={submit}>
-                        {publish && <RegistrationFields activity={confirmed} disabled={disabled} />}
-                        <button type="submit" className="v2-button" disabled={disabled}>
-                            {publish ? 'Công khai bản nháp' : 'Đóng đăng ký'}
-                        </button>
-                    </form>
-                )}
+                {messages}
             </section>
-        );
+            {publish && <section id={panelId} hidden={!expanded} className="v2-activity-operation-details" aria-label="Lịch công khai">
+                <form key={confirmed.version} onSubmit={submit}>
+                    <p>Chọn cửa sổ đăng ký theo giờ Việt Nam trước khi công khai.</p>
+                    <RegistrationFields activity={confirmed} disabled={disabled} />
+                    <button type="submit" className="v2-button" disabled={disabled}>Công khai bản nháp</button>
+                </form>
+            </section>}
+        </>;
     }
-    return (
-        <section className="v2-activity-publication" aria-labelledby="activity-publication-title">
-            <div>
-                <h2 id="activity-publication-title">Công khai hoạt động</h2>
-                {known && !confirmed.isPublished && canManage && <p>Các mốc dùng giờ Việt Nam.</p>}
-                {error && <p role="alert">{error}</p>}
-                {notice && <p role="status">{notice}</p>}
+    const canSetSchedule = known && !confirmed.isPublished && canManage;
+    const disabled = pending || busy || hasUnsavedContent;
+    return <>
+        <section className="v2-activity-operation v2-activity-operation--publication" aria-label="Công khai hoạt động">
+            <div className="v2-activity-operation-control">
+                <span>{known ? (confirmed.isPublished ? 'Đã công khai' : confirmed.publishAtUtc ? 'Đã hẹn công khai' : 'Chưa công khai') : 'Chưa đồng bộ'}</span>
+                {canSetSchedule ? <PublicationAction expanded={expanded} panelId={panelId} onToggle={onToggle} disabled={disabled} /> : (
+                    <button type="button" role="switch" aria-label="Công khai hoạt động"
+                        aria-checked={confirmed.isPublished === true} aria-busy={pending}
+                        disabled={disabled || !canManage} onClick={toggle}>
+                        <span />
+                    </button>
+                )}
             </div>
-            {known && !confirmed.isPublished && canManage ? (
+            {messages}
+        </section>
+        {canSetSchedule && <section id={panelId} hidden={!expanded} className="v2-activity-operation-details" aria-label="Lịch công khai">
                 <form key={confirmed.publicationVersion} onSubmit={toggle}>
+                    <p>Các mốc dùng giờ Việt Nam.</p>
                     <label>
                         Hẹn giờ công khai (tùy chọn)
-                        <input name="publishAt" type="datetime-local" defaultValue={localValue(confirmed.publishAtUtc)} disabled={pending || busy || hasUnsavedContent} />
+                        <input name="publishAt" type="datetime-local" defaultValue={localValue(confirmed.publishAtUtc)} disabled={disabled} />
                     </label>
-                    <RegistrationFields activity={confirmed} disabled={pending || busy || hasUnsavedContent} />
-                    <button type="submit" className="v2-button" disabled={pending || busy || hasUnsavedContent}>
+                    <RegistrationFields activity={confirmed} disabled={disabled} />
+                    <button type="submit" className="v2-button" disabled={disabled}>
                         Lưu mốc công khai
                     </button>
                     {confirmed.publishAtUtc && <button type="button" className="v2-button"
-                        disabled={pending || busy || hasUnsavedContent} onClick={(event) => toggle(event, false)}>
+                        disabled={disabled} onClick={(event) => toggle(event, false)}>
                         Hủy lịch công khai
                     </button>}
                 </form>
-            ) : <div className="v2-activity-publication-toggle">
-                <span>{known ? (confirmed.isPublished ? 'Đã công khai' : 'Chưa công khai') : 'Chưa đồng bộ'}</span>
-                <button
-                    type="button"
-                    role="switch"
-                    aria-label="Công khai hoạt động"
-                    aria-checked={confirmed.isPublished === true}
-                    aria-busy={pending}
-                    disabled={pending || busy || hasUnsavedContent || !canManage}
-                    onClick={toggle}
-                >
-                    <span />
-                </button>
-            </div>}
-        </section>
-    );
+        </section>}
+    </>;
 }

@@ -5,7 +5,7 @@ import V2Modal from '../common/modal/V2Modal';
 import { resourceSize, youtubeEmbedUrl } from './activity-resources-data';
 import './ActivityResources.scss';
 
-export default function ActivityResources({ resources, kind, api = defaultApi }) {
+export default function ActivityResources({ resources, kind, api = defaultApi, showEmpty = true }) {
     const [selected, setSelected] = useState(null);
     const [fileUrl, setFileUrl] = useState('');
     const [error, setError] = useState('');
@@ -120,7 +120,7 @@ export default function ActivityResources({ resources, kind, api = defaultApi })
                         );
                     })}
                 </div>
-            ) : (
+            ) : showEmpty && (
                 <div className="v2-activity-resource-empty">
                     <div>{kind === 'DOCUMENT' ? <FileText size={28} /> : <Image size={28} />}</div>
                     <h3>{kind === 'DOCUMENT' ? 'Chưa có tài liệu' : 'Chưa có media'}</h3>

@@ -1,10 +1,11 @@
 import { useListQuery } from '../use-list-query';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
+import { isActivityApplicationSemester, workspaceSemesterForPeriod } from './workspace-semester-data';
 
 const WorkspaceSemesterContext = createContext({ semester: null, semesters: [], selectSemester: () => {} });
 export const useWorkspaceSemester = () => useContext(WorkspaceSemesterContext);
-export function useWorkspaceSemesterSelection(actorId, clubId, serverCatalog, api) {
+export function useWorkspaceSemesterSelection(actorId, clubId, serverCatalog, api, preferredPeriod) {
     const [catalog, setCatalog] = useState(null);
     const scope = `${actorId}:${clubId}`;
     useEffect(() => {
@@ -33,6 +34,7 @@ export function useWorkspaceSemesterSelection(actorId, clubId, serverCatalog, ap
     const [choice, setChoice] = useListQuery({ semester: '' });
     const semester =
         semesters.find((item) => String(item.id) === choice.semester) ||
+        workspaceSemesterForPeriod(semesters, preferredPeriod) ||
         semesters.find((item) => item.isCurrent) ||
         semesters[0] ||
         null;
@@ -44,6 +46,7 @@ export function useWorkspaceSemesterSelection(actorId, clubId, serverCatalog, ap
     return {
         semester,
         semesters,
+        loading: Boolean(api && clubId && catalog?.scope !== scope),
         error: catalog?.scope === scope ? catalog.error : '',
         selectSemester: (id) => {
             if (semesters.some((item) => String(item.id) === id)) setChoice('semester', id);
@@ -53,7 +56,7 @@ export function useWorkspaceSemesterSelection(actorId, clubId, serverCatalog, ap
 export function WorkspaceSemesterProvider({ value, children }) {
     return <WorkspaceSemesterContext.Provider value={value}>{children}</WorkspaceSemesterContext.Provider>;
 }
-export function WorkspaceSemesterSelect() {
+export function WorkspaceSemesterSelect({ activityApplications = false }) {
     const { semester, semesters, selectSemester, error } = useWorkspaceSemester();
     return (
         <label className="v2-workspace-term">
@@ -69,7 +72,9 @@ export function WorkspaceSemesterSelect() {
                 {semesters.map((item) => (
                     <option key={item.id} value={item.id}>
                         {item.label}
-                        {item.editable === false ? ' · Lưu trữ' : ''}
+                        {activityApplications
+                            ? isActivityApplicationSemester(item) ? '' : item.isCurrent ? ' · Chưa cấu hình ngày' : ' · Lưu trữ'
+                            : item.editable === false ? ' · Lưu trữ' : ''}
                     </option>
                 ))}
             </select>

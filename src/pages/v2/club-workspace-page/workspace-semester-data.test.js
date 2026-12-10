@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { workspaceSemesterQuery, workspaceSemesterKey, workspaceSemesterPath } from './workspace-semester-data.js';
+import { isActivityApplicationSemester, workspaceSemesterForPeriod, workspaceSemesterQuery, workspaceSemesterKey, workspaceSemesterPath } from './workspace-semester-data.js';
+
+test('activity applications use current semester dates independently of the report edit window', () => {
+    const semester = {
+        id: 'semester-guid', code: 'FALL2026', reportPeriod: 'REPORT-FA26', isCurrent: true, editable: false,
+        startUtc: '2026-09-01T00:00:00Z', endUtc: '2026-12-31T00:00:00Z',
+    };
+    assert.equal(isActivityApplicationSemester(semester), true);
+    assert.equal(isActivityApplicationSemester({ ...semester, isCurrent: false }), false);
+    assert.equal(isActivityApplicationSemester({ ...semester, endUtc: null }), false);
+    assert.equal(workspaceSemesterForPeriod([semester], 'report-fa26'), semester);
+    assert.equal(workspaceSemesterForPeriod([semester], 'FALL2026'), semester);
+});
 
 test('workspace navigation retains the selected semester without carrying other tab filters', () => {
     assert.equal(workspaceSemesterPath('/my-clubs/C1/finance', { id: 'SUMMER2026' }), '/my-clubs/C1/finance?semester=SUMMER2026');

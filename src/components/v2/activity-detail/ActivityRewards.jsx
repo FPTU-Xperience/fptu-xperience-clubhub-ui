@@ -51,7 +51,7 @@ export default function ActivityRewards({ api, activity, contest }) {
                             <div className="campus-reward-rule"><strong>{conditionLabel(reward)}</strong></div>
                             {reward.owned ? <p>Đã nhận</p> : reward.remaining != null &&
                                 <p>{reward.remaining > 0 ? `Còn ${reward.remaining} suất` : 'Đã hết số lượng'}</p>}
-                            {reward.questId && <Link to={`/activities?view=quests&quest=${encodeURIComponent(reward.questId)}`}>Xem nhiệm vụ</Link>}
+                            {reward.questId && <Link to={`/quests?quest=${encodeURIComponent(reward.questId)}`}>Xem nhiệm vụ</Link>}
                         </div>
                     </article>
                 ))}

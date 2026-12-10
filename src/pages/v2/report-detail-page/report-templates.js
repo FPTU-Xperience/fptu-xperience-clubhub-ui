@@ -1,3 +1,5 @@
+import { activitySemesterCode } from '../club-workspace-page/workspace-semester-data.js';
+
 export const REPORT_TEMPLATES = Object.freeze([
     {
         id: 'club-activity',
@@ -52,8 +54,11 @@ export function reportTemplateUrl(templateId, clubId, semester, activityId, base
     const template = REPORT_TEMPLATES.find((item) => item.id === templateId);
     if (!template) throw new Error('Mẫu báo cáo không hợp lệ.');
     const params = new URLSearchParams({ template: templateId, clubId: String(clubId) });
-    const period = semester?.reportPeriod || semester?.invitationCode || semester?.code || semester?.id;
+    const activityApplication = templateId === 'create-activity';
+    const period = activityApplication ? activitySemesterCode(semester)
+        : semester?.reportPeriod || semester?.invitationCode || semester?.code || semester?.id;
     if (period) params.set('period', period);
+    if (activityApplication && semester?.id) params.set('semester', String(semester.id));
     if (template.requiresActivity) params.set('activityId', String(activityId));
     if (!reportTemplateContext(params.toString())) throw new Error('Vui lòng chọn hoạt động và CLB hợp lệ.');
     return `${basePath}/create?${params}`;

@@ -54,9 +54,9 @@ export default function StudentQuests({ api, sessionKey, questId }) {
     };
     const quests = result.catalog?.filter((quest) => !questId || quest.id === questId) || [];
     return (
-        <section className="campus-quests" aria-label="Nhiệm vụ trong Hoạt động">
+        <section className="campus-quests" aria-label="Danh sách nhiệm vụ cấp trường">
             <header>
-                {questId && <Link className="v2-text-link" to="/activities?view=quests">Xem tất cả nhiệm vụ</Link>}
+                {questId && <Link className="v2-text-link" to="/quests">Xem tất cả nhiệm vụ</Link>}
                 <button className="v2-button" onClick={() => refresh((n) => n + 1)} disabled={!!busy}>
                     Tải lại tiến độ
                 </button>

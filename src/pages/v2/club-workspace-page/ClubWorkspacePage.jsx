@@ -16,6 +16,7 @@ import WorkspaceHome from './WorkspaceHome';
 import ClubDisbandRequest from './ClubDisbandRequest';
 import ReportDetailPage from '../report-detail-page/ReportDetailPage';
 import ReportEditorPage from '../report-detail-page/ReportEditorPage';
+import { reportTemplateContext } from '../report-detail-page/report-templates';
 import { canViewClubDeclarations } from './tabs/student-declarations/club-declarations-data';
 import './ClubWorkspacePage.scss';
 import { useAuth } from '../../../context/AuthContext';
@@ -32,11 +33,17 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
     const location = useLocation();
     const navigate = useNavigate();
     const manager = !observation && clubLeadership(access);
+    const encodedCode = encodeURIComponent(result.workspace?.clubCode || routeClubCode || '');
+    const base = observation ? `/ctsv/clubs/${encodedCode}/workspace` : `/my-clubs/${encodedCode}`;
+    const reportCreate = location.pathname.slice(base.length).replace(/\/$/, '') === '/reports/create';
+    const createContext = reportCreate ? reportTemplateContext(location.search) : null;
+    const activityApplication = createContext?.template.id === 'create-activity';
     const semesterSelection = useWorkspaceSemesterSelection(
         sessionKey,
         result.clubId,
         result.workspace?.semesters,
         api,
+        activityApplication ? createContext.period : undefined,
     );
     // Refresh shared summaries when entering activities or the member roster.
     const dashboardRefreshKey = /\/(activities|members)\/?$/.test(location.pathname) ? location.key : null;
@@ -48,8 +55,6 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
         semesterSelection.semester,
         dashboardRefreshKey,
     );
-    const encodedCode = encodeURIComponent(result.workspace?.clubCode || routeClubCode || '');
-    const base = observation ? `/ctsv/clubs/${encodedCode}/workspace` : `/my-clubs/${encodedCode}`;
     if (result.status !== 'populated')
         return (
             <div className="v2-public-content v2-workspace-state">
@@ -81,12 +86,10 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
     const activityDetailId =
         !observation && location.pathname.slice(base.length).match(/^\/activities\/([^/]+)\/?$/)?.[1];
     const reportDetailId = location.pathname.slice(base.length).match(/^\/reports\/([^/]+)\/?$/)?.[1];
-    const reportCreate = location.pathname.slice(base.length).replace(/\/$/, '') === '/reports/create';
     const reportEditId = location.pathname.slice(base.length).match(/^\/reports\/([^/]+)\/edit\/?$/)?.[1];
     const declarationSection = relativePath === 'student-declarations';
-    const sectionLabel = declarationSection && !observation
-        ? 'Trải nghiệm tự khai'
-        : activeSection?.[1] || 'Trang không khả dụng';
+    const sectionLabel = activityApplication ? 'Hồ sơ hoạt động'
+        : declarationSection && !observation ? 'Trải nghiệm tự khai' : activeSection?.[1] || 'Trang không khả dụng';
     return (
         <WorkspaceSemesterProvider value={semesterSelection}>
             <div
@@ -122,7 +125,7 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                             <span className={`v2-workspace-role ${manager ? 'is-manager' : ''}`}>
                                 {observation ? 'CTSV · Chỉ xem' : clubRoleSummary(access)}
                             </span>
-                            <WorkspaceSemesterSelect />
+                            <WorkspaceSemesterSelect activityApplications={activityApplication || relativePath === 'activities'} />
                         </div>
                     </header>
                     <div className="v2-workspace-content">
@@ -133,14 +136,15 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                             />
                         ) : reportCreate || reportEditId ? (
                             <ReportEditorPage
-                                key={`${sessionKey}:${result.clubId}:${reportEditId || 'create'}:${location.search}`}
+                                key={`${sessionKey}:${result.clubId}:${reportEditId || 'create'}:${location.search}:${activityApplication ? semesterSelection.semester?.id ?? '' : ''}`}
                                 api={api}
                                 sessionKey={sessionKey}
                                 workspace={result.workspace}
                                 base={base}
                                 semester={semesterSelection.semester}
+                                semesterCatalog={activityApplication ? semesterSelection : undefined}
                                 reportId={reportEditId}
-                                readOnly={observation || semesterSelection.semester?.editable === false}
+                                readOnly={observation || (!activityApplication && semesterSelection.semester?.editable === false)}
                             />
                         ) : reportDetailId ? (
                             <ReportDetailPage

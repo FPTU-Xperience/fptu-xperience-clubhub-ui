@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams, useLocation } from 'react-router-dom';
+import { Link, useParams, useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import ClubPublicContent, { ClubRulesContent } from '../../../components/v2/club-detail/ClubPublicContent';
 import V2Modal from '../../../components/v2/common/modal/V2Modal';
 import PageState from '../../../components/v2/PageState';
@@ -12,6 +12,7 @@ import { isAffairsViewer } from '../affairs-access';
 import ClubHeaderActions from '../../../components/v2/club-detail/ClubHeaderActions';
 import PublicShareButton from '../../../components/v2/common/PublicShareButton';
 import { useDiscoveryInteraction } from '../../../services/discovery-interactions';
+import { useActivityFeed } from '../activity-data';
 import './ClubDetailPage.scss';
 
 const joinProfile = (viewer, profileSnapshot) => ({
@@ -30,6 +31,29 @@ const joinProfile = (viewer, profileSnapshot) => ({
     acceptedClubRules: false,
     committedToParticipate: false,
 });
+
+function ClubDetailContent({ club, api, sessionKey, affairs, exposureRef, membershipAction }) {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const hasActivityFeed = !affairs && Number(club.id) > 0;
+    const activities = useActivityFeed(api, sessionKey, club.id, hasActivityFeed);
+
+    return (
+        <ClubPublicContent
+            club={club}
+            api={api}
+            sessionKey={sessionKey}
+            exposureRef={exposureRef}
+            selectedTab={location.hash.replace(/^#club-/, '')}
+            onTabChange={(tab) => navigate(
+                { pathname: location.pathname, search: location.search, hash: tab === 'overview' ? '' : `#club-${tab}` },
+                { preventScrollReset: true, state: location.state },
+            )}
+            activities={hasActivityFeed ? activities : null}
+            membershipAction={membershipAction}
+        />
+    );
+}
 
 export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }) {
     const location = useLocation();
@@ -161,7 +185,24 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
                             />
                             <PublicShareButton kind="club" id={club.id} />
                         </ClubProfileHeader>
-                        <ClubPublicContent club={club} exposureRef={interaction.ref} />
+                        <ClubDetailContent
+                            key={membershipScope}
+                            club={club}
+                            api={api}
+                            sessionKey={sessionKey}
+                            affairs={affairs}
+                            exposureRef={interaction.ref}
+                            membershipAction={!affairs && (
+                                <ClubHeaderActions
+                                    club={club}
+                                    clubCode={clubCode}
+                                    viewer={viewer}
+                                    joined={joined}
+                                    acceptingInvitation={acceptingInvitation}
+                                    onJoin={openJoin}
+                                />
+                            )}
+                        />
                     </>
                 )}
             </PageState>

@@ -68,6 +68,7 @@ export function safeClubPublicUrl(value) {
 
 export function mapClubPublicDetail(raw = {}, viewerAccess = []) {
     const entry = mapClubDirectoryEntry(raw);
+    const schedule = raw.schedule;
     const access = Array.isArray(viewerAccess)
         ? viewerAccess.find((item) => String(firstDefined(item.clubId, item.id, '')) === entry.id)
         : null;
@@ -90,6 +91,16 @@ export function mapClubPublicDetail(raw = {}, viewerAccess = []) {
     return {
         ...entry,
         coverImageUrl: firstDefined(raw.coverImageUrl, raw.coverUrl, ''),
+        scheduleLabel: typeof entry.scheduleLabel === 'string' ? entry.scheduleLabel : '',
+        schedule: Array.isArray(schedule?.weekdays) && typeof schedule.startTime === 'string' && typeof schedule.endTime === 'string'
+            ? {
+                  weekdays: schedule.weekdays,
+                  startTime: schedule.startTime,
+                  endTime: schedule.endTime,
+                  semesterId: typeof schedule.semesterId === 'string' ? schedule.semesterId : '',
+                  repeatWeekly: schedule.repeatWeekly === true,
+              }
+            : null,
         locationLabel: firstDefined(raw.locationLabel, raw.locationText, raw.location, raw.expectedLocation, ''),
         campusCode: String(raw.campusCode || ''),
         membershipRequirements: typeof raw.membershipRequirements === 'string' ? raw.membershipRequirements : '',

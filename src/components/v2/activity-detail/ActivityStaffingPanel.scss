@@ -11,6 +11,11 @@
     > header {
         margin-bottom: 22px;
     }
+    .v2-staffing-header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
     h2 {
         font-size: 22px;
         margin: 0 0 10px;
@@ -50,13 +55,35 @@
         border-radius: 9px;
         margin-bottom: 20px;
     }
-    .v2-staffing-positions {
+    .v2-staffing-positions,
+    .v2-staffing-roster {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 18px;
     }
+    .v2-staffing-roster {
+        margin-bottom: 20px;
+
+        h4 {
+            margin: 0;
+            font-size: 14px;
+        }
+
+        ul {
+            display: grid;
+            gap: 10px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        span {
+            display: block;
+        }
+    }
     .v2-staffing-positions article,
-    .v2-staffing-assignment-list article {
+    .v2-staffing-assignment-list article,
+    .v2-staffing-roster > section {
         padding: 22px;
         border: 1px solid #e2e8f0;
         border-radius: 12px;
@@ -94,7 +121,8 @@
         margin: 22px 0;
     }
     @media (max-width: 650px) {
-        .v2-staffing-positions {
+        .v2-staffing-positions,
+        .v2-staffing-roster {
             grid-template-columns: minmax(0, 1fr);
         }
     }

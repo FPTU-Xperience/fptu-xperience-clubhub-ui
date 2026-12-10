@@ -1,0 +1,156 @@
+.editorial-body {
+    overflow-wrap: anywhere;
+
+    > p { white-space: pre-wrap; }
+    > :is(p, ul, h3) + :is(p, ul, h3) { margin-top: 14px; }
+    ul { padding-inline-start: 22px; list-style: disc; }
+    a { color: #9a3412; text-decoration: underline; }
+}
+
+.editorial-attachment {
+    display: inline-grid;
+    max-width: 100%;
+    gap: 6px;
+    justify-items: start;
+    vertical-align: middle;
+
+    .v2-button { overflow-wrap: anywhere; text-align: left; }
+}
+
+.editorial-image {
+    display: block;
+    max-width: 100%;
+    max-height: 460px;
+    object-fit: contain;
+    border-radius: 10px;
+}
+
+.editorial-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 12px;
+    margin: 14px 0;
+    padding: 0;
+    list-style: none;
+
+    > li { min-width: 0; padding: 12px; border: 1px solid #e2e8f0; border-radius: 11px; overflow-wrap: anywhere; }
+    .editorial-image { max-height: 230px; }
+}
+
+.v2-modal.editorial-modal {
+    width: min(940px, 100%);
+}
+
+.editorial-editor {
+    display: grid;
+    gap: 12px;
+
+    .editorial-editor-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(245px, 34%);
+        align-items: start;
+        gap: 20px;
+        min-width: 0;
+        margin: 0;
+        border: 0;
+        padding: 0;
+    }
+
+    .editorial-editor-content { display: grid; gap: 10px; min-width: 0; }
+    textarea, input:not([type='file']) {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        padding: 8px 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font: inherit;
+    }
+    textarea { resize: vertical; }
+    :is(.editorial-tools, .editorial-link-fields, footer) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .editorial-link-fields input { flex: 1 1 160px; }
+    footer { justify-content: flex-end; }
+    [role='alert'] { color: #b91c1c; }
+    .editorial-tools button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 9px;
+        border: 1px solid #e2e8f0;
+        border-radius: 7px;
+        background: #f8fafc;
+        color: #334155;
+        cursor: pointer;
+    }
+
+    @media (max-width: 720px) {
+        .editorial-editor-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    }
+}
+
+.editorial-file-panel {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.editorial-file-panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #334155;
+
+    h3 { flex: 1; margin: 0; font-size: 1rem; }
+    span { color: #475569; font-size: 0.8125rem; white-space: nowrap; }
+}
+
+.editorial-file-picker {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 64px;
+    padding: 8px;
+    border: 1px dashed #94a3b8;
+    border-radius: 8px;
+    background: #fff;
+    color: #334155;
+    text-align: center;
+
+    &:is(:hover, .is-dragging) { border-color: #c2410c; background: #fff7ed; color: #9a3412; }
+    &:focus-within { outline: 2px solid #c2410c; outline-offset: 2px; }
+    svg { flex-shrink: 0; }
+    input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+}
+
+.editorial-file-empty { margin: 0; padding: 6px 0; color: #475569; font-size: 0.875rem; text-align: center; }
+
+.editorial-file-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #fff;
+        color: #334155;
+        font-size: 0.875rem;
+    }
+
+    .editorial-file-info { display: grid; gap: 2px; overflow-wrap: anywhere; }
+    small { color: #475569; }
+    .v2-button { min-height: 32px; padding: 4px 8px; }
+}

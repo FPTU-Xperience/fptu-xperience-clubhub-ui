@@ -215,8 +215,9 @@ function useActivityRequest(loader, mapper, sessionKey) {
     return { ...result, retry: () => setVersion((value) => value + 1) };
 }
 
-export function useActivityFeed(api, sessionKey, clubId) {
-    const loader = useCallback(() => loadStudentActivityFeed(api, clubId), [api, clubId]);
+export function useActivityFeed(api, sessionKey, clubId, enabled = true, { recruitmentOnly = false } = {}) {
+    const loader = useCallback(() => enabled ? loadStudentActivityFeed(api, clubId, { recruitmentOnly }) : [],
+        [api, clubId, enabled, recruitmentOnly]);
     const mapper = useCallback(mapActivityFeed, []);
     return useActivityRequest(loader, mapper, sessionKey);
 }

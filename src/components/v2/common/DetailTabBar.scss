@@ -1,0 +1,142 @@
+.v2-detail-tab-bar {
+    --detail-tabs-surface: #f1f3f6;
+    --detail-tabs-border: #e1e5eb;
+    --detail-tabs-inset: inset 0 2px 5px #26334c12;
+    --detail-tabs-text: #6b7280;
+    --detail-tabs-text-hover: #374151;
+    --detail-tabs-accent: #c2410c;
+    --detail-tabs-selected-border: #f0d7c8;
+    --detail-tabs-selected-shadow: 0 4px 12px #26334c1a, 0 1px 3px #26334c0d;
+    --detail-tabs-focus: #c2410c;
+    --detail-tabs-active-lift: -2px;
+
+    container: detail-tab-bar / inline-size;
+    min-width: 0;
+}
+
+:root[data-theme='dark'] .v2-detail-tab-bar {
+    --detail-tabs-surface: #171f2c;
+    --detail-tabs-border: #2d394a;
+    --detail-tabs-inset: inset 0 2px 5px #0005;
+    --detail-tabs-text: #b9bcc5;
+    --detail-tabs-text-hover: #e5e7eb;
+    --detail-tabs-selected-shadow: 0 4px 12px #0005;
+    --detail-tabs-focus: #fdba74;
+}
+
+.v2-detail-tab-list {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 6px;
+    margin-bottom: 24px;
+    padding: 8px;
+    border: 1px solid var(--detail-tabs-border);
+    border-radius: 16px;
+    background: var(--detail-tabs-surface);
+    box-shadow: var(--detail-tabs-inset);
+    scroll-margin-top: 20px;
+
+    &[data-active-indicator]::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: -1;
+        box-sizing: border-box;
+        width: var(--detail-tabs-active-width);
+        height: var(--detail-tabs-active-height);
+        border: 1px solid var(--detail-tabs-selected-border);
+        border-radius: 10px;
+        background: #fff;
+        box-shadow: var(--detail-tabs-selected-shadow);
+        transform: translate(var(--detail-tabs-active-x), calc(var(--detail-tabs-active-y) + var(--detail-tabs-active-lift)));
+        pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        &[data-active-indicator='sliding']::before {
+            transition: transform 240ms ease-out, width 240ms ease-out, height 240ms ease-out;
+        }
+    }
+
+    > button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 3px 8px;
+        min-width: 0;
+        min-height: 44px;
+        padding: 7px 6px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--detail-tabs-text);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 650;
+        line-height: 1.35;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--detail-tabs-text-hover);
+        }
+
+        &:is([aria-selected='true'], [aria-pressed='true']) {
+            border-color: var(--detail-tabs-selected-border);
+            color: var(--detail-tabs-accent);
+            background: #fff;
+            box-shadow: var(--detail-tabs-selected-shadow);
+            transform: translateY(var(--detail-tabs-active-lift));
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--detail-tabs-focus);
+            outline-offset: 2px;
+        }
+
+        > svg {
+            flex-shrink: 0;
+        }
+    }
+
+    &[data-active-indicator] > button:is([aria-selected='true'], [aria-pressed='true']) {
+        border-color: transparent;
+        background: transparent;
+        box-shadow: none;
+    }
+}
+
+@container detail-tab-bar (max-width: 950px) {
+    .v2-detail-tab-list:where(:has(> button:nth-of-type(7))) {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .v2-detail-tab-list:where(:has(> button:nth-of-type(9))) {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+}
+
+@container detail-tab-bar (max-width: 680px) {
+    .v2-detail-tab-list {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-bottom: 17px;
+
+        > button {
+            gap: 3px 5px;
+            padding-inline: 4px;
+            font-size: 12px;
+        }
+    }
+}
+
+@container detail-tab-bar (max-width: 380px) {
+    .v2-detail-tab-list > button > svg {
+        display: none;
+    }
+}
