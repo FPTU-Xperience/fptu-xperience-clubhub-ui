@@ -275,6 +275,61 @@
         }
     }
 }
+
+.v2-attendance-location {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+
+    p {
+        margin: 0;
+        font-size: 13px;
+    }
+}
+
+.v2-attendance-location-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.v2-attendance-campus {
+    display: grid;
+    gap: 8px;
+}
+
+.v2-attendance-coordinate-import {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+
+    @media (max-width: 480px) {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: start;
+
+        label {
+            justify-self: stretch;
+        }
+    }
+}
+
+.v2-attendance-google-map {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.v2-attendance-google-map__canvas {
+    width: 100%;
+    height: clamp(220px, 36vh, 320px);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
 .v2-personal-code {
     display: grid;
     gap: 10px;

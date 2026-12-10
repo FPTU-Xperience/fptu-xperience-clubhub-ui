@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import V2Modal from '../common/modal/V2Modal';
 import ActivityBooking from './ActivityBooking';
+import AttendanceLocationPicker from './AttendanceLocationPicker';
 import {
     attendanceError,
     localSessionDate,
@@ -33,6 +34,9 @@ function SessionForm({ activity, session, busy, error, onSave }) {
         radiusMeters: policy?.geofence?.radiusMeters ?? '',
     }));
     const change = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+    const pickCoordinates = useCallback(({ latitude, longitude }) => {
+        setDraft((current) => ({ ...current, latitude, longitude }));
+    }, []);
     return (
         <form
             className="v2-session-form"
@@ -86,24 +90,32 @@ function SessionForm({ activity, session, busy, error, onSave }) {
                     </select>
                 </label>
                 {draft.mode === 'ONSITE' && (
-                    <div className="v2-session-grid">
-                        {[
-                            ['latitude', 'Vĩ độ'],
-                            ['longitude', 'Kinh độ'],
-                            ['radiusMeters', 'Bán kính (m)'],
-                        ].map(([key, name]) => (
-                            <label key={key}>
-                                {name}
-                                <input
-                                    type="number"
-                                    step="any"
-                                    required
-                                    value={draft[key]}
-                                    onChange={(event) => change(key, event.target.value)}
-                                />
-                            </label>
-                        ))}
-                    </div>
+                    <>
+                        <AttendanceLocationPicker
+                            latitude={draft.latitude}
+                            longitude={draft.longitude}
+                            location={draft.location}
+                            onPick={pickCoordinates}
+                        />
+                        <div className="v2-session-grid">
+                            {[
+                                ['latitude', 'Vĩ độ'],
+                                ['longitude', 'Kinh độ'],
+                                ['radiusMeters', 'Bán kính (m)'],
+                            ].map(([key, name]) => (
+                                <label key={key}>
+                                    {name}
+                                    <input
+                                        type="number"
+                                        step="any"
+                                        required
+                                        value={draft[key]}
+                                        onChange={(event) => change(key, event.target.value)}
+                                    />
+                                </label>
+                            ))}
+                        </div>
+                    </>
                 )}
                 <label>
                     <span>
