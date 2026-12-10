@@ -39,6 +39,25 @@ export const workspaceSemesterKey = (semester) =>
         ? JSON.stringify([semester.id, semester.startUtc, semester.endUtc, semester.reportPeriod])
         : 'unconfigured';
 
+export const activitySemesterCode = (semester) =>
+    semester?.semesterId || semester?.invitationCode || semester?.code || semester?.id || '';
+
+export function isActivityApplicationSemester(semester) {
+    const start = Date.parse(semester?.startUtc);
+    const end = Date.parse(semester?.endUtc);
+    return semester?.isCurrent === true && Number.isFinite(start) && Number.isFinite(end) && start <= end;
+}
+
+export function workspaceSemesterForPeriod(semesters, period) {
+    const normalized = period?.trim().toLowerCase();
+    if (!normalized) return null;
+    return semesters.find((semester) =>
+        [semester.id, activitySemesterCode(semester), semester.reportPeriod].some(
+            (value) => String(value ?? '').toLowerCase() === normalized,
+        ),
+    ) ?? null;
+}
+
 export function workspaceSemesterPath(path, semester) {
     if (!semester?.id) return path;
     const hashAt = path.indexOf('#');

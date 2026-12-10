@@ -813,7 +813,8 @@ class ApiService {
     }
 
     async activityResourceBlob(path) {
-        if (!/^\/api\/activities\/\d+\/resources\/[a-f0-9-]{36}\/download$/i.test(path)) throw new Error('Đường dẫn tài nguyên không hợp lệ.');
+        if (!/^\/api\/activities\/(?:\d+\/resources|editorial\/(?:activity|club)\/\d+\/files)\/[a-f0-9-]{36}\/download$/i.test(path))
+            throw new Error('Đường dẫn tài nguyên không hợp lệ.');
         const response = await session.authFetch(this.buildUrl(path), {
             headers: this.getToken() ? { Authorization: `Bearer ${this.getToken()}` } : {},
         });

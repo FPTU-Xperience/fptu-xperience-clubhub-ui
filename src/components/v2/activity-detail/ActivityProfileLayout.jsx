@@ -1,8 +1,13 @@
 import GraphicBanner from '../../media/GraphicBanner';
 import { defaultGraphicBanner, ACTIVITY_BANNER_SIZE } from '../../media/graphic-banner';
 import { useEntityMedia } from '../../media/EntityMediaContext';
-import { CalendarDays, Clock3, MapPin } from 'lucide-react';
+import {
+    CalendarDays, ClipboardCheck, Clock3, FileText, FolderOpen, Gift, Image, LayoutGrid,
+    ListChecks, Mail, MapPin, Trophy, UserPlus,
+} from 'lucide-react';
 import { DiscoveryTagSection } from '../DiscoveryTagFields';
+import DetailTabBar from '../common/DetailTabBar';
+import { EditorialBody } from '../common/EditorialContent';
 import './ActivityProfileLayout.scss';
 
 const statuses = {
@@ -13,6 +18,18 @@ const statuses = {
     COMPLETED: ['completed', 'Đã hoàn thành'],
     CANCELLED: ['cancelled', 'Đã hủy'],
     POSTPONED: ['cancelled', 'Tạm hoãn · Chờ lịch mới'],
+};
+
+const tabIcons = {
+    overview: LayoutGrid,
+    rewards: Gift,
+    documents: FolderOpen,
+    media: Image,
+    assignments: ListChecks,
+    recruitment: UserPlus,
+    attendance: ClipboardCheck,
+    recap: FileText,
+    contest: Trophy,
 };
 export default function ActivityProfileLayout({
     activity: input,
@@ -80,58 +97,66 @@ export default function ActivityProfileLayout({
             </div>
             {registrationActions && <div className="v2-activity-profile-registration">{registrationActions}</div>}
             {beforeTabs}
-            <nav className="v2-activity-profile-tabs" aria-label="Nội dung hoạt động">
-                {tabs.map(([id, text]) => (
-                    <button
-                        key={id}
-                        type="button"
-                        aria-pressed={tab === id}
-                        className={tab === id ? 'is-active' : ''}
-                        onClick={() => onTabChange(id)}
-                    >
-                        {text}
-                        {tabBadges?.[id] && <span className="v2-activity-tab-badge">{tabBadges[id]}</span>}
-                    </button>
-                ))}
-            </nav>
+            <DetailTabBar as="nav" className="v2-activity-profile-tabs" aria-label="Nội dung hoạt động">
+                {tabs.map(([id, text]) => {
+                    const Icon = tabIcons[id];
+                    return (
+                        <button key={id} type="button" aria-pressed={tab === id} onClick={() => onTabChange(id)}>
+                            {Icon && <Icon size={17} aria-hidden="true" />}
+                            {text}
+                            {tabBadges?.[id] && <span className="v2-activity-tab-badge">{tabBadges[id]}</span>}
+                        </button>
+                    );
+                })}
+            </DetailTabBar>
             <div className="v2-activity-profile-content">{children}</div>
         </div>
     );
 }
 
-export function ActivityOverview({ activity, clubLink }) {
-    const date = (value) =>
-        value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('vi-VN') : 'Đang cập nhật';
+export function ActivityOverview({ activity, clubLink, editorial, onEdit }) {
+    const dateOptions = { dateStyle: 'short', timeStyle: 'short' };
+    const date = (value) => value && Number.isFinite(Date.parse(value))
+        ? new Date(value).toLocaleString('vi-VN', dateOptions) : 'Đang cập nhật';
     return (
         <div className="v2-activity-profile-columns">
-            <section className="v2-activity-profile-panel">
-                <span className="v2-activity-section-kicker">VỀ HOẠT ĐỘNG</span>
-                <h2>Thông tin chi tiết</h2>
-                <p className="v2-activity-profile-description">
-                    {activity.description || 'Nội dung hoạt động đang được cập nhật.'}
-                </p>
+            <section className="v2-activity-profile-panel v2-activity-overview-intro">
+                <h2><span><FileText size={19} aria-hidden="true" /></span>Thông tin chi tiết</h2>
+                <EditorialBody editorial={editorial} fallbackClass="v2-activity-profile-description"
+                    fallback={activity.description || 'Nội dung hoạt động đang được cập nhật.'} />
+                {onEdit && <button type="button" className="v2-button" onClick={onEdit}>Chỉnh sửa nội dung</button>}
                 <DiscoveryTagSection tags={activity.discoveryTags} />
             </section>
-            <aside className="v2-activity-profile-panel">
-                <h2>Lịch & địa điểm</h2>
-                <dl>
-                    <dt>Bắt đầu</dt>
-                    <dd>{date(activity.startTime)}</dd>
-                    <dt>Kết thúc</dt>
-                    <dd>{date(activity.endTime)}</dd>
+            <section className="v2-activity-profile-panel">
+                <h2><span><CalendarDays size={19} aria-hidden="true" /></span>Lịch & địa điểm</h2>
+                <dl className="v2-activity-overview-facts">
+                    <div>
+                        <dt>Bắt đầu</dt>
+                        <dd>{date(activity.startTime)}</dd>
+                    </div>
+                    <div>
+                        <dt>Kết thúc</dt>
+                        <dd>{date(activity.endTime)}</dd>
+                    </div>
                     {activity.nextSessionStartTime && (
-                        <>
+                        <div className="v2-activity-overview-fact-wide">
                             <dt>Phiên kế tiếp</dt>
                             <dd>{date(activity.nextSessionStartTime)}</dd>
-                        </>
+                        </div>
                     )}
-                    <dt>Địa điểm</dt>
-                    <dd>{activity.location || 'Đang cập nhật'}</dd>
-                    <dt>Đơn vị tổ chức</dt>
-                    <dd>{activity.clubName}</dd>
+                    <div>
+                        <dt>Địa điểm</dt>
+                        <dd>{activity.location || 'Đang cập nhật'}</dd>
+                    </div>
+                    <div>
+                        <dt>Đơn vị tổ chức</dt>
+                        <dd>{activity.clubName}</dd>
+                    </div>
                 </dl>
-                <section className="v2-activity-contact-point" aria-label="Đầu mối liên hệ">
-                    <h2>Đầu mối liên hệ</h2>
+            </section>
+            <section className="v2-activity-profile-panel v2-activity-contact-point">
+                <h2><span><Mail size={19} aria-hidden="true" /></span>Đầu mối liên hệ</h2>
+                <div className="v2-activity-contact-details">
                     {activity.contactPoint ? (
                         <>
                             <p className="v2-activity-contact-name">
@@ -160,9 +185,9 @@ export function ActivityOverview({ activity, clubLink }) {
                             sẽ dùng chủ tịch CLB.
                         </p>
                     )}
-                </section>
-                {clubLink}
-            </aside>
+                </div>
+                {clubLink && <div className="v2-activity-contact-club">{clubLink}</div>}
+            </section>
         </div>
     );
 }

@@ -21,6 +21,11 @@ export async function getActivityStaffing(api, activityId) {
         activityId,
     );
 }
+
+export function hasRecruitmentPositions(staffing) {
+    return (staffing?.recruitment?.positions?.length ?? 0) > 0;
+}
+
 export async function mutateActivityStaffing(api, activityId, path, body, key, method = 'POST') {
     return api.request(`/api/activities/${encodeURIComponent(activityId)}/${path}`, {
         method,

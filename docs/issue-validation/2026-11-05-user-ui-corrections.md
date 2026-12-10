@@ -82,3 +82,13 @@ Public club and activity details use the ClubHub modal with a large QR below the
 ## 2026-12-06 - Product launch audit fixes
 
 The launch audit corrections cover entity-specific Admin and ClubHub links, the student inbox, avatar frame synchronization, ClubHub finance pages, and the contest worker queue. Mobile adds scoped club activity browsing, canonical share URLs, valid contact actions, and access to student workflows hosted by ClubHub. Mobile schedule tabs expose a retry when their data source fails.
+
+## 2026-12-10 - Detail overview panel layout
+
+The club overview pairs its introduction with the meeting schedule and aligns the supporting cards by row. A card fills its row when its companion is absent. The activity overview aligns its description and schedule panels, groups schedule details in a grid, and places organizer contact information in a separate full-width panel. Both layouts stack their primary panels when the available content width is narrow.
+
+## 2026-12-10 - Student activity recruitment directory
+
+The student activity directory replaces the school quest tab with a recruitment tab. The recruitment endpoint returns visible, published activities with open positions and remaining capacity, taking the student's campus and club membership into account. Cards open the activity's recruitment tab. School quests remain accessible from reward links and existing bookmarks.
+
+The localhost UI also supports the production API version that predates the recruitment directory endpoint. If that endpoint is unavailable, the UI reads the student's visible activity feed and checks open club recruitments against the staffing endpoint. The signed-in localhost session loaded the empty state successfully after the fix.

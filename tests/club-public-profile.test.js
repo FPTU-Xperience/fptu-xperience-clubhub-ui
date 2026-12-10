@@ -14,6 +14,7 @@ test('public club profile retains published rules and joining information withou
         rules: '1. Respect members.\n2. Tell the team before an absence.',
         membershipRequirements: 'Beginners welcome.',
         majorEvents: 'Annual showcase',
+        schedule: { weekdays: [2, 5], semesterId: 'FA2026', startTime: '18:00', endTime: '20:00', repeatWeekly: true },
         locationLabel: 'Room A',
         websiteUrl: 'https://example.test/club',
         socialUrl: 'https://social.example.test/club',
@@ -31,6 +32,7 @@ test('public club profile retains published rules and joining information withou
         'socialUrl',
     ])
         assert.equal(detail[key], raw[key]);
+    assert.deepEqual(detail.schedule, raw.schedule);
     assert.equal('members' in detail, false);
     assert.equal(mapClubPublicDetail({ id: 7, name: 'Alpha' }).rules, '');
     assert.equal(mapClubPublicDetail({ id: 7, name: 'Alpha' }).tagline, '');

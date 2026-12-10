@@ -12,6 +12,7 @@ import { useAuth } from '../../../../context/AuthContext';
 import PageState from '../../../../components/v2/PageState';
 import { reportTemplateUrl } from '../../report-detail-page/report-templates';
 import { applicationPermission } from '../../activity-application/activity-application-data';
+import { isActivityApplicationSemester } from '../workspace-semester-data';
 import WorkspaceTabLayout from './WorkspaceTabLayout';
 import { sortActivitiesNewestFirst } from '../../activity-data';
 import ActivityHandoverInbox from './activities/ActivityHandoverInbox';
@@ -27,7 +28,7 @@ export default function ActivitiesTab({ manager = false, readOnly = false, dashb
     const setPage = (value) => setList('page', value);
     const clubId = workspace?.clubId;
     const { clubAccess } = useAuth();
-    const { semester } = useWorkspaceSemester();
+    const { semester, semesters = [], loading: loadingSemesters } = useWorkspaceSemester();
     const navigate = useNavigate();
     const activities = dashboard.data?.activities || [];
     const visibleActivities = useMemo(
@@ -64,6 +65,11 @@ export default function ActivitiesTab({ manager = false, readOnly = false, dashb
             clubAccess.find((item) => String(item.clubId) === String(clubId)),
             'activity.create',
         );
+    const currentSemester = semesters.find(isActivityApplicationSemester);
+    const applicationSemester = isActivityApplicationSemester(semester) ? semester : currentSemester;
+    const usesDifferentSemester = applicationSemester && applicationSemester.id !== semester?.id;
+    const semesterNotice = loadingSemesters ? 'Đang kiểm tra học kỳ mở để tạo hoạt động…'
+        : 'Chưa có học kỳ đang hoạt động với ngày bắt đầu và kết thúc để tạo hồ sơ.';
 
     const totalPages = Math.max(1, Math.ceil(visibleActivities.length / 12));
     const currentPage = Math.min(page, totalPages);
@@ -79,28 +85,30 @@ export default function ActivitiesTab({ manager = false, readOnly = false, dashb
                 className="v2-workspace-activities"
                 title="Hoạt động của CLB"
                 description={
-                    semester?.startUtc && semester?.endUtc
-                        ? `Hoạt động trong ${semester.label}.`
-                        : 'Theo dõi hoạt động toàn CLB.'
+                    canCreate && !applicationSemester ? <span role="status">{semesterNotice}</span>
+                        : semester?.startUtc && semester?.endUtc ? `Hoạt động trong ${semester.label}.`
+                            : 'Theo dõi hoạt động toàn CLB.'
                 }
                 action={
                     canCreate ? (
                         <button
                             className="v2-button v2-button--primary"
                             type="button"
+                            disabled={!applicationSemester}
                             onClick={() =>
                                 navigate(
                                     reportTemplateUrl(
                                         'create-activity',
                                         clubId,
-                                        semester,
+                                        applicationSemester,
                                         null,
                                         `/my-clubs/${encodeURIComponent(workspace.clubCode)}/reports`,
                                     ),
                                 )
                             }
                         >
-                            <Plus size={16} /> Tạo hoạt động
+                            <Plus size={16} aria-hidden="true" />
+                            {usesDifferentSemester ? `Tạo hoạt động · ${applicationSemester.label}` : 'Tạo hoạt động'}
                         </button>
                     ) : null
                 }

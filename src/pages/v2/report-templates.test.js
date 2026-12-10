@@ -32,6 +32,15 @@ test('template navigation preserves canonical report period and requires activit
     assert.equal(reportTemplateContext('template=term-start&clubId=other'), null);
 });
 
+test('activity application links include the selected semester and the activity period', () => {
+    const url = reportTemplateUrl('create-activity', 7, {
+        id: 'semester-guid', code: 'FALL2026', reportPeriod: 'REPORT-FA26',
+    });
+    const params = new URLSearchParams(url.split('?')[1]);
+    assert.equal(params.get('period'), 'FALL2026');
+    assert.equal(params.get('semester'), 'semester-guid');
+});
+
 test('term start and end remain distinct and activity report tags distinguish selected activities', () => {
     const start = reportTemplateContext('template=term-start&clubId=7&period=FA26&activityId=55');
     const end = reportTemplateContext('template=term-end&clubId=7&period=FA26');

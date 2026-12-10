@@ -48,7 +48,11 @@ export default function ClubPageTab({ manager = false, workspace }) {
     const canText = manager || clubCapability(scope, 'club.profile.write');
     const canMedia = manager || clubCapability(scope, 'club.media.write');
     const imageEditor = editor === 'logo' || editor === 'cover';
-    const previewClub = club ? { ...club, ...profileDraft } : null;
+    const previewClub = club ? {
+        ...club,
+        ...profileDraft,
+        schedule: Object.hasOwn(profileDraft ?? {}, 'scheduleLabel') ? null : club.schedule,
+    } : null;
 
     useEffect(() => {
         const version = ++requestVersion.current;
@@ -224,6 +228,8 @@ export default function ClubPageTab({ manager = false, workspace }) {
             )}
             {club && (
                 <ClubPagePreview
+                    api={api}
+                    sessionKey={sessionKey}
                     club={{ ...previewClub, name: previewClub.name || workspace?.name }}
                     logo={logo}
                     cover={cover}

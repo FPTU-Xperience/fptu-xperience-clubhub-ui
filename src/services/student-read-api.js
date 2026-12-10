@@ -1,9 +1,21 @@
-export async function loadStudentActivityFeed(api, clubId) {
+import { getActivityStaffing } from './activity-staffing.js';
+
+export async function loadStudentActivityFeed(api, clubId, { recruitmentOnly = false } = {}) {
+    if (!recruitmentOnly) return readActivityPages(api, '/api/v2/activities/feed', clubId);
+    try {
+        return await readActivityPages(api, '/api/activities/recruitment-directory', clubId);
+    } catch (error) {
+        if (![404, 405, 501].includes(error?.status)) throw error;
+        return readRecruitmentFromClubEndpoints(api, clubId);
+    }
+}
+
+async function readActivityPages(api, path, clubId) {
     const items = [];
     let scopeVersion;
     for (let page = 1; ; page++) {
         const query = new URLSearchParams({ page, pageSize: 100, ...(clubId ? { clubId } : {}) });
-        const value = await api.request(`/api/v2/activities/feed?${query}`);
+        const value = await api.request(`${path}?${query}`);
         if (
             !Array.isArray(value?.items) ||
             value.page !== page ||
@@ -19,6 +31,48 @@ export async function loadStudentActivityFeed(api, clubId) {
         items.push(...value.items);
         if (page >= value.totalPages) return { items };
     }
+}
+
+async function readRecruitmentFromClubEndpoints(api, clubId) {
+    const { items } = await readActivityPages(api, '/api/v2/activities/feed', clubId);
+    const activities = new Map(items.filter((activity) => Number(activity.clubId) > 0)
+        .map((activity) => [String(activity.id), activity]));
+    const clubIds = [...new Set([...activities.values()].map((activity) => String(activity.clubId)))];
+    const candidates = new Set();
+
+    // Only read staffing for open calls also visible in the student's activity feed.
+    for (let start = 0; start < clubIds.length; start += 4) {
+        await Promise.all(clubIds.slice(start, start + 4).map(async (id) => {
+            for (let page = 1; ; page++) {
+                const query = new URLSearchParams({ status: 'OPEN', page, pageSize: 100 });
+                const result = await api.request(`/api/clubs/${encodeURIComponent(id)}/activity-recruitments?${query}`);
+                if (result?.page !== page || !Array.isArray(result.items) || !Number.isInteger(result.totalPages)
+                    || result.totalPages < 0 || result.totalPages > 1000) {
+                    throw new Error('Máy chủ chưa trả danh sách tuyển dụng hợp lệ.');
+                }
+                for (const row of result.items) {
+                    const activityId = String(row.activityId);
+                    if (row.status === 'OPEN' && String(activities.get(activityId)?.clubId) === id) candidates.add(activityId);
+                }
+                if (page >= result.totalPages) break;
+            }
+        }));
+    }
+
+    const open = new Set();
+    const ids = [...candidates];
+    for (let start = 0; start < ids.length; start += 4) {
+        await Promise.all(ids.slice(start, start + 4).map(async (id) => {
+            try {
+                const { recruitment, isPublished } = await getActivityStaffing(api, id);
+                if (isPublished === true && recruitment?.status === 'OPEN'
+                    && recruitment.positions.some((position) => position.canJoin === true)) open.add(id);
+            } catch (error) {
+                if (![403, 404].includes(error?.status)) throw error;
+            }
+        }));
+    }
+    return { items: items.filter((item) => open.has(String(item.id))) };
 }
 
 export async function loadStudentActivityDetail(api, activityId) {

@@ -17,6 +17,7 @@ import { usePersonalMedia } from '../../components/media/PersonalMediaContext';
 import { EntityMediaProvider } from '../../components/media/EntityMediaContext';
 import V2Access from './V2Access';
 import AffairsPage, { AffairsAccess } from './affairs-page/AffairsPage';
+import StudentQuests from './affairs-page/StudentQuests';
 import AffairsClubWorkspace from './affairs-page/AffairsClubWorkspace';
 import ReportDetailPage from './report-detail-page/ReportDetailPage';
 import ReportEditorPage from './report-detail-page/ReportEditorPage';
@@ -36,6 +37,14 @@ function LegacyRewardsRoute() {
     const [params] = useSearchParams();
     const activity = params.get('activity');
     return <Navigate replace to={/^[1-9]\d*$/.test(activity || '') ? `/activities/${activity}?tab=rewards` : '/activities'} />;
+}
+
+function StudentQuestsPage({ api, sessionKey }) {
+    const [params] = useSearchParams();
+    return <div className="v2-public-content">
+        <header className="v2-page-heading"><h1 className="v2-page-heading-title">Nhiệm vụ cấp trường</h1></header>
+        <StudentQuests key={sessionKey} api={api} sessionKey={sessionKey} questId={params.get('quest')} />
+    </div>;
 }
 
 function AuthenticatedV2App() {
@@ -81,7 +90,7 @@ function AuthenticatedV2App() {
                         <Route path="checkin" element={<SharedCheckInRoute api={api} />} />
                         <Route path="checkin/:activityId" element={<SharedCheckInRoute api={api} />} />
                         <Route path="rewards" element={<LegacyRewardsRoute />} />
-                        <Route path="quests" element={<Navigate to="/activities?view=quests" replace />} />
+                        <Route path="quests" element={<StudentQuestsPage api={api} sessionKey={sessionKey} />} />
                         <Route
                             path="activities/:activityId"
                             element={<ActivityDetailPage api={api} sessionKey={sessionKey} />}

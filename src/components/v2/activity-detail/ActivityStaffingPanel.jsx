@@ -3,12 +3,13 @@ import { useAuth } from '../../../context/AuthContext';
 import PageState from '../PageState';
 import V2Modal from '../common/modal/V2Modal';
 import {
-    getActivityStaffing,
+    hasRecruitmentPositions,
     mutateActivityStaffing,
     recruitmentPayload,
     staffingError,
     validateStaffingMutationReceipt,
 } from '../../../services/activity-staffing';
+import useActivityStaffing from './useActivityStaffing';
 import './ActivityStaffingPanel.scss';
 
 const label = (status) =>
@@ -25,6 +26,33 @@ const label = (status) =>
         CLOSED: 'Đã đóng',
     })[status] || status;
 const xp = (value) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 }).format(value);
+
+function ActivityAssignmentRoster({ rows = [], contactPoint, status }) {
+    const roles = [
+        { kind: 'HOST', title: 'Host', empty: 'Chưa công bố Host.' },
+        { kind: 'STAFF', title: 'Staff chính', empty: 'Chưa công bố staff chính.' },
+    ];
+    return (
+        <div className="v2-staffing-roster">
+            {roles.map(({ kind, title, empty }) => {
+                const people = rows.filter((row) => row.assignmentKind === kind && row.displayName);
+                const host = kind === 'HOST' && contactPoint?.source === 'FIRST_HOST' ? contactPoint.displayName : '';
+                return (
+                    <section key={kind}>
+                        <h3>{title}</h3>
+                        {people.length > 0 ? (
+                            <ul>
+                                {people.map(({ id, displayName, actionName }) => (
+                                    <li key={id}><h4>{displayName}</h4>{actionName && <span>{actionName}</span>}</li>
+                                ))}
+                            </ul>
+                        ) : <p>{host || (status === 'loading' ? 'Đang tải…' : status === 'error' ? 'Chưa tải được dữ liệu.' : empty)}</p>}
+                    </section>
+                );
+            })}
+        </div>
+    );
+}
 
 function StaffingField({ label, children }) {
     const id = useId();
@@ -201,18 +229,18 @@ export default function ActivityStaffingPanel({
     manager = false,
     readOnly = false,
     onChanged,
+    staffing,
+    contactPoint,
 }) {
     const { api, user } = useAuth();
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const localStaffing = useActivityStaffing(api, staffing ? null : activityId, user?.id, mode);
+    const { data, status, error: readError, retry } = staffing ?? localStaffing;
     const [error, setError] = useState('');
-    const [notConfigured, setNotConfigured] = useState(false);
     const [busy, setBusy] = useState(false);
     const [editing, setEditing] = useState(false);
     const [assigning, setAssigning] = useState(false);
     const [submitting, setSubmitting] = useState(null);
     const [reviewing, setReviewing] = useState(null);
-    const [retry, setRetry] = useState(0);
     const [notice, setNotice] = useState('');
     const lock = useRef(false);
     const keys = useRef(new Map());
@@ -223,35 +251,22 @@ export default function ActivityStaffingPanel({
             alive.current = false;
         };
     }, []);
-    useEffect(() => { setNotice(''); }, [api, activityId, mode, user?.id]);
     useEffect(() => {
-        let active = true;
-        setLoading(true);
-        setNotConfigured(false);
-        setData(null);
+        setNotice('');
         setEditing(false);
         setAssigning(false);
         setSubmitting(null);
         setReviewing(null);
         setError('');
-        getActivityStaffing(api, activityId)
-            .then((value) => {
-                if (active) setData(value);
-            })
-            .catch((issue) => {
-                if (active) {
-                    setData(null);
-                    if (issue.code === 'ACTION_ACTIVITY_NOT_FOUND') setNotConfigured(true);
-                    else setError(staffingError(issue));
-                }
-            })
-            .finally(() => {
-                if (active) setLoading(false);
-            });
-        return () => {
-            active = false;
-        };
-    }, [api, activityId, mode, user?.id, retry]);
+    }, [api, activityId, mode, user?.id]);
+    const reload = () => {
+        setError('');
+        setEditing(false);
+        setAssigning(false);
+        setSubmitting(null);
+        setReviewing(null);
+        retry();
+    };
     const mutate = async (path, body, success, method = 'POST') => {
         if (lock.current || readOnly) return;
         lock.current = true;
@@ -277,7 +292,7 @@ export default function ActivityStaffingPanel({
             setAssigning(false);
             setSubmitting(null);
             setReviewing(null);
-            setRetry((value) => value + 1);
+            retry();
             onChanged?.();
         } catch (issue) {
             if (alive.current) setError(staffingError(issue));
@@ -286,9 +301,18 @@ export default function ActivityStaffingPanel({
             if (alive.current) setBusy(false);
         }
     };
-    if (loading) return <PageState status="loading" />;
-    if (notConfigured) return <PageState status="empty" title="Chưa có phân công hoặc đợt tuyển dụng" description="Hoạt động này chưa có nhiệm vụ được duyệt để phân công." />;
-    if (!data) return <PageState status="error" description={error} onRetry={() => setRetry((value) => value + 1)} />;
+    if (status !== 'populated') return (
+        <>
+            {mode === 'assignments' && <section className="v2-activity-staffing">
+                <h2>Phân công hoạt động</h2>
+                <ActivityAssignmentRoster contactPoint={contactPoint} status={status} />
+            </section>}
+            {(status !== 'empty' || mode !== 'assignments') && (
+                <PageState status={status} title={status === 'empty' ? 'Chưa có đợt tuyển dụng' : undefined}
+                    description={readError} onRetry={reload} />
+            )}
+        </>
+    );
     const assignments =
         manager || data.capabilities?.canManageAssignments === true || data.capabilities?.canVerify === true
             ? data.assignments
@@ -302,9 +326,10 @@ export default function ActivityStaffingPanel({
     const canRecruit = !readOnly && approved && caps.canManageRecruitment === true;
     const canAssign = !readOnly && approved && caps.canManageAssignments === true;
     const canReview = !readOnly && approved && caps.canReviewApplications === true;
-    const publicAssignments = (data.publicAssignments || []).filter(
-        (row) => !assignments.some((own) => own.id === row.id),
-    );
+    const roster = new Map((data.publicAssignments || []).map((row) => [row.id, row]));
+    for (const assignment of assignments) {
+        if (assignment.status !== 'REMOVED') roster.set(assignment.id, assignment);
+    }
     return (
         <section className="v2-activity-staffing">
             <header>
@@ -316,26 +341,28 @@ export default function ActivityStaffingPanel({
                             : 'Một nhiệm vụ tuyển dụng dùng chung với Nhiệm vụ & đóng góp của CLB.'}
                     </p>
                 </div>
-                {mode === 'assignments' && canAssign && (
-                    <button
-                        type="button"
-                        className="v2-button v2-button--primary"
-                        disabled={busy}
-                        onClick={() => setAssigning(true)}
-                    >
-                        Thêm phân công
-                    </button>
-                )}
-                {mode === 'recruitment' && canRecruit && (
-                    <button
-                        type="button"
-                        className="v2-button v2-button--primary"
-                        disabled={busy}
-                        onClick={() => setEditing(true)}
-                    >
-                        {recruitment ? 'Chỉnh sửa tuyển dụng' : 'Tạo nhiệm vụ tuyển dụng'}
-                    </button>
-                )}
+                <div className="v2-staffing-header-actions">
+                    {mode === 'assignments' && canAssign && (
+                        <button
+                            type="button"
+                            className="v2-button v2-button--primary"
+                            disabled={busy}
+                            onClick={() => setAssigning(true)}
+                        >
+                            Thêm phân công
+                        </button>
+                    )}
+                    {canRecruit && (mode === 'recruitment' || (staffing && !hasRecruitmentPositions(data))) && (
+                        <button
+                            type="button"
+                            className="v2-button v2-button--primary"
+                            disabled={busy}
+                            onClick={() => setEditing(true)}
+                        >
+                            {recruitment ? 'Chỉnh sửa tuyển dụng' : 'Tạo nhiệm vụ tuyển dụng'}
+                        </button>
+                    )}
+                </div>
             </header>
             {!approved && (
                 <p className="v2-staffing-notice">
@@ -347,20 +374,15 @@ export default function ActivityStaffingPanel({
                     ? 'Tính điểm đang tạm hoãn. Phân công và xác minh hoàn thành không cộng Xperience Point.'
                     : 'Nhận việc chưa được ghi nhận Xperience Point.'}
             </p>
-            {error && !editing && !assigning && !reviewing && !submitting && <div><p role="alert">{error}</p><button type="button" className="v2-button" disabled={busy} onClick={() => setRetry((value) => value + 1)}>Tải lại dữ liệu</button></div>}
+            {error && !editing && !assigning && !reviewing && !submitting && <div><p role="alert">{error}</p><button type="button" className="v2-button" disabled={busy} onClick={reload}>Tải lại dữ liệu</button></div>}
             {notice && <p role="status">{notice}</p>}
             {mode === 'assignments' ? (
                 <>
                     {!manager && !caps.canVerify && <p>Danh sách host/staff của hoạt động. Minh chứng chỉ hiển thị cho chủ sở hữu và người có quyền xác minh.</p>}
-                    {publicAssignments.length > 0 && <div className="v2-staffing-assignment-list">
-                        {publicAssignments.map((row) => <article key={row.id}>
-                            <h3>{row.displayName}</h3><p>{row.assignmentKind === 'HOST' ? 'Host' : 'Staff'} · {row.actionName}</p>
-                        </article>)}
-                    </div>}
-                    {!assignments.length && !publicAssignments.length ? (
-                        <PageState status="empty" title="Chưa có phân công" />
-                    ) : (
+                    <ActivityAssignmentRoster rows={[...roster.values()]} contactPoint={contactPoint} />
+                    {assignments.length > 0 && (
                         <div className="v2-staffing-assignment-list">
+                            <h3>Chi tiết phân công và minh chứng</h3>
                             {assignments.map((assignment) => (
                                 <article key={assignment.id}>
                                     <div className="v2-staffing-row">
@@ -585,7 +607,7 @@ export default function ActivityStaffingPanel({
                     <fieldset disabled={busy}>
                         <StaffingField label="Quyết định"><select name="decision" required><option value="APPROVED">Duyệt</option><option value="REJECTED">Từ chối</option></select></StaffingField>
                         <StaffingField label="Lý do (bắt buộc khi từ chối)"><textarea name="reason" maxLength={2000} rows={3} /></StaffingField>
-                        {error && <><p role="alert">{error}</p><button type="button" className="v2-button" onClick={() => setRetry((value) => value + 1)}>Tải lại dữ liệu</button></>}
+                        {error && <><p role="alert">{error}</p><button type="button" className="v2-button" onClick={reload}>Tải lại dữ liệu</button></>}
                         <button className="v2-button v2-button--primary">{busy ? 'Đang lưu…' : 'Xác nhận quyết định'}</button>
                     </fieldset>
                 </form>

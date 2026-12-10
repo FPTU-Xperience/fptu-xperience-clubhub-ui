@@ -21,7 +21,7 @@ function EditButton({ label, onClick, disabled }) {
     );
 }
 
-export default function ClubPagePreview({ club, logo, cover, manager, canMedia = manager, onEdit, disabled = false }) {
+export default function ClubPagePreview({ club, logo, cover, manager, canMedia = manager, onEdit, disabled = false, api, sessionKey }) {
     const advisorNeeded = club.advisorNeeded === true || club.advisorNeeded === 'true';
     return (
         <article className="club-page-preview" aria-label="Xem trước trang CLB">
@@ -90,8 +90,14 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
                         </div>
                     </div>
                     <ClubPublicContent
-                        club={mapClubPublicDetail({ ...club, scheduleLabel: displayClubSchedule(club.scheduleLabel) })}
-                        preview
+                        api={api}
+                        sessionKey={sessionKey}
+                        editable={manager && !disabled}
+                        club={mapClubPublicDetail({
+                            ...club,
+                            scheduleLabel: displayClubSchedule(club.scheduleLabel),
+                            locationLabel: club.expectedLocation ?? club.locationLabel,
+                        })}
                     />
                     {(club.equipmentNeeds || advisorNeeded) && (
                         <details className="club-page-operational">

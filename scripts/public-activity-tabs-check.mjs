@@ -15,6 +15,8 @@ try {
     fs.mkdirSync('TestResults/public-tabs', { recursive: true });
     for (const workspaceMode of [false, true]) for (const width of [1440, 390]) {
         const page = await browser.newPage({ viewport: { width, height: 900 } });
+        await page.route('**/*', route => new URL(route.request().url()).origin === 'http://localhost:5173'
+            ? route.fallback() : route.abort());
         if (reuseServer) {
             await page.route('**/src/context/AuthContext.jsx*', (route) => route.fulfill({
                 contentType: 'text/javascript',
@@ -25,12 +27,14 @@ try {
         page.on('pageerror', error => { errors.push(error.message); console.error('Public tab browser error:', error.message); });
         const counts = { detail: 0, resources: 0, staffing: 0, attendance: 0, sessions: 0, register: 0 };
         let slowNext = false, failNext = false, registered = false, delayedCompleted = false, attendanceOpen = false;
+        let staffed = false;
         await page.route('**/__tabs_api/**', async route => {
             const request = route.request();
             const url = new URL(request.url());
             const path = url.pathname.replace('/__tabs_api', '');
             const fulfill = body => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
             if (path === '/api/activities/1/contest') return fulfill({ activityId: 1, enabled: false, version: '00000000-0000-0000-0000-000000000000', canManage: false });
+            if (path === '/api/activities/editorial/activity/1') return fulfill({ body: null, version: null, files: [], canEdit: false });
             if (path === '/api/v2/activities/1') {
                 const number = ++counts.detail;
                 const slow = slowNext; slowNext = false;
@@ -46,7 +50,20 @@ try {
                 return;
             }
             if (path.endsWith('/resources')) { counts.resources++; return fulfill({ items: [], availability: 'AVAILABLE', resourceCapabilities: { supportedKinds: ['DOCUMENT', 'MEDIA'], canManage: false, canUpload: false } }); }
-            if (path.endsWith('/staffing')) { counts.staffing++; return fulfill({ activityId: 1, version: 1, actions: [], assignments: [], recruitment: null, capabilities: {}, applicationStatus: 'APPROVED', isPublished: true }); }
+            if (path.endsWith('/staffing')) {
+                counts.staffing++;
+                return fulfill({
+                    activityId: 1, version: 1, actions: [], assignments: [], capabilities: {},
+                    applicationStatus: 'APPROVED', isPublished: true,
+                    publicAssignments: staffed ? [
+                        { id: 'host', assignmentKind: 'HOST', displayName: 'Người điều phối', actionName: 'Điều phối' },
+                        { id: 'staff', assignmentKind: 'STAFF', displayName: 'Nhân sự chính', actionName: 'Hỗ trợ' },
+                    ] : [],
+                    recruitment: { title: 'Tuyển nhân sự workshop', status: 'OPEN', positions: staffed ? [
+                        { id: 'slot', assignmentKind: 'STAFF', actionName: 'Hỗ trợ workshop', capacity: 2 },
+                    ] : [] },
+                });
+            }
             if (path.endsWith('/my-attendance')) { counts.attendance++; return fulfill({ items: [], total: 0 }); }
             if (path.endsWith('/sessions')) {
                 if (url.searchParams.get('pageSize') !== '1') counts.sessions++;
@@ -62,7 +79,7 @@ try {
             }
             throw new Error('Unexpected test request: ' + path);
         });
-        await page.goto(fixture + (workspaceMode ? '?workspace=1' : ''));
+        await page.goto(fixture + (workspaceMode ? '?workspace=1' : ''), { waitUntil: 'domcontentloaded' });
         const heading = page.locator('.v2-activity-profile-identity h1');
         const nav = page.getByRole('navigation', { name: 'Nội dung hoạt động' });
         const button = page.locator('.v2-activity-profile-registration').getByRole('button', { name: 'Đăng ký tham gia' });
@@ -78,8 +95,17 @@ try {
             assert.equal(counts.detail, expected, 'Exactly one detail refresh per tab transition');
         };
         assert.equal(await nav.getByRole('button', { name: 'Điểm danh', exact: true }).count(), 0);
-        for (const tab of ['Tài liệu', 'Media', 'Tài liệu', 'Phân công', 'Tuyển dụng', 'Phân công', 'Tuyển dụng']) await visit(tab);
-        assert.equal(counts.staffing, 4, 'Assignment and recruitment re-entry fetch fresh staffing');
+        await visit('Phân công');
+        await page.getByText('Chưa công bố Host.', { exact: true }).waitFor();
+        await page.getByText('Chưa công bố staff chính.', { exact: true }).waitFor();
+        assert.equal(await nav.getByRole('button', { name: 'Tuyển dụng', exact: true }).count(), 0);
+        staffed = true;
+        for (const tab of ['Tài liệu', 'Media', 'Tài liệu', 'Phân công']) await visit(tab);
+        await page.getByRole('heading', { name: 'Người điều phối', exact: true }).waitFor();
+        await page.getByRole('heading', { name: 'Nhân sự chính', exact: true }).waitFor();
+        for (const tab of ['Tuyển dụng', 'Phân công', 'Tuyển dụng']) await visit(tab);
+        await page.getByRole('heading', { name: 'Hỗ trợ workshop', exact: true }).waitFor();
+        assert.equal(counts.staffing, 6, 'The profile checks positions on load and refreshes staffing on each entry');
         assert.equal(counts.attendance, 0);
         assert.equal(counts.sessions, 0);
         slowNext = true;

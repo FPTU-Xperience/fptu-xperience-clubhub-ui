@@ -17,7 +17,7 @@ const statuses = {
     POSTPONED: ['cancelled', 'Tạm hoãn'],
 };
 
-export default function ActivityCard({ activity: input, onOpen, variant = 'poster', publicationLabel, interactionApi, secondaryAction }) {
+export default function ActivityCard({ activity: input, onOpen, variant = 'poster', publicationLabel, interactionApi, secondaryAction, openLabel }) {
     const activity = useEntityMedia('activity', input);
     const interaction = useDiscoveryInteraction(interactionApi, 'activity', activity.id, activity.discoveryTags?.length > 0);
     const [failedImage, setFailedImage] = useState(null);
@@ -106,13 +106,13 @@ export default function ActivityCard({ activity: input, onOpen, variant = 'poste
                     <button
                         className="v2-event-open"
                         type="button"
-                        aria-label={`Chi tiết ${activity.title}`}
+                        aria-label={`${openLabel || 'Chi tiết'} ${activity.title}`}
                         onClick={() => {
                             interaction.record('click');
                             onOpen(activity);
                         }}
                     >
-                        <span>Xem chi tiết</span>
+                        <span>{openLabel || 'Xem chi tiết'}</span>
                         <ArrowUpRight size={18} />
                     </button>
                     {secondaryAction}

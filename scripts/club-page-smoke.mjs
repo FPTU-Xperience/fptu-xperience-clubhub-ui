@@ -240,9 +240,12 @@ try {
     assert.ok(inbox.includes('Xem lời mời') && inbox.includes('Lời mời tham gia'));
     const readOnly = render(Preview, { club, manager: false, onEdit: noop });
     assert.ok(readOnly.includes(club.name));
-    assert.ok(!readOnly.includes('<button'), 'read-only preview must not expose editing controls');
+    assert.ok(!readOnly.includes('club-page-edit-button') && !readOnly.includes('club-page-change-'),
+        'read-only preview must not expose editing controls');
+    assert.equal((readOnly.match(/role="tab"/g) || []).length, 8);
     const manager = render(Preview, { club, manager: true, onEdit: noop });
-    assert.equal((manager.match(/<button/g) || []).length, 3, 'one information edit and two image edits');
+    assert.equal((manager.match(/class="club-page-(?:edit-button|change-logo|change-cover)"/g) || []).length,
+        3, 'one information edit and two image edits');
     assert.ok(!manager.includes('<input'), 'preview must not expose the full form');
     assert.ok(
         manager.match(/class="club-page-name-row"[\s\S]*?<h2>[\s\S]*?club-page-edit-button/),

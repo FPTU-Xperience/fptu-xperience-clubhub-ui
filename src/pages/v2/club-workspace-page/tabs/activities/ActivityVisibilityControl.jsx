@@ -24,13 +24,20 @@ export default function ActivityVisibilityControl({ api, activity, disabled, onS
         } catch (issue) { setError(issue.message || 'Không thể lưu phạm vi hiển thị.'); }
         finally { lock.current = false; setBusy(false); }
     }
-    return <section className="v2-activity-publication" aria-label="Phạm vi hiển thị hoạt động">
-        <div><h2>Phạm vi hiển thị</h2><p>{known ? 'Hoạt động đã xuất bản sẽ hiển thị theo phạm vi này.' : 'Máy chủ chưa trả phạm vi hiển thị.'}</p>
-            {error && <p role="alert">{error}</p>}</div>
-        <div><label>Đối tượng xem <select value={String(internal)} disabled={busy || disabled || !known}
-            onChange={(event) => setInternal(event.target.value === 'true')}>
-            <option value="true">Nội bộ CLB</option><option value="false">Công khai cùng campus</option>
-        </select></label> <button type="button" className="v2-button" onClick={save}
-            disabled={busy || disabled || !known || internal === activity.isInternal}>{busy ? 'Đang lưu…' : 'Lưu phạm vi'}</button></div>
+    return <section className="v2-activity-operation v2-activity-operation--visibility" aria-label="Phạm vi hiển thị hoạt động">
+        <div className="v2-activity-operation-control">
+            <label>
+                <span>Phạm vi hiển thị</span>
+                <select value={known ? String(internal) : ''} disabled={busy || disabled || !known}
+                    onChange={(event) => setInternal(event.target.value === 'true')}>
+                    {!known && <option value="">Chưa đồng bộ</option>}
+                    <option value="true">Nội bộ CLB</option>
+                    <option value="false">Công khai cùng campus</option>
+                </select>
+            </label>
+            <button type="button" className="v2-button" onClick={save}
+                disabled={busy || disabled || !known || internal === activity.isInternal}>{busy ? 'Đang lưu…' : 'Lưu phạm vi'}</button>
+        </div>
+        {error && <p role="alert">{error}</p>}
     </section>;
 }

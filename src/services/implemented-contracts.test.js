@@ -4,6 +4,33 @@ import { createStudyScheduleApi, createAcademicCalendarApi } from './schedule-ap
 import { canonicalProfileSnapshot, selfProfilePatch } from './self-profile-contract.js';
 import { validApplicationReceipt, applicationXpLabel } from './activity-application-contract.js';
 import { loadStudentActivityFeed, loadStudentActivityDetail, loadStudentRecommendations } from './student-read-api.js';
+
+test('recruitment falls back to authorized club calls only when the new route is unavailable', async () => {
+    const requests = [];
+    const activities = [{ id: 1, clubId: 4 }, { id: 2, clubId: 4 }, { id: 3, clubId: 4 }, { id: 4, clubId: 0 }];
+    const api = {
+        async request(path) {
+            requests.push(path);
+            if (path.startsWith('/api/activities/recruitment-directory?'))
+                throw Object.assign(new Error('Missing route'), { status: 404 });
+            if (path.startsWith('/api/v2/activities/feed?'))
+                return { items: activities, page: 1, totalPages: 1, scopeVersion: 'student' };
+            if (path === '/api/clubs/4/activity-recruitments?status=OPEN&page=1&pageSize=100')
+                return { items: [1, 2, 99].map((activityId) => ({ activityId, status: 'OPEN' })), page: 1, totalPages: 1 };
+            const activityId = Number(path.match(/^\/api\/activities\/(\d+)\/staffing$/)?.[1]);
+            assert.ok([1, 2].includes(activityId), path);
+            return { activityId, version: 1, isPublished: true, actions: [], assignments: [],
+                recruitment: { status: 'OPEN', positions: [{ canJoin: activityId === 1 }] } };
+        },
+    };
+    assert.deepEqual(await loadStudentActivityFeed(api, undefined, { recruitmentOnly: true }), { items: [activities[0]] });
+    assert.equal(requests.length, 5);
+
+    const outage = Object.assign(new Error('Unavailable'), { status: 503 });
+    let attempts = 0;
+    await assert.rejects(loadStudentActivityFeed({ request() { attempts++; throw outage; } }, undefined, { recruitmentOnly: true }), outage);
+    assert.equal(attempts, 1);
+});
 import { profileRadarValues, CORE_PILLARS } from './profile-experience.js';
 import { validateStaffingMutationReceipt } from './activity-staffing.js';
 

@@ -30,6 +30,8 @@ import WorkspacePolicyStatus from '../../../components/v2/activity-detail/Worksp
 import ApplicationVenuePicker from './ApplicationVenuePicker';
 import FundingPlanFields from './FundingPlanFields';
 import { applicationStatusLabels } from './application-inbox.js';
+import { reportTemplateUrl } from '../report-detail-page/report-templates';
+import { activitySemesterCode, isActivityApplicationSemester, workspaceSemesterForPeriod, workspaceSemesterPath } from '../club-workspace-page/workspace-semester-data';
 
 const steps = ['Thông tin hoạt động', 'Action & dự toán Xperience Point', 'Phân công nhân sự', 'Kiểm tra & gửi duyệt'];
 function Field({ label, value, onChange, options, multiline, ...props }) {
@@ -74,14 +76,15 @@ const localDate = (value) =>
               .replace(' ', 'T')
         : '';
 
-export default function ActivityApplicationPage({ api, workspace, base, semester, context, readOnly }) {
+export default function ActivityApplicationPage({ api, workspace, base, semester, semesterCatalog, context, readOnly }) {
     const { clubAccess } = useAuth();
     const location = useLocation();
     const requestedId = new URLSearchParams(location.search).get('applicationId');
     const [draft, setDraft] = useState(() =>
         ({ fundingEnabled: true, ...newApplication(
             workspace?.clubId || context?.clubId || '',
-            context?.period ||
+            (workspace ? activitySemesterCode(semester) : '') ||
+                context?.period ||
                 semester?.reportPeriod ||
                 semester?.invitationCode ||
                 semester?.code ||
@@ -114,8 +117,10 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const canUpdate = applicationPermission(access, 'activity.edit');
     const canEdit = requestedId ? canUpdate : applicationPermission(access, 'activity.create');
     const canSubmit = applicationPermission(access, 'activity.application.submit');
-    const viewedSemester = new URLSearchParams(location.search).get('semester');
-    const backTo = base ? `${base}/activities${viewedSemester ? `?${new URLSearchParams({ semester: viewedSemester })}` : ''}` : '/v2/my-clubs';
+    const backTo = base ? workspaceSemesterPath(`${base}/activities`, semester) : '/v2/my-clubs';
+    const applicationSemester = receipt?.period && semesterCatalog
+        ? workspaceSemesterForPeriod(semesterCatalog.semesters, receipt.period) : semester;
+    const semesterBlocked = semesterCatalog && !isActivityApplicationSemester(applicationSemester);
     const total = applicationEstimate(draft);
     const submitted = receipt?.status === 'SUBMITTED';
     const decided = receipt?.status === 'APPROVED' || receipt?.status === 'REJECTED';
@@ -179,7 +184,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         };
     }, [api, requestedId, workspace?.clubId, context?.clubId, retry]);
     useEffect(() => {
-        if (!canEdit || readOnly || submitted || decided || stage !== 2) return;
+        if (!canEdit || readOnly || semesterBlocked || submitted || decided || stage !== 2) return;
         let active = true;
         setStaffingRoster(null);
         setStaffingError('');
@@ -192,7 +197,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 if (active) setStaffingError(issue.message || 'Không tải được danh sách thành viên.');
             });
         return () => { active = false; };
-    }, [api, canEdit, draft.clubId, readOnly, stage, staffingRetry, submitted, decided]);
+    }, [api, canEdit, draft.clubId, readOnly, semesterBlocked, stage, staffingRetry, submitted, decided]);
     useEffect(() => {
         if (!validationIssue) return;
         const panel = formRef.current?.querySelector(`[data-step="${validationIssue.stage}"]`);
@@ -245,7 +250,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         setValidationIssue(null);
     };
     const save = async (submit) => {
-        if (lock.current || readOnly || !canEdit || submitted || decided || (submit && !canSubmit)) return;
+        if (lock.current || readOnly || semesterBlocked || !canEdit || submitted || decided || (submit && !canSubmit)) return;
         const validation = applicationValidationIssue(draft, undefined, Date.now(), submit, staffingRoster ?? [], semester);
         if (validation) {
             setError(validation.message);
@@ -324,6 +329,30 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     };
     if (readOnly || !canEdit || (workspace && context && String(workspace.clubId) !== String(context.clubId)))
         return <PageState status="forbidden" />;
+    if (semesterCatalog?.loading) return <PageState status="loading" title="Đang tải học kỳ…" />;
+    if (semesterBlocked) {
+        const currentSemester = semesterCatalog.semesters.find(isActivityApplicationSemester);
+        const archived = applicationSemester?.isCurrent === false;
+        return (
+            <div className="v2-report-editor v2-activity-application">
+                <Link className="v2-text-link v2-report-editor-back" to={backTo}>
+                    <ArrowLeft size={16} /> Về hoạt động CLB
+                </Link>
+                <PageState status="empty"
+                    title={archived ? `${applicationSemester.label} là học kỳ lưu trữ` : 'Học kỳ chưa sẵn sàng cho hồ sơ hoạt động'}
+                    description={semesterCatalog.error || (archived
+                        ? 'Chỉ học kỳ đang hoạt động mới tiếp nhận hồ sơ mới hoặc cập nhật.'
+                        : 'Cần một học kỳ đang hoạt động có ngày bắt đầu và kết thúc.')}
+                />
+                {!requestedId && currentSemester && (
+                    <Link className="v2-button v2-button--primary"
+                        to={reportTemplateUrl('create-activity', workspace.clubId, currentSemester, null, `${base}/reports`)}>
+                        Tạo hoạt động · {currentSemester.label}
+                    </Link>
+                )}
+            </div>
+        );
+    }
     if (loading) return <PageState status="loading" />;
     if (loadError) return <PageState status="error" description={loadError} onRetry={() => setRetry((n) => n + 1)} />;
     return (
@@ -420,15 +449,11 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     )}
                     {receipt && (
                         <p className="v2-report-editor-notice" role="status">
-                            Hồ sơ #{receipt.id} đã lưu. Dự toán Xperience Point:{' '}
-                            {applicationXpLabel(receipt)}.{' '}
+                            Hồ sơ #{receipt.id} đã lưu.{' '}
                             <Link to={`${location.pathname}?${resumeQuery}`}>Mở lại bản đã lưu</Link>
                         </p>
                     )}
                     <fieldset disabled={busy || Boolean(receipt && !canUpdate)} className="v2-application-fields">
-                        <p className="v2-report-editor-notice">
-                            Điểm đề xuất chỉ để tham khảo, chưa phải Xperience Point được ghi nhận.
-                        </p>
                         <WorkspacePolicyStatus api={api} clubId={draft.clubId} semesterId={draft.period} />
                         <section hidden={stage !== 0} data-step="0" className="v2-report-editor-card">
                             <h2>Thông tin hoạt động</h2>
