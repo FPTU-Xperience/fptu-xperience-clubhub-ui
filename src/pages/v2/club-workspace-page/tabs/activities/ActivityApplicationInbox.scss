@@ -1,54 +1,116 @@
 .v2-application-inbox {
     margin-bottom: 24px;
-    padding: 20px;
-    border: 1px solid var(--v2-border, #dfe5ed);
-    border-radius: 16px;
-    .v2-application-inbox-heading,
-    .v2-application-inbox-list li > div {
+
+    .v2-application-inbox-heading {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
+        gap: 12px 20px;
         flex-wrap: wrap;
     }
+
     h2 {
         margin: 0;
-        font-size: 1.125rem;
+        font-size: 1.25rem;
     }
-    p {
-        margin: 8px 0;
-        line-height: 1.6;
+
+    .v2-application-inbox-heading p {
+        margin: 6px 0 0;
+        color: var(--v2-muted, #637895);
     }
-    label {
+
+    .v2-application-inbox-filters {
         display: flex;
-        align-items: center;
-        gap: 12px;
         flex-wrap: wrap;
-        margin: 16px 0;
+        min-width: 0;
+        gap: 6px;
+        margin: 20px 0 16px;
     }
-    select {
-        max-width: 100%;
-        padding: 8px 12px;
-        border: 1px solid var(--v2-border, #dfe5ed);
-        border-radius: 8px;
-        color: inherit;
-        background: var(--v2-surface, #fff);
-    }
+
     .v2-application-inbox-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+        gap: 14px;
         list-style: none;
         padding: 0;
-        margin: 16px 0;
+        margin: 0 0 20px;
     }
-    .v2-application-inbox-list li {
-        border-top: 1px solid var(--v2-border, #dfe5ed);
-        padding: 16px 0;
+
+    .v2-application-card {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+        padding: 16px;
+        border: 1px solid var(--v2-border, #dfe5ed);
+        border-radius: 14px;
+        background: var(--v2-surface, #fff);
         overflow-wrap: anywhere;
     }
-    .v2-application-inbox-list span {
-        font-size: 0.875rem;
+
+    .v2-application-card-heading {
+        display: flex;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 10px;
+
+        > div {
+            flex: 1 1 150px;
+            min-width: 0;
+        }
+
+        h3 {
+            margin: 2px 0 0;
+            font-size: 1rem;
+            line-height: 1.4;
+        }
     }
-    .v2-button {
-        max-width: 100%;
-        white-space: normal;
+
+    .v2-application-card-icon {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        color: #c2410c;
+        background: #fff1e6;
+    }
+
+    .v2-application-card-status {
+        border-radius: 999px;
+        padding: 4px 9px;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: .75rem;
+        font-weight: 650;
+
+        &[data-status='SUBMITTED'] { background: #eff6ff; color: #1d4ed8; }
+        &[data-status='REVISION_REQUESTED'] { background: #fff7ed; color: #9a3412; }
+        &[data-status='APPROVED'] { background: #ecfdf5; color: #047857; }
+        &[data-status='REJECTED'] { background: #fef2f2; color: #b91c1c; }
+    }
+
+    .v2-application-card-review {
+        margin: 0;
+        padding: 8px 12px;
+        border-inline-start: 2px solid #f97316;
+        font-size: .875rem;
+        line-height: 1.5;
+
+        > strong { display: block; }
+    }
+
+    small { color: var(--v2-muted, #637895); }
+
+    .v2-application-card-footer {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: auto;
+        padding-top: 12px;
+        border-top: 1px solid var(--v2-border, #dfe5ed);
+
+        .v2-button { margin-inline-start: auto; }
     }
 }

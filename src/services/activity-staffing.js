@@ -12,7 +12,7 @@ export function validateStaffing(value, activityId) {
         (value.eligibleAssignees != null && !Array.isArray(value.eligibleAssignees)) ||
         value.assignments.some((assignment) => assignment.completions != null && !Array.isArray(assignment.completions))
     )
-        throw new Error('Máy chủ chưa trả về dữ liệu phân công và tuyển dụng hợp lệ.');
+        throw new Error('Máy chủ chưa trả về dữ liệu phân công và tuyển mộ hợp lệ.');
     return value;
 }
 export async function getActivityStaffing(api, activityId) {
@@ -46,13 +46,13 @@ export function validateStaffingMutationReceipt(value, activityId, previousVersi
     return value;
 }
 export function recruitmentPayload(draft, actions) {
-    if (!draft.title.trim()) throw new Error('Nhập tên nhiệm vụ tuyển dụng.');
+    if (!draft.title.trim()) throw new Error('Nhập tên đợt tuyển mộ.');
     if (
         !['PUBLIC', 'PRIVATE'].includes(draft.visibility) ||
         !['SCHOOL_STUDENTS', 'CLUB_MEMBERS'].includes(draft.eligibility) ||
         (draft.visibility === 'PRIVATE' && draft.eligibility !== 'CLUB_MEMBERS')
     )
-        throw new Error('Phạm vi tuyển dụng không hợp lệ.');
+        throw new Error('Phạm vi tuyển mộ không hợp lệ.');
     const positions = draft.positions
         .filter((position) => position.selected)
         .map((position) => ({
@@ -80,12 +80,12 @@ export function recruitmentPayload(draft, actions) {
 const reviewMessages = {
     INVALID_REVIEW: 'Nhập lý do trước khi từ chối đơn đăng ký.',
     POSITION_FULL: 'Vị trí này đã đủ người.',
-    ACTION_FULL: 'Nhiệm vụ này đã đủ người theo kế hoạch.',
+    ACTION_FULL: 'Phần việc này đã đủ người theo kế hoạch.',
     POSITION_UNAVAILABLE: 'Vị trí này không còn mở.',
-    RECRUITMENT_CLOSED: 'Đợt tuyển dụng đã đóng.',
+    RECRUITMENT_CLOSED: 'Đợt tuyển mộ đã ngừng nhận đơn.',
 };
 
 export const staffingError = (issue) =>
     reviewMessages[issue?.code] || ([404, 405, 501].includes(issue?.status)
-        ? 'Máy chủ chưa hỗ trợ phân công và tuyển dụng hoạt động. Chưa có thay đổi nào được xác nhận.'
-        : issue?.message || 'Không thể tải hoặc cập nhật phân công và tuyển dụng.');
+        ? 'Máy chủ chưa hỗ trợ phân công và tuyển mộ hoạt động. Chưa có thay đổi nào được xác nhận.'
+        : issue?.message || 'Không thể tải hoặc cập nhật phân công và tuyển mộ.');

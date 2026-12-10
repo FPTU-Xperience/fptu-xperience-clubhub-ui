@@ -62,8 +62,12 @@
     }
 }
 
-.v2-event-card.is-completed {
+.v2-event-card.is-completed:not(.is-unpublished) {
     opacity: 0.6;
+}
+
+.v2-event-card.is-unpublished {
+    border: 2px dashed #9ca3af;
 }
 
 .v2-event-art-fallback {

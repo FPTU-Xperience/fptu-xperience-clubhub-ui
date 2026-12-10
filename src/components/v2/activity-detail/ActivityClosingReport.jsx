@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import './ActivityClosingReport.scss';
 
 const date = (value) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
@@ -30,6 +31,7 @@ export default function ActivityClosingReport({ api, activityId }) {
             summary: String(fields.get('summary') || '').trim(),
             improvements: String(fields.get('improvements') || '').trim(),
             expectedVersion: data.report?.version ?? null,
+            achievedObjectiveIndexes: fields.getAll('achievedObjective').map(Number),
         });
         if (pending.current?.body !== body) pending.current = { body, key: crypto.randomUUID() };
         setError('');
@@ -70,6 +72,11 @@ export default function ActivityClosingReport({ api, activityId }) {
                             <p>{data.report.summary}</p>
                             {data.report.improvements && <p>{data.report.improvements}</p>}
                             {data.report.reviewNote && <p>Ghi chú CTSV: {data.report.reviewNote}</p>}
+                            {!data.canSubmit && data.report.objectives?.length > 0 && <ul className="v2-closing-objectives">
+                                {data.report.objectives.map((objective, index) => <li key={index} data-result={objective.achieved ? 'achieved' : 'missed'}>
+                                    <span>{objective.text}</span> <strong>{objective.achieved ? 'Đã đạt' : 'Chưa đạt'}</strong>
+                                </li>)}
+                            </ul>}
                         </>
                     )}
                     {data.canSubmit && (
@@ -77,6 +84,14 @@ export default function ActivityClosingReport({ api, activityId }) {
                             {data.isOverdue && <p>Báo cáo nộp lúc này sẽ được lưu và không đủ điều kiện duyệt.</p>}
                             <label>Tổng kết<textarea name="summary" required maxLength={4000} disabled={busy} defaultValue={data.report?.summary || ''} /></label>
                             <label>Đề xuất cải thiện<textarea name="improvements" maxLength={4000} disabled={busy} defaultValue={data.report?.improvements || ''} /></label>
+                            {data.objectives?.length > 0 && <fieldset className="v2-closing-objectives" disabled={busy}>
+                                <legend>Kết quả mục tiêu</legend>
+                                {data.objectives.map((objective, index) => <label key={index}>
+                                    <input type="checkbox" name="achievedObjective" value={index}
+                                        defaultChecked={data.report?.objectives?.[index]?.achieved ?? false} />
+                                    <span>{objective}</span>
+                                </label>)}
+                            </fieldset>}
                             <button type="submit" className="v2-button" disabled={busy}>{data.report ? 'Gửi lại báo cáo' : 'Nộp báo cáo'}</button>
                         </form>
                     )}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useEditorialContent } from '../../../components/v2/common/EditorialContent';
 import { saveDescriptionFiles, useDescriptionDraft } from '../../../components/v2/common/description-attachments';
 import { clearEditorialDraft, writeEditorialDraft } from '../../../components/v2/common/editorial-draft-storage';
@@ -6,9 +6,10 @@ import RichDescriptionField from '../../../components/v2/common/RichDescriptionF
 import { DiscoveryTagFields } from '../../../components/v2/DiscoveryTagFields';
 import { ACTIVITY_TYPES, tagDraft } from '../../../services/discovery-tags';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, CheckCircle2, MapPin, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import PageState from '../../../components/v2/PageState';
+import WorkspacePolicyStatus from '../../../components/v2/activity-detail/WorkspacePolicyStatus';
 import {
     ACTION_ROLES,
     ACTIVITY_SCALES,
@@ -20,9 +21,10 @@ import {
     formatXp,
     newAction,
     newApplication,
-    newActivityPlan,
     prepareActivityPlan,
     isAutomaticActivityPlan,
+    newFixedApplication,
+    upgradeActivityDraft,
     recruitmentCapacity,
     staffingAction,
     applicationValidationIssue,
@@ -33,17 +35,30 @@ import {
     validApplicationReceipt as validReceipt,
     applicationXpLabel,
 } from '../../../services/activity-application-contract.js';
-import WorkspacePolicyStatus from '../../../components/v2/activity-detail/WorkspacePolicyStatus';
+import FixedActionPlan, { FixedRecruitment } from './FixedActionPlan';
 import ApplicationVenuePicker from './ApplicationVenuePicker';
 import FundingPlanFields from './FundingPlanFields';
 import { applicationStatusLabels } from './application-inbox.js';
+import { applicationDraftKey, readApplicationDraft, writeApplicationDraft } from './application-local-draft.js';
 import { reportTemplateUrl } from '../report-detail-page/report-templates';
 import { activitySemesterCode, isActivityApplicationSemester, workspaceSemesterForPeriod, workspaceSemesterPath } from '../club-workspace-page/workspace-semester-data';
 
-const steps = ['Thông tin hoạt động', 'Nhân sự & điểm trải nghiệm', 'Kiểm tra & gửi duyệt'];
-const visibleStage = stage => stage === 2 ? 1 : stage === 3 ? 2 : stage;
+const standardSteps = ['Thông tin hoạt động', 'Nhân sự & điểm trải nghiệm', 'Kiểm tra & gửi duyệt'];
+const ValidationContext = createContext(null);
+const applicationErrors = {
+    INVALID_ACTION: 'Kiểm tra tên phần việc, XP mỗi người và số người dự kiến ở bước Phần việc & dự toán XP.',
+    INVALID_APPLICATION: 'Kiểm tra thông tin hoạt động và số lượng phần việc trước khi gửi lại.',
+    INVALID_SCHEDULE: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+    OUTSIDE_SEMESTER: 'Lịch dự kiến phải nằm trong học kỳ hiện tại.',
+    APPLICATION_SCHEDULE_EXPIRED: 'Thời gian bắt đầu đã qua. Cập nhật lịch dự kiến trước khi gửi.',
+    INVALID_STAFFING: 'Kiểm tra số lượng và phần việc của các thành viên đã phân công.',
+    INVALID_POSITION: 'Kiểm tra các phần việc tuyển bổ sung và số chỗ còn trống.',
+};
+const fixedSteps = ['Thông tin hoạt động', 'Phần việc & dự toán XP', 'Phân công nhân sự', 'Kiểm tra & gửi duyệt'];
 function Field({ label, value, onChange, options, multiline, ...props }) {
     const id = useId();
+    const issue = useContext(ValidationContext);
+    const fieldError = props.name && issue?.field === props.name ? issue.message : null;
     return (
         <div className="v2-report-editor-field">
             <label htmlFor={id}>{label}</label>
@@ -67,6 +82,7 @@ function Field({ label, value, onChange, options, multiline, ...props }) {
             ) : (
                 <input id={id} {...props} value={value} onChange={(event) => onChange(event.target.value)} />
             )}
+            {fieldError && <small className="v2-application-field-error">{fieldError}</small>}
         </div>
     );
 }
@@ -89,7 +105,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const location = useLocation();
     const requestedId = new URLSearchParams(location.search).get('applicationId');
     const [formDraft, setDraft] = useState(() =>
-        newActivityPlan(
+        newFixedApplication(
             workspace?.clubId || context?.clubId || '',
             (workspace ? activitySemesterCode(semester) : '') ||
                 context?.period ||
@@ -100,11 +116,19 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 '',
         ),
     );
-    const draft = prepareActivityPlan(formDraft);
+    const draft = useMemo(() => prepareActivityPlan(formDraft), [formDraft]);
+    const steps = draft.fixedActionXp ? fixedSteps : standardSteps;
+    const staffingStage = draft.fixedActionXp ? 2 : 1;
+    const reviewStage = steps.length - 1;
+    const visibleStage = (validationStage) => !draft.fixedActionXp && validationStage >= 2 ? validationStage - 1 : validationStage;
+    const showsXp = draft.fixedActionXp || draft.fundingEnabled;
     const [advanced, setAdvanced] = useState(false);
     const [stage, setStage] = useState(0);
     const [useCampusMap, setUseCampusMap] = useState(false);
     const [error, setError] = useState('');
+    const [draftMessage, setDraftMessage] = useState('');
+    const [toast, setToast] = useState('');
+    const [staffingSearch, setStaffingSearch] = useState({});
     const [validationIssue, setValidationIssue] = useState(null);
     const formRef = useRef(null);
     const [busy, setBusy] = useState(false);
@@ -123,6 +147,8 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const createKey = useRef(crypto.randomUUID());
     const submitKey = useRef(crypto.randomUUID());
     const savedPayload = useRef('');
+    const savedDraft = useRef(formDraft);
+    const sourceVersion = useRef(null);
     const pendingPayload = useRef('');
     const mounted = useRef(true);
     const access = clubAccess.find((item) => String(item.clubId) === String(draft.clubId));
@@ -131,21 +157,40 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const canUpdate = applicationPermission(access, 'activity.edit');
     const canEdit = requestedId ? canUpdate : applicationPermission(access, 'activity.create');
     const canSubmit = applicationPermission(access, 'activity.application.submit');
-    const backTo = base ? workspaceSemesterPath(`${base}/activities`, semester) : '/v2/my-clubs';
+    const backTo = base ? workspaceSemesterPath(`${base}/activities?view=applications`, semester) : '/v2/my-clubs';
     const applicationSemester = receipt?.period && semesterCatalog
         ? workspaceSemesterForPeriod(semesterCatalog.semesters, receipt.period) : semester;
     const semesterBlocked = semesterCatalog && !isActivityApplicationSemester(applicationSemester);
     const total = applicationEstimate(draft);
     const submitted = receipt?.status === 'SUBMITTED';
     const decided = receipt?.status === 'APPROVED' || receipt?.status === 'REJECTED';
-    const resumeQuery = new URLSearchParams(location.search);
-    if (receipt) resumeQuery.set('applicationId', receipt.id);
+    const draftKey = applicationDraftKey(user?.id, draft.clubId, semester?.id, requestedId);
+    const currentDraftKey = applicationDraftKey(user?.id, draft.clubId, semester?.id, receipt?.id || requestedId);
+    const canKeepDraft = canEdit && !readOnly && !semesterBlocked && !semesterCatalog?.loading && !submitted && !decided;
+    useEffect(() => {
+        if (!toast) return;
+        const timer = setTimeout(() => setToast(''), 3500);
+        return () => clearTimeout(timer);
+    }, [toast]);
     useEffect(() => {
         mounted.current = true;
         return () => {
             mounted.current = false;
         };
     }, []);
+    useEffect(() => {
+        if (requestedId || !canEdit || readOnly || !draftKey) return;
+        const local = readApplicationDraft(draftKey);
+        if (local) {
+            setDraft(upgradeActivityDraft(local.draft));
+            setUseCampusMap(Boolean(local.draft.venueIds?.length));
+        }
+    }, [draftKey, requestedId, canEdit, readOnly]);
+    useLayoutEffect(() => {
+        if (!canKeepDraft || loading || loadError || formDraft === savedDraft.current || !currentDraftKey) return;
+        const saved = writeApplicationDraft(currentDraftKey, { draft: formDraft, version: sourceVersion.current });
+        setDraftMessage(saved ? '' : 'Không thể tự lưu trên thiết bị này. Hãy lưu bản nháp trước khi rời trang.');
+    }, [canKeepDraft, currentDraftKey, formDraft, loading, loadError]);
     useEffect(() => {
         if (!requestedId) return;
         let active = true;
@@ -165,6 +210,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 const restored = {
                     ...newApplication(value.clubId, value.period),
                     ...value,
+                    objectives: value.objectives?.length ? value.objectives : [value.objective || ''],
                     fundingEnabled: value.rawBudget != null,
                     staffing: value.staffing ?? [],
                     activityType: value.activityType ?? '',
@@ -181,12 +227,19 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                         : { enabled: false, visibility: 'PUBLIC', eligibility: 'SCHOOL_STUDENTS', actionIds: [] },
                 };
                 if (active) {
-                    const automaticFunding = isAutomaticActivityPlan(restored);
-                    setDraft({ ...restored, automaticFunding });
-                    setAdvanced(!automaticFunding);
-                    setUseCampusMap(Boolean(restored.venueIds?.length));
+                    const editable = ['DRAFT', 'REVISION_REQUESTED'].includes(value.status);
+                    const local = editable ? readApplicationDraft(draftKey) : null;
+                    const automaticFunding = !restored.fixedActionXp && isAutomaticActivityPlan(restored);
+                    const serverDraft = { ...restored, automaticFunding };
+                    const restoredDraft = local?.draft ?? (value.status === 'DRAFT' && !automaticFunding && !restored.fundingEnabled
+                        ? upgradeActivityDraft(serverDraft) : serverDraft);
+                    savedDraft.current = local ? serverDraft : restoredDraft;
+                    sourceVersion.current = local?.version ?? value.version;
+                    setDraft(restoredDraft);
+                    setAdvanced(!restoredDraft.automaticFunding);
+                    setUseCampusMap(Boolean(restoredDraft.venueIds?.length));
                     setReceipt(value);
-                    savedPayload.current = JSON.stringify(applicationPayload(restored));
+                    savedPayload.current = JSON.stringify(applicationPayload(restored, { allowIncomplete: true }));
                 }
             })
             .catch((issue) => {
@@ -198,9 +251,9 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         return () => {
             active = false;
         };
-    }, [api, requestedId, workspace?.clubId, context?.clubId, retry]);
+    }, [api, requestedId, workspace?.clubId, context?.clubId, retry, draftKey]);
     useEffect(() => {
-        if (!canEdit || readOnly || semesterBlocked || submitted || decided || stage !== 1) return;
+        if (!canEdit || readOnly || semesterBlocked || submitted || decided || stage !== staffingStage) return;
         let active = true;
         setStaffingRoster(null);
         setStaffingError('');
@@ -213,7 +266,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 if (active) setStaffingError(issue.message || 'Không tải được danh sách thành viên.');
             });
         return () => { active = false; };
-    }, [api, canEdit, draft.clubId, readOnly, semesterBlocked, stage, staffingRetry, submitted, decided]);
+    }, [api, canEdit, draft.clubId, readOnly, semesterBlocked, stage, staffingStage, staffingRetry, submitted, decided]);
     useEffect(() => {
         if (!validationIssue) return;
         const panel = formRef.current?.querySelector(`[data-step="${validationIssue.stage}"]`);
@@ -231,7 +284,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     }, [validationIssue]);
     const navigateStep = (next) => {
         if (next > stage) {
-            const issue = applicationValidationIssue(draft, next === 2 ? 2 : 0, Date.now(), true, staffingRoster ?? [], semester);
+            const issue = applicationValidationIssue(draft, next === reviewStage ? 2 : next - 1, Date.now(), true, staffingRoster ?? [], semester);
             if (issue) {
                 setError(issue.message);
                 setValidationIssue(issue);
@@ -243,13 +296,14 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         setValidationIssue(null);
         setStage(next);
     };
-    const change = (key, value) => {
-        setDraft((current) => ({ ...current, [key]: value }));
+    const updateDraft = (update) => {
+        setDraft(update);
         setError('');
         setValidationIssue(null);
     };
+    const change = (key, value) => updateDraft((current) => ({ ...current, [key]: value }));
     const changeAction = (id, key, value) =>
-        setDraft((current) => ({
+        updateDraft((current) => ({
             ...current,
             actions: current.actions.map((action) => (action.clientId === id ? { ...action, [key]: value } : action)),
         }));
@@ -272,7 +326,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         const savingDetailsOnly = !submit && draft.automaticFunding && draft.fundingEnabled
             && !draft.fundingAttributes?.tier && receipt?.rawBudget == null;
         const content = savingDetailsOnly ? { ...draft, fundingEnabled: false } : draft;
-        const validation = applicationValidationIssue(content, 3, Date.now(), submit, staffingRoster ?? [], semester, !submit);
+        const validation = !submit && draft.fixedActionXp ? null : applicationValidationIssue(content, 3, Date.now(), submit, staffingRoster ?? [], semester, !submit);
         if (validation) {
             setError(validation.message);
             setValidationIssue(validation);
@@ -282,10 +336,13 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         lock.current = true;
         setBusy(true);
         setError('');
+        setValidationIssue(null);
+        const keptLocally = (!submit || formDraft !== savedDraft.current) &&
+            writeApplicationDraft(currentDraftKey, { draft: formDraft, version: sourceVersion.current });
         let persistedId = receipt?.id;
         let savingAttachments = false;
         try {
-            const payload = applicationPayload(content);
+            const payload = applicationPayload(content, { allowIncomplete: !submit });
             const serialized = JSON.stringify(payload);
             if (receipt && savedPayload.current !== serialized && !canUpdate)
                 throw new Error('Bạn không có quyền chỉnh sửa hồ sơ hoạt động đã lưu.');
@@ -297,7 +354,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 value = receipt
                     ? await api.updateActivityApplication(
                           receipt.id,
-                          { ...payload, expectedVersion: receipt.version },
+                          { ...payload, expectedVersion: sourceVersion.current ?? receipt.version },
                           createKey.current,
                       )
                     : await api.createActivityApplication(payload, createKey.current);
@@ -309,6 +366,9 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 setReceipt(value);
                 persistedId = value.id;
                 savedPayload.current = serialized;
+                savedDraft.current = formDraft;
+                sourceVersion.current = value.version;
+                writeApplicationDraft(currentDraftKey, null);
                 createKey.current = crypto.randomUUID();
                 submitKey.current = crypto.randomUUID();
             }
@@ -323,6 +383,12 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
             await descriptionDraft.finish();
             if (persistedDraftKey !== descriptionDraft.key) await clearEditorialDraft(persistedDraftKey).catch(() => {});
             savingAttachments = false;
+            if (!submit) {
+                savedDraft.current = formDraft;
+                writeApplicationDraft(currentDraftKey, null);
+                setDraftMessage('');
+                setToast('Đã lưu bản nháp');
+            }
             if (submit) {
                 const submittedId = value.id;
                 value = await api.submitActivityApplication(
@@ -332,11 +398,21 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 );
                 if (!validReceipt(value) || value.id !== submittedId || value.status !== 'SUBMITTED')
                     throw new Error('Server chưa xác nhận hồ sơ đã gửi CTSV.');
-                if (mounted.current) setReceipt(value);
+                if (mounted.current) {
+                    writeApplicationDraft(currentDraftKey, null);
+                    setReceipt(value);
+                }
             }
         } catch (issue) {
-            if (mounted.current && ['STAFFING_REQUIRED', 'INVALID_STAFFING', 'STAFFING_MEMBER_INELIGIBLE'].includes(issue.code)) {
-                setStage(1);
+            if (mounted.current && !submit && keptLocally && !savingAttachments) {
+                setDraftMessage(issue.status === 409
+                    ? 'Hồ sơ trên hệ thống đã thay đổi. Bản chỉnh sửa vẫn được lưu trên thiết bị này.'
+                    : '');
+                if (issue.status !== 409) setToast('Đã lưu bản nháp trên thiết bị này');
+                return;
+            }
+            if (mounted.current && submit && ['STAFFING_REQUIRED', 'INVALID_STAFFING', 'STAFFING_MEMBER_INELIGIBLE'].includes(issue.code)) {
+                setStage(staffingStage);
             }
             if (mounted.current)
                 setError(
@@ -345,22 +421,13 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                         : [404, 405, 501].includes(issue.status)
                         ? persistedId
                             ? `Hồ sơ #${persistedId} đã lưu nhưng chưa gửi được CTSV. Vui lòng thử lại.`
-                            : 'Chưa thể lưu hoặc gửi hồ sơ. Bạn có thể xuất hồ sơ để giữ lại nội dung.'
-                        : issue.message || 'Không thể lưu hồ sơ. Vui lòng thử lại.',
+                            : 'Chưa thể lưu hoặc gửi hồ sơ. Vui lòng thử lại.'
+                        : applicationErrors[issue.code] || issue.message || 'Không thể lưu hồ sơ. Vui lòng thử lại.',
                 );
         } finally {
             lock.current = false;
             if (mounted.current) setBusy(false);
         }
-    };
-    const exportDraft = () => {
-        const content = JSON.stringify({ schemaVersion: 1, state: 'LOCAL_DRAFT', draft, estimate: total }, null, 2);
-        const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = 'ho-so-hoat-dong.json';
-        anchor.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     if (readOnly || !canEdit || (workspace && context && String(workspace.clubId) !== String(context.clubId)))
         return <PageState status="forbidden" />;
@@ -459,7 +526,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     noValidate
                     onSubmit={(event) => {
                         event.preventDefault();
-                        if (stage < 2) navigateStep(stage + 1);
+                        if (stage < reviewStage) navigateStep(stage + 1);
                         else save(true);
                     }}
                 >
@@ -482,9 +549,11 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                             {error}
                         </p>
                     )}
+                    {toast && <div className="v2-application-toast" role="status">{toast}</div>}
+                    <ValidationContext.Provider value={validationIssue}>
                     {receipt && (
                         <p className="v2-report-editor-notice" role="status">
-                            Hồ sơ #{receipt.id} đã lưu. {draft.fundingEnabled && receipt.rawBudget == null ? 'Chưa lưu dự toán. Chọn mức công sức và hoàn tất kế hoạch trước khi gửi duyệt.' : 'Dự toán Xperience Point:'}{' '}
+                            Hồ sơ #{receipt.id} đã lưu. {!draft.fixedActionXp && draft.fundingEnabled && receipt.rawBudget == null ? 'Chưa lưu dự toán. Chọn mức công sức và hoàn tất kế hoạch trước khi gửi duyệt.' : 'Dự toán Xperience Point:'}{' '}
                             {applicationXpLabel(receipt)}.{' '}
                             <Link to={`${location.pathname}?${resumeQuery}`}>Mở lại bản đã lưu</Link>
                         </p>
@@ -504,22 +573,19 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 onChange={(v) => change('title', v)}
                                 placeholder="Ví dụ: Workshop thiết kế sản phẩm"
                             />
+                            <Field label="Loại hoạt động *" name="activityType" value={draft.activityType}
+                                options={[[ '', 'Chọn loại hoạt động' ], ...ACTIVITY_TYPES]} required
+                                onChange={(value) => change('activityType', value)} />
+                            <Field label="Quy mô hoạt động" name="scale" value={draft.scale}
+                                options={ACTIVITY_SCALES.map(([key, label]) => [key, key === 'Club' ? 'Cấp CLB' : label])}
+                                onChange={(value) => change('scale', value)} />
+                            <Field label="Ai có thể xem sau khi công bố?" name="isInternal"
+                                value={String(draft.isInternal !== false)}
+                                options={[[ 'true', 'Chỉ thành viên CLB' ], [ 'false', 'Người dùng cùng campus' ]]}
+                                onChange={(value) => change('isInternal', value === 'true')} />
+                            <h3>Lịch dự kiến</h3>
                             <div className="v2-report-editor-grid">
                                 <div><strong>Học kỳ</strong><p>{semester?.name || semester?.code || draft.period}</p></div>
-                                <Field
-                                    label="Quy mô hoạt động"
-                                    name="scale"
-                                    value={draft.scale}
-                                    options={ACTIVITY_SCALES}
-                                    onChange={(v) => change('scale', v)}
-                                />
-                                <Field
-                                    label="Phạm vi hiển thị"
-                                    name="isInternal"
-                                    value={String(draft.isInternal !== false)}
-                                    options={[["true", "Nội bộ CLB"], ["false", "Công khai cùng campus"]]}
-                                    onChange={(v) => change('isInternal', v === 'true')}
-                                />
                                 <Field
                                     label="Thời gian bắt đầu *"
                                     type="datetime-local"
@@ -536,43 +602,58 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 />
                             </div>
                             <p className="v2-report-editor-hint">Thời gian theo giờ Việt Nam (UTC+7).</p>
-                            <Field label="Loại hoạt động *" name="activityType" value={draft.activityType}
-                                options={[[ '', 'Chọn loại hoạt động' ], ...ACTIVITY_TYPES]} required
-                                onChange={(value) => change('activityType', value)} />
-                            <p className="v2-report-editor-hint">XP được ghi vào trụ cột tương ứng sau khi duyệt tổng kết.</p>
+                            <div className="v2-application-tags">
                             <DiscoveryTagFields customOnly automaticTags={[...new Set([activityTypeLabel, hostName].filter(Boolean))]}
                                 draft={draft.discoveryTagDraft ?? tagDraft()}
                                 onChange={(value) => change('discoveryTagDraft', value)}
                             />
-                            <label className="v2-application-check v2-application-location-toggle">
-                                <input type="checkbox" name={useCampusMap ? 'location' : undefined} checked={useCampusMap}
-                                    onChange={(event) => {
-                                        setUseCampusMap(event.target.checked);
-                                        changeVenues([], '');
-                                    }} />
-                                Chọn phòng từ sơ đồ campus
-                            </label>
-                            {useCampusMap ? (
-                                <ApplicationVenuePicker api={api} clubId={draft.clubId} selected={draft.venueIds ?? []}
-                                    onChange={changeVenues} busy={busy || Boolean(receipt && !canUpdate)} />
-                            ) : (
-                                <Field label="Địa điểm *" name="location" value={draft.location} maxLength={200}
-                                    onChange={(v) => change('location', v)} />
-                            )}
-                            <Field
-                                label="Mục tiêu *"
-                                name="objective"
-                                value={draft.objective}
-                                maxLength={2000}
-                                multiline
-                                onChange={(v) => change('objective', v)}
-                            />
+                            </div>
+                            <fieldset className="v2-application-venue">
+                                <legend>Địa điểm dự kiến <span aria-hidden="true">*</span></legend>
+                                <div className="v2-application-venue-modes" role="group" aria-label="Cách khai địa điểm">
+                                    {[[false, 'Nhập địa điểm', MapPin], [true, 'Chọn phòng campus', Building2]].map(([campus, label, Icon]) => (
+                                        <button key={label} type="button" aria-pressed={campus === useCampusMap}
+                                            name={campus && useCampusMap ? 'location' : undefined}
+                                            onClick={() => {
+                                                if (campus === useCampusMap) return;
+                                                setUseCampusMap(campus);
+                                                changeVenues([], '');
+                                            }}>
+                                            <Icon size={18} aria-hidden="true" /> {label}
+                                        </button>
+                                    ))}
+                                </div>
+                                {useCampusMap ? (
+                                    <>
+                                        {validationIssue?.field === 'location' && <small className="v2-application-field-error">{validationIssue.message}</small>}
+                                        <ApplicationVenuePicker api={api} clubId={draft.clubId} selected={draft.venueIds ?? []}
+                                            onChange={changeVenues} busy={busy || Boolean(receipt && !canUpdate)} />
+                                    </>
+                                ) : (
+                                    <Field label="Tên địa điểm hoặc địa chỉ" name="location" value={draft.location} maxLength={200}
+                                        placeholder="Ví dụ: Hội trường A, tầng 2" onChange={(v) => change('location', v)} />
+                                )}
+                            </fieldset>
                             <RichDescriptionField id="activity-application-description" name="description" label="Nội dung hoạt động *"
                                 value={draft.description} maxLength={2000} required disabled={busy || Boolean(receipt && !canUpdate)}
                                 draft={descriptionDraft} editorial={editorial}
                                 onChange={(value) => change('description', value)} />
+                            {draft.fixedActionXp ? <div className="v2-proposed-objectives">
+                                <h3>Mục tiêu</h3>
+                                {draft.objectives.map((text, index) => <div className="v2-action-plan-card" key={index}>
+                                    <Field label={`Mục tiêu ${index + 1}`} name={`objective-${index}`} maxLength={2000} multiline value={text}
+                                        onChange={(value) => change('objectives', draft.objectives.map((item, position) => position === index ? value : item))} />
+                                    <button type="button" className="v2-button" disabled={draft.objectives.length === 1}
+                                        onClick={() => change('objectives', draft.objectives.filter((_, position) => position !== index))}>Xóa mục tiêu</button>
+                                </div>)}
+                                <button type="button" className="v2-button" disabled={draft.objectives.length >= 20}
+                                    onClick={() => change('objectives', [...draft.objectives, ''])}><Plus size={16} /> Thêm mục tiêu</button>
+                            </div> : <Field label="Mục tiêu *" name="objective" value={draft.objective} maxLength={2000}
+                                multiline onChange={(value) => change('objective', value)} />}
                         </section>
                         <section hidden={stage !== 1} data-step="1" className="v2-report-editor-card">
+                            {draft.fixedActionXp ? <FixedActionPlan draft={draft} Field={Field} update={updateDraft}
+                                changeAction={changeAction} /> : <>
                             <label className="v2-application-check">
                                 <input type="checkbox" checked={draft.fundingEnabled}
                                     onChange={event => setDraft(current => ({
@@ -709,13 +790,21 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     phần tham dự đã bao gồm trong điểm nền.
                                 </span>
                             </label>
+                            </>}
                         </section>
-                        <section hidden={stage !== 1} data-step="2" className="v2-report-editor-card">
+                        <section hidden={stage !== staffingStage} data-step="2" className="v2-report-editor-card">
                             <h2>Phân công thành viên CLB</h2>
                             {staffingError && <p role="alert">{staffingError} <button type="button" onClick={() => setStaffingRetry((value) => value + 1)}>Thử lại</button></p>}
                             {!staffingRoster && !staffingError && <p role="status">Đang tải danh sách thành viên…</p>}
-                            {STAFFING_KINDS.map(([kind, label, memberRole]) => (
-                                <div key={kind}>
+                            {draft.fixedActionXp && !draft.includeStaff && <button type="button" className="v2-button" onClick={() => navigateStep(1)}>
+                                Thêm Staff ở bước dự toán
+                            </button>}
+                            <div className={draft.fixedActionXp ? 'v2-application-staffing-grid' : undefined}>
+                            {STAFFING_KINDS.filter(([kind]) => !draft.fixedActionXp || draft.includeStaff || kind !== 'STAFF').map(([kind, label, memberRole]) => (
+                                <div key={kind} className={draft.fixedActionXp ? 'v2-action-plan-card' : undefined}>
+                                    {draft.fixedActionXp && <><h3>{label} · {draft.staffing.filter((row) => row.assignmentKind === kind).length}/{draft.actions.find((action) => action.clientId === staffingAction(draft.actions, kind))?.expectedPeople || 0}</h3>
+                                        <Field label="Tìm thành viên" value={staffingSearch[kind] || ''}
+                                            onChange={(value) => setStaffingSearch((current) => ({ ...current, [kind]: value }))} /></>}
                                     <Field
                                         label={`${label} · ${memberRole} *`}
                                         name={`staffing-${kind}`}
@@ -725,27 +814,30 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         options={[
                                             ['', 'Chọn thành viên'],
                                             ...(staffingRoster ?? [])
-                                                .filter((row) => row.assignmentKind === kind && !draft.staffing.some((item) => item.userId === row.userId))
+                                                .filter((row) => row.assignmentKind === kind && !draft.staffing.some((item) => item.userId === row.userId)
+                                                    && (!draft.fixedActionXp || row.displayName?.toLocaleLowerCase('vi').includes((staffingSearch[kind] || '').trim().toLocaleLowerCase('vi'))))
                                                 .map((row) => [row.userId, row.displayName]),
                                         ]}
                                     />
                                     {draft.staffing.filter((row) => row.assignmentKind === kind).map((row) => (
-                                        <div key={row.userId}>
-                                            <Field
+                                        <div key={row.userId} className={draft.fixedActionXp ? 'v2-application-assignment' : undefined}>
+                                            {draft.fixedActionXp ? <span>{row.displayName || `#${row.userId}`}</span> : <Field
                                                 label={`Phần việc của ${row.displayName || staffingRoster?.find((member) => member.userId === row.userId)?.displayName || `thành viên #${row.userId}`}`}
                                                 name={`staffing-action-${kind}`}
                                                 value={row.actionClientId}
                                                 onChange={(value) => change('staffing', draft.staffing.map((item) =>
                                                     item.userId === row.userId ? { ...item, actionClientId: value } : item))}
                                                 options={[[ '', 'Chọn phần việc' ], ...draft.actions.map((item) => [item.clientId, item.name])]}
-                                            />
+                                            />}
                                             <button type="button" className="v2-button" onClick={() => change('staffing', draft.staffing.filter((item) => item.userId !== row.userId))}>
-                                                Bỏ phân công {row.displayName || `#${row.userId}`}
+                                                {draft.fixedActionXp ? 'Bỏ phân công' : `Bỏ phân công ${row.displayName || `#${row.userId}`}`}
                                             </button>
                                         </div>
                                     ))}
                                 </div>
                             ))}
+                            </div>
+                            {draft.fixedActionXp ? <FixedRecruitment draft={draft} Field={Field} update={updateDraft} /> : <>
                             <h2>Tuyển bổ sung (tùy chọn)</h2>
                             <label className="v2-application-check">
                                 <input
@@ -756,7 +848,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 <span>Chuẩn bị nhiệm vụ tuyển nhân sự</span>
                             </label>
                             <p>
-                                Một nhiệm vụ dùng chung tại “Nhiệm vụ & đóng góp” và tab “Tuyển dụng” của hoạt động. Chỉ
+                                Một nhiệm vụ dùng chung tại “Phân công và Tuyển mộ” và tab “Tuyển dụng” của hoạt động. Chỉ
                                 mở sau khi kế hoạch được duyệt.
                             </p>
                             {draft.recruitment.enabled && (
@@ -822,8 +914,9 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 Tham gia vị trí tạo phân công staff, chưa được tính là hoàn thành và chưa nhận Xperience
                                 Point. Vai trò hoạt động không cấp quyền quản trị CLB.
                             </p>
+                            </>}
                         </section>
-                        <section hidden={stage !== 2} data-step="3" className="v2-report-editor-card">
+                        <section hidden={stage !== reviewStage} data-step="3" className="v2-report-editor-card">
                             <h2>Kiểm tra hồ sơ trước khi gửi</h2>
                             <dl className="v2-report-editor-summary">
                                 <div>
@@ -843,7 +936,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 </div>
                                 <div>
                                     <dt>Quỹ điểm đề xuất</dt>
-                                    <dd>{draft.fundingEnabled ? `${formatXp(draft.rawBudget)} điểm thô · ${draft.fundingAttributes?.tier}` : 'Không đề xuất quỹ điểm'}</dd>
+                                    <dd>{draft.fixedActionXp ? formatXp(total.rawXp) + ' XP dự kiến' : draft.fundingEnabled ? `${formatXp(draft.rawBudget)} điểm thô · ${draft.fundingAttributes?.tier}` : 'Không đề xuất quỹ điểm'}</dd>
                                 </div>
                                 <div>
                                     <dt>{draft.venueIds?.length ? 'Phòng đề xuất' : 'Địa điểm'}</dt>
@@ -870,22 +963,22 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     <thead>
                                         <tr>
                                             <th>Phần việc</th>
-                                            <th>Xperience Point/lượt</th>
+                                            <th>{draft.fixedActionXp ? 'XP mỗi người' : 'Xperience Point/lượt'}</th>
                                             <th>Người</th>
-                                            <th>Lượt/người</th>
+                                            {!draft.fixedActionXp && <th>Lượt/người</th>}
                                             <th>Dự kiến Xperience Point</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {draft.actions.map((action) => {
-                                            const xp = actionEstimate(action, draft.scale);
+                                            const xp = actionEstimate(action, draft.scale, draft.fixedActionXp);
                                             return (
                                                 <tr key={action.clientId}>
                                                     <td>{action.name || 'Chưa nhập'}</td>
-                                                    <td>{draft.fundingEnabled ? formatXp(xp.perOccurrence) : '—'}</td>
+                                                    <td>{showsXp ? formatXp(xp.perOccurrence) : '—'}</td>
                                                     <td>{action.expectedPeople}</td>
-                                                    <td>{action.expectedOccurrencesPerPerson}</td>
-                                                    <td>{draft.fundingEnabled ? formatXp(xp.rawXp) : '—'}</td>
+                                                    {!draft.fixedActionXp && <td>{action.expectedOccurrencesPerPerson}</td>}
+                                                    <td>{showsXp ? formatXp(xp.rawXp) : '—'}</td>
                                                 </tr>
                                             );
                                         })}
@@ -897,9 +990,11 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 thúc sẽ lấy dữ liệu thực hiện để tính Xperience Point thực tế; người lập chỉ chỉnh phần
                                 thông tin.
                             </p>
-                            <p className="v2-report-editor-hint">
-                                {draft.fundingEnabled ? 'Quỹ điểm đề xuất được gửi cùng hồ sơ. CTSV kiểm tra quỹ và quyết định cấp điểm chính thức sau tổng kết.' : 'Hồ sơ không đề xuất quỹ điểm cho hoạt động.'}
-                            </p>
+                            <p className="v2-report-editor-hint">{draft.fixedActionXp
+                                ? 'Quỹ đề xuất bằng tổng XP dự kiến. Sau khi CTSV duyệt báo cáo kết thúc, mức đã duyệt chỉ được cấp cho người hoàn thành và được xác minh.'
+                                : draft.fundingEnabled
+                                    ? 'Quỹ điểm đề xuất được gửi cùng hồ sơ. CTSV kiểm tra quỹ và quyết định cấp điểm chính thức sau tổng kết.'
+                                    : 'Hồ sơ không đề xuất quỹ điểm cho hoạt động.'}</p>
                             {!draft.independentActionsConfirmed && (
                                 <button className="v2-button" type="button" onClick={() => setStage(1)}>
                                     Kiểm tra và xác nhận quy tắc cộng dồn
@@ -907,19 +1002,20 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                             )}
                         </section>
                     </fieldset>
-                    <aside className="v2-application-total" aria-live="polite">
+                    </ValidationContext.Provider>
+                    {(!draft.fixedActionXp || stage === 1 || stage === reviewStage) && <aside className="v2-application-total" aria-live="polite">
                         <div>
-                            <span>Quỹ điểm đề xuất</span>
+                            <span>{draft.fixedActionXp ? 'Tổng XP dự kiến' : 'Quỹ điểm đề xuất'}</span>
                             <strong>
-                                {draft.fundingEnabled && draft.rawBudget !== '' && draft.rawBudget != null && Number.isFinite(Number(draft.rawBudget)) ? formatXp(draft.rawBudget) : '—'}{' '}
-                                {draft.fundingEnabled && <small>điểm thô</small>}
+                                {draft.fixedActionXp ? formatXp(total.rawXp) : draft.fundingEnabled && draft.rawBudget !== '' && draft.rawBudget != null && Number.isFinite(Number(draft.rawBudget)) ? formatXp(draft.rawBudget) : '—'}{' '}
+                                {!draft.fixedActionXp && draft.fundingEnabled && <small>điểm thô</small>}
                             </strong>
                         </div>
                         <p>
                             {draft.actions.length} phần việc · Xperience Point được duyệt và Xperience Point chính thức sẽ
                             có sau quyết định CTSV.
                         </p>
-                    </aside>
+                    </aside>}
                     <footer className="v2-report-editor-footer">
                         <div>
                             <button
@@ -930,20 +1026,17 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                             >
                                 <ArrowLeft size={16} /> Quay lại
                             </button>
-                            {stage < 2 && (
-                                <button type="submit" className="v2-button v2-button--primary" disabled={busy || (stage === 1 && !staffingRoster)}>
+                            {stage < reviewStage && (
+                                <button type="submit" className="v2-button v2-button--primary" disabled={busy || (stage === staffingStage && !staffingRoster)}>
                                     Tiếp tục <ArrowRight size={16} />
                                 </button>
                             )}
                         </div>
                         <div>
-                            <button type="button" className="v2-button" onClick={exportDraft}>
-                                Xuất hồ sơ nháp
-                            </button>
                             <button type="button" className="v2-button" disabled={busy} onClick={() => save(false)}>
                                 <Save size={16} /> Lưu bản nháp
                             </button>
-                            {stage === 2 && (
+                            {stage === reviewStage && (
                                 <button
                                     type="submit"
                                     className="v2-button v2-button--primary"
@@ -954,6 +1047,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                             )}
                         </div>
                     </footer>
+                    {draftMessage && <p className="v2-report-editor-hint" role="status">{draftMessage}</p>}
                 </form>
             )}
         </div>

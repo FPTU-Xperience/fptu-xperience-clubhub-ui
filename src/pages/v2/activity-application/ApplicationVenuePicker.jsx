@@ -31,7 +31,7 @@ export default function ApplicationVenuePicker({ api, clubId, selected, onChange
             {!catalog && !error && <p role="status">Đang tải sơ đồ…</p>}
             {catalog && <>
                 <VenuePicker venues={catalog.venues} layouts={catalog.layouts} selected={selected}
-                    onToggle={toggle} busy={busy} />
+                    onToggle={toggle} busy={busy} initialView="list" searchable />
                 {selected.filter((id) => !catalog.venues.some((room) => room.id === id)).map((id) => (
                     <button key={id} type="button" className="v2-button" onClick={() => toggle(id)}>
                         Bỏ chọn phòng #{id} đã ngừng nhận booking
@@ -39,7 +39,7 @@ export default function ApplicationVenuePicker({ api, clubId, selected, onChange
                 ))}
             </>}
             <p className="v2-report-editor-hint">
-                Phòng được đề xuất trong hồ sơ. Yêu cầu đặt phòng sẽ vào hàng chờ CTSV khi tạo phiên trực tiếp trùng lịch trong đơn đã duyệt.
+                Đây là phòng đề xuất. Yêu cầu đặt phòng được gửi khi tạo phiên phù hợp sau khi đơn được duyệt.
             </p>
         </div>
     );

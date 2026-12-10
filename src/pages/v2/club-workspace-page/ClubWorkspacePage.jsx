@@ -128,7 +128,7 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                             <span className={`v2-workspace-role ${manager ? 'is-manager' : ''}`}>
                                 {observation ? 'CTSV · Chỉ xem' : clubRoleSummary(access)}
                             </span>
-                            <WorkspaceSemesterSelect activityApplications={activityApplication || relativePath === 'activities'} />
+                            {!activityApplication && <WorkspaceSemesterSelect activityApplications={relativePath === 'activities'} />}
                         </div>
                     </header>
                     <div className="v2-workspace-content">
