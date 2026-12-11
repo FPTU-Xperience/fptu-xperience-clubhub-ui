@@ -10,6 +10,31 @@ export async function loadStudentActivityFeed(api, clubId, { recruitmentOnly = f
     }
 }
 
+export async function loadClubContests(api, clubId) {
+    try {
+        return (await readActivityPages(api, '/api/v2/activities/contests', clubId)).items;
+    } catch (error) {
+        if (error?.status !== 404 && error?.status !== 405) throw error;
+    }
+
+    const feed = await readActivityPages(api, '/api/v2/activities/feed', clubId);
+    const candidates = feed.items.filter((item) => String(item.clubId) === String(clubId) && item.isInternal !== true);
+    const contests = [];
+    for (let start = 0; start < candidates.length; start += 4) {
+        const group = await Promise.all(candidates.slice(start, start + 4).map(async (item) => {
+            try {
+                const data = await api.request(`/api/activities/${encodeURIComponent(item.id)}/contest`);
+                return data?.enabled === true ? item : null;
+            } catch (error) {
+                if ([403, 404].includes(error?.status)) return null;
+                throw error;
+            }
+        }));
+        contests.push(...group.filter(Boolean));
+    }
+    return contests;
+}
+
 async function readActivityPages(api, path, clubId) {
     const items = [];
     let scopeVersion;

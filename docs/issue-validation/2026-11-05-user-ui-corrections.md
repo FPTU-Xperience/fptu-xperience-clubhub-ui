@@ -122,3 +122,5 @@ Club workspace shows the recruitment tab to staffing managers before the first p
 The paragraph button converts selected H1–H4 blocks individually and preserves the caret, paragraph breaks, and inline formatting.
 
 Contest settings and standings are managed in activity detail. The public club page and club edit preview omit the contest tab and summary.
+
+Club public and workspace views list activities in the Hoạt động tab. A banner above the tabs appears only when an eligible contest exists. Activity detail shows contest settings or standings in Tổng quan.

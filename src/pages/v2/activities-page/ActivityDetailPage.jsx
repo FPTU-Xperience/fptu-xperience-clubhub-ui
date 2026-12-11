@@ -1,7 +1,7 @@
 import { activityWorkspacePath } from '../../../services/activity-club-navigation';
 import StudentActivityActions from '../../../components/v2/activity-detail/StudentActivityActions';
 import { useMyClubSelection, useMyApprovedMemberships } from '../my-clubs-data';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { useActivityDetail } from '../activity-data';
 import { isActivityPublic } from '../activity-publication';
@@ -52,6 +52,8 @@ export function PublicActivityProfile({
     managementAction,
     shareAction,
 }) {
+    const { hash } = useLocation();
+    const contestSection = useRef(null);
     const contest = useActivityContest(api, activity.id, sessionKey);
     const editorial = useEditorialContent(api, 'activity', activity.id, sessionKey);
     const gallery = editorialGalleryItems(editorial, activity.description);
@@ -68,7 +70,11 @@ export function PublicActivityProfile({
     const showRecruitment = hasRecruitmentPositions(staffing.data);
     const tab = selectedTab === 'attendance' && !showAttendance ? 'overview'
         : selectedTab === 'recruitment' && !showRecruitment ? 'assignments'
-        : selectedTab === 'contest' && !contest.data?.enabled ? 'overview' : selectedTab;
+        : selectedTab;
+    const showContest = tab === 'overview' && !refreshing && contest.data?.enabled;
+    useEffect(() => {
+        if (showContest && hash === '#activity-contest') contestSection.current?.scrollIntoView();
+    }, [activity.id, hash, showContest]);
     const setTab = onTabChange ?? setLocalTab;
     const selectTab = (next) => {
         if (next === 'assignments' || next === 'recruitment') staffing.retry();
@@ -89,11 +95,10 @@ export function PublicActivityProfile({
         activity.id,
         activity.discoveryTags?.length > 0,
     );
-    const baseTabs = tabs.filter(
+    const availableTabs = tabs.filter(
         ([id]) =>
             (id !== 'attendance' || showAttendance) && (id !== 'recruitment' || showRecruitment),
     );
-    const availableTabs = contest.data?.enabled ? [...baseTabs, ['contest', 'Bảng xếp hạng']] : baseTabs;
     return (
         <ActivityProfileLayout
             activity={activity}
@@ -131,14 +136,16 @@ export function PublicActivityProfile({
                 <>
                     {tab === 'overview' && <ActivityOverview activity={activity} clubLink={clubLink} editorial={editorial} />}
                     {tab === 'rewards' && <ActivityRewards key={`${sessionKey}:${activity.id}`} api={api} activity={activity} contest={contest} />}
-                    {tab === 'contest' && contest.data?.enabled && (
-                        <ActivityContest
-                            api={api}
-                            activityId={activity.id}
-                            clubId={activity.clubId}
-                            contest={contest}
-                            onShowRewards={() => setTab('rewards')}
-                        />
+                    {showContest && (
+                        <section ref={contestSection} id="activity-contest" className="v2-activity-contest-overview" aria-label="Giải đấu">
+                            <ActivityContest
+                                api={api}
+                                activityId={activity.id}
+                                clubId={activity.clubId}
+                                contest={contest}
+                                onShowRewards={() => setTab('rewards')}
+                            />
+                        </section>
                     )}
                     {tab === 'recap' && (showRecap ? <ActivityRecap api={api} activityId={activity.id} />
                         : <PageState status="empty" title="Tổng kết chưa mở" description="Có thể xem tổng kết khi hoạt động đã hoàn thành." />)}
@@ -202,7 +209,7 @@ export default function ActivityDetailPage({ api, sessionKey }) {
     const [selection, setSelection] = useState({ activityId, tab: 'overview' });
     const params = new URLSearchParams(location.search);
     const requestedTab = params.get('tab');
-    const linkedTab = ['rewards', 'recap', 'recruitment', 'contest'].includes(requestedTab) || (requestedTab === 'attendance' && !observation)
+    const linkedTab = ['rewards', 'recap', 'recruitment'].includes(requestedTab) || (requestedTab === 'attendance' && !observation)
         ? requestedTab : 'overview';
     params.delete('tab');
     const backSearch = params.size ? `?${params}` : '';
