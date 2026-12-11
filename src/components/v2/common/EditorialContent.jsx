@@ -6,7 +6,7 @@ import { droppedEditorialCaret, editorialDrop, editorAttachmentBlocks, insertEdi
 import { documentLink, editorialDocumentLinks, editorialPath, editorialTokens } from './editorial-content-data';
 import { createEditorNode, editorNodes, readRichText, richLinks, writeRichText } from './editorial-rich-text';
 import { clearEditorialDraft, readEditorialDraft, writeEditorialDraft } from './editorial-draft-storage';
-import { allowsPublicEditorialUpload, appendEditorialUploads, attachmentIds, stageDescriptionFiles } from './description-attachments';
+import { appendEditorialUploads, attachmentIds, editorialFileStatus, stageDescriptionFiles } from './description-attachments';
 import { applyEditorialList, pasteRichText, RichTextToolbar } from './RichTextControls';
 import './EditorialContent.scss';
 
@@ -153,16 +153,7 @@ function allowFileDrop(event) {
     if (event.dataTransfer.types.includes('Files')) event.preventDefault();
 }
 
-export function EditorialPublicOption({ file, disabled, onChange }) {
-    return <label className="editorial-public-option">
-        <input type="checkbox" aria-label={`Công khai tệp ${file.name} khi lưu`}
-            checked={Boolean(file.publicOnSave)} disabled={disabled}
-            onChange={(event) => onChange(event.target.checked)} />
-        Công khai khi lưu
-    </label>;
-}
-
-function EditorialFilePanel({ files, onAdd, onDrop, onRemove, onVisibility }) {
+function EditorialFilePanel({ files, onAdd, onDrop, onRemove }) {
     const headingId = useId();
     const [dragging, setDragging] = useState(false);
     return <section className="editorial-file-panel" aria-labelledby={headingId}>
@@ -198,9 +189,7 @@ function EditorialFilePanel({ files, onAdd, onDrop, onRemove, onVisibility }) {
                     <Icon size={17} aria-hidden="true" />
                     <span className="editorial-file-info">
                         <strong>{file.name}</strong>
-                        <small>{file.file ? 'Chờ lưu' : file.publicUrl ? 'Công khai' : 'Đã lưu'}</small>
-                        {allowsPublicEditorialUpload(file) && <EditorialPublicOption file={file}
-                            onChange={(checked) => onVisibility(file.id, checked)} />}
+                        <small>{editorialFileStatus(file)}</small>
                     </span>
                     <button type="button" className="v2-button" aria-label={`Gỡ tệp ${file.name}`} onClick={() => onRemove(file.id)}>Gỡ</button>
                 </li>;
@@ -380,10 +369,7 @@ export function EditorialEditor({ editorial, fallback = '', onClose }) {
                     </div>
                 </div>
                 <EditorialFilePanel files={files.filter((file) => !protectedIds.has(file.id))} onAdd={addFiles} onDrop={addDroppedFiles}
-                    onVisibility={(id, checked) => {
-                        setFiles((current) => current.map((file) => file.id === id ? { ...file, publicOnSave: checked } : file));
-                        setDirty(true);
-                    }} onRemove={(id) => {
+                    onRemove={(id) => {
                     attachmentHosts.filter((host) => host.dataset.editorialFile === id)
                         .forEach((host) => (host.closest('.editorial-editor-file-block') || host).remove());
                     setFiles(files.filter((file) => file.id !== id));

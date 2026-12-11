@@ -256,18 +256,8 @@
     .v2-button { min-height: 32px; padding: 4px 8px; }
 }
 
-.editorial-public-option {
-    display: inline-flex;
-    align-items: flex-start;
-    gap: 0.375rem;
-    font-size: 0.8125rem;
-    font-weight: 400;
-    white-space: normal;
-
-    input {
-        flex: none;
-        margin-top: 0.2em;
-    }
+.editorial-file-status {
+    color: #64748b;
 }
 
 .editorial-editor-file-block {

@@ -32,8 +32,9 @@ export function stageDescriptionFiles(picked, existing = []) {
     return rows;
 }
 
-export function allowsPublicEditorialUpload(file) {
-    return Boolean(file.file);
+export function editorialFileStatus(file) {
+    if (file.file) return file.publicOnSave ? 'Công khai khi lưu' : 'Nội bộ khi lưu';
+    return file.publicUrl ? 'Công khai' : 'Đã lưu';
 }
 
 export async function appendEditorialUploads(form, api, scope, id, files) {

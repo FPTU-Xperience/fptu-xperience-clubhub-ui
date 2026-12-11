@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link2, Paperclip } from 'lucide-react';
-import { AttachmentPreview, EditorialPublicOption } from './EditorialContent';
+import { AttachmentPreview } from './EditorialContent';
 import { applyEditorialList, pasteRichText, RichTextToolbar } from './RichTextControls';
 import { droppedEditorialCaret, editorialDrop, editorAttachmentBlocks, insertEditorialBlocks } from './editorial-drop';
 import { documentLink } from './editorial-content-data';
-import { allowsPublicEditorialUpload, attachmentIds, stageDescriptionFiles } from './description-attachments';
+import { attachmentIds, editorialFileStatus, stageDescriptionFiles } from './description-attachments';
 import { createEditorNode, editorNodes, readRichText, richTextPlain, writeRichText } from './editorial-rich-text';
 import './EditorialContent.scss';
 
@@ -152,10 +152,7 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
             return createPortal(<span className="editorial-attachment">
                 {file.kind === 'MEDIA' && <AttachmentPreview api={editorial?.api} file={file} />}
                 <span>{file.name}{file.file ? ' · Bản nháp' : ''}</span>
-                {allowsPublicEditorialUpload(file) && <EditorialPublicOption file={file} disabled={locked} onChange={(checked) => {
-                    staged.current = staged.current.map((row) => row.id === file.id ? { ...row, publicOnSave: checked } : row);
-                    draft.update(written.current, staged.current);
-                }} />}
+                {file.file && <small className="editorial-file-status">{editorialFileStatus(file)}</small>}
                 <button type="button" className="v2-button" aria-label={`Gỡ tệp ${file.name}`} disabled={locked}
                     onClick={() => { (host.closest('.editorial-editor-file-block') || host).remove(); update(); }}>Gỡ</button>
             </span>, host, index);
