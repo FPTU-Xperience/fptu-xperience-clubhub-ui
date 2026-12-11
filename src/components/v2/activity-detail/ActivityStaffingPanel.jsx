@@ -3,7 +3,6 @@ import { useAuth } from '../../../context/AuthContext';
 import PageState from '../PageState';
 import V2Modal from '../common/modal/V2Modal';
 import {
-    hasRecruitmentPositions,
     mutateActivityStaffing,
     recruitmentPayload,
     staffingError,
@@ -172,6 +171,7 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
                                             min="1"
                                             step="1"
                                             required
+                                            max={data.actions[index].expectedPeople}
                                             value={position.capacity}
                                             onChange={(event) =>
                                                 change(
@@ -227,6 +227,7 @@ export default function ActivityStaffingPanel({
     activityId,
     mode = 'recruitment',
     manager = false,
+    manageStaffing = false,
     readOnly = false,
     onChanged,
     staffing,
@@ -301,6 +302,19 @@ export default function ActivityStaffingPanel({
             if (alive.current) setBusy(false);
         }
     };
+    if (status === 'empty' && manageStaffing) {
+        return (
+            <section className="v2-activity-staffing">
+                <h2>{mode === 'assignments' ? 'Phân công hoạt động' : 'Tuyển dụng nhân sự'}</h2>
+                {mode === 'assignments' && <ActivityAssignmentRoster contactPoint={contactPoint} status={status} />}
+                <p className="v2-staffing-notice" role="status">
+                    Hoạt động này chưa có kế hoạch được CTSV duyệt. Cần có kế hoạch và nhiệm vụ đã duyệt để {mode === 'assignments' ? 'phân công theo nhiệm vụ' : 'tạo đợt tuyển dụng'}.
+                </p>
+                <button type="button" className="v2-button" onClick={reload}>Kiểm tra lại</button>
+            </section>
+        );
+    }
+
     if (status !== 'populated') return (
         <>
             {mode === 'assignments' && <section className="v2-activity-staffing">
@@ -323,9 +337,13 @@ export default function ActivityStaffingPanel({
     const caps = data.capabilities || {};
     const approved = data.applicationStatus === 'APPROVED';
     const recruitment = data.recruitment;
+    const candidates = (data.eligibleAssignees || []).filter((person) =>
+        !assigning || String(person.userId) !== String(assigning.userId),
+    );
     const canRecruit = !readOnly && approved && caps.canManageRecruitment === true;
     const canAssign = !readOnly && approved && caps.canManageAssignments === true;
     const canReview = !readOnly && approved && caps.canReviewApplications === true;
+    const editRecruitment = () => { setEditing(true); setError(''); };
     const roster = new Map((data.publicAssignments || []).map((row) => [row.id, row]));
     for (const assignment of assignments) {
         if (assignment.status !== 'REMOVED') roster.set(assignment.id, assignment);
@@ -346,24 +364,30 @@ export default function ActivityStaffingPanel({
                         <button
                             type="button"
                             className="v2-button v2-button--primary"
-                            disabled={busy}
-                            onClick={() => setAssigning(true)}
+                            disabled={busy || !data.actions.length}
+                            onClick={() => { setAssigning(true); setError(''); }}
                         >
                             Thêm phân công
                         </button>
                     )}
-                    {canRecruit && (mode === 'recruitment' || (staffing && !hasRecruitmentPositions(data))) && (
+                    {canRecruit && recruitment && mode === 'recruitment' && (
                         <button
                             type="button"
                             className="v2-button v2-button--primary"
-                            disabled={busy}
-                            onClick={() => setEditing(true)}
+                            disabled={busy || !data.actions.length}
+                            onClick={editRecruitment}
                         >
-                            {recruitment ? 'Chỉnh sửa tuyển dụng' : 'Tạo nhiệm vụ tuyển dụng'}
+                            Chỉnh sửa tuyển dụng
                         </button>
                     )}
                 </div>
             </header>
+            {manageStaffing && approved && (mode === 'assignments' ? !canAssign : !canRecruit) && (
+                <p className="v2-staffing-notice">Chỉ có thể cập nhật khi hoạt động còn mở trong học kỳ đang hoạt động.</p>
+            )}
+            {manageStaffing && approved && !data.actions.length && (
+                <p className="v2-staffing-notice">Kế hoạch đã duyệt chưa có nhiệm vụ để phân công hoặc tuyển người.</p>
+            )}
             {!approved && (
                 <p className="v2-staffing-notice">
                     Kế hoạch cần được CTSV duyệt trước khi phân công hoặc mở tuyển nhân sự.
@@ -395,20 +419,30 @@ export default function ActivityStaffingPanel({
                                             <span>{label(assignment.status)}</span>
                                         </div>
                                         {canAssign && assignment.canRemove === true && (
-                                            <button
-                                                type="button"
-                                                className="v2-button"
-                                                disabled={busy}
-                                                onClick={() =>
-                                                    mutate(
-                                                        `assignments/${encodeURIComponent(assignment.id)}/cancel`,
-                                                        { expectedVersion: data.version },
-                                                        'Đã gỡ phân công.',
-                                                    )
-                                                }
-                                            >
-                                                Gỡ phân công
-                                            </button>
+                                            <div className="v2-staffing-header-actions">
+                                                <button
+                                                    type="button"
+                                                    className="v2-button"
+                                                    disabled={busy}
+                                                    onClick={() => { setAssigning(assignment); setError(''); }}
+                                                >
+                                                    Đổi người
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="v2-button"
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        mutate(
+                                                            `assignments/${encodeURIComponent(assignment.id)}/cancel`,
+                                                            { expectedVersion: data.version },
+                                                            'Đã gỡ phân công.',
+                                                        )
+                                                    }
+                                                >
+                                                    Gỡ phân công
+                                                </button>
+                                            </div>
                                         )}
                                     </div>
                                     <div className="v2-staffing-metrics">
@@ -478,7 +512,15 @@ export default function ActivityStaffingPanel({
                     )}
                 </>
             ) : !recruitment ? (
-                <PageState status="empty" title="Chưa có nhiệm vụ tuyển dụng" />
+                canRecruit && data.actions.length > 0 ? (
+                    <section className="v2-staffing-recruitment-heading">
+                        <h3>Tạo đợt tuyển dụng đầu tiên</h3>
+                        <p>Chọn các nhiệm vụ đã duyệt cần tuyển Host hoặc Staff.</p>
+                        <button type="button" className="v2-button v2-button--primary" disabled={busy} onClick={editRecruitment}>
+                            Tạo nhiệm vụ tuyển dụng
+                        </button>
+                    </section>
+                ) : !manageStaffing && <PageState status="empty" title="Chưa có nhiệm vụ tuyển dụng" />
             ) : (
                 <>
                     <div className="v2-staffing-recruitment-heading">
@@ -637,66 +679,72 @@ export default function ActivityStaffingPanel({
                 />
             )}
             {assigning && (
-                <V2Modal title="Thêm phân công" onClose={() => !busy && setAssigning(false)}>
+                <V2Modal title={assigning.id ? "Đổi người phân công" : "Thêm phân công"} onClose={() => !busy && setAssigning(false)}>
                     <form
                         className="v2-staffing-form"
                         onSubmit={(event) => {
                             event.preventDefault();
                             const values = Object.fromEntries(new FormData(event.currentTarget));
+                            const actionRuleId = Number(assigning.actionRuleId ?? values.actionRuleId);
                             if (
-                                !data.eligibleAssignees?.some((person) => String(person.userId) === values.userId) ||
-                                !data.actions.some((action) => String(action.id) === values.actionRuleId)
+                                !candidates.some((person) => String(person.userId) === values.userId) ||
+                                !data.actions.some((action) => String(action.id) === String(actionRuleId))
                             ) {
                                 setError('Chọn người và action hợp lệ.');
                                 return;
                             }
                             mutate(
-                                'assignments',
+                                assigning.id ? `assignments/${encodeURIComponent(assigning.id)}/replace` : 'assignments',
                                 {
-                                    ...values,
                                     userId: Number(values.userId),
-                                    actionRuleId: Number(values.actionRuleId),
+                                    actionRuleId,
+                                    assignmentKind: assigning.assignmentKind ?? values.assignmentKind,
                                     expectedVersion: data.version,
                                 },
-                                'Đã tạo phân công.',
+                                assigning.id ? 'Đã đổi người phân công.' : 'Đã tạo phân công.',
                             );
                         }}
                     >
                         <fieldset disabled={busy}>
+                            {assigning.id && <p>{assigning.displayName} · {assigning.assignmentKind === 'HOST' ? 'Host' : 'Staff'} · {assigning.actionName}</p>}
                             <StaffingField label={<> Người được phân công </>}>
                                 {' '}
                                 <select name="userId" required defaultValue="">
                                     <option value="" disabled>
                                         Chọn người đủ điều kiện
                                     </option>
-                                    {data.eligibleAssignees?.map((person) => (
+                                    {candidates.map((person) => (
                                         <option key={person.userId} value={person.userId}>
                                             {person.displayName}
                                         </option>
                                     ))}
                                 </select>{' '}
                             </StaffingField>
-                            {!data.eligibleAssignees?.length && <p>Chưa có người đủ điều kiện.</p>}
-                            <StaffingField label={<> Action </>}>
-                                {' '}
-                                <select name="actionRuleId" required defaultValue="">
-                                    <option value="" disabled>
-                                        Chọn action đã duyệt
-                                    </option>
-                                    {data.actions.map((action) => (
-                                        <option key={action.id} value={action.id}>
-                                            {action.name}
-                                        </option>
-                                    ))}
-                                </select>{' '}
-                            </StaffingField>
-                            <StaffingField label={<> Loại phân công </>}>
-                                {' '}
-                                <select name="assignmentKind">
-                                    <option value="STAFF">Staff hỗ trợ</option>
-                                    <option value="HOST">Host hoạt động</option>
-                                </select>{' '}
-                            </StaffingField>
+                            {!candidates.length && <p>Chưa có người đủ điều kiện.</p>}
+                            {!assigning.id && (
+                                <>
+                                    <StaffingField label="Nhiệm vụ">
+                                        {' '}
+                                        <select name="actionRuleId" required defaultValue="">
+                                            <option value="" disabled>
+                                                Chọn nhiệm vụ đã duyệt
+                                            </option>
+                                            {data.actions.map((action) => (
+                                                <option key={action.id} value={action.id}>
+                                                    {action.name}
+                                                </option>
+                                            ))}
+                                        </select>{' '}
+                                    </StaffingField>
+                                    <StaffingField label={<> Loại phân công </>}>
+                                        {' '}
+                                        <select name="assignmentKind">
+                                            <option value="STAFF">Staff hỗ trợ</option>
+                                            <option value="HOST">Host hoạt động</option>
+                                        </select>{' '}
+                                    </StaffingField>
+                                </>
+                            )}
                             {error && <p role="alert">{error}</p>}
                             <footer>
                                 <button type="button" className="v2-button" onClick={() => setAssigning(false)}>
@@ -704,9 +752,9 @@ export default function ActivityStaffingPanel({
                                 </button>
                                 <button
                                     className="v2-button v2-button--primary"
-                                    disabled={!data.eligibleAssignees?.length}
+                                    disabled={!candidates.length}
                                 >
-                                    Tạo phân công
+                                    {assigning.id ? 'Lưu thay đổi' : 'Tạo phân công'}
                                 </button>
                             </footer>
                         </fieldset>

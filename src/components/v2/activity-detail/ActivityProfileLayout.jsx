@@ -114,7 +114,7 @@ export default function ActivityProfileLayout({
     );
 }
 
-export function ActivityOverview({ activity, clubLink, editorial, onEdit }) {
+export function ActivityOverview({ activity, clubLink, editorial, onEdit, tagEditor }) {
     const dateOptions = { dateStyle: 'short', timeStyle: 'short' };
     const date = (value) => value && Number.isFinite(Date.parse(value))
         ? new Date(value).toLocaleString('vi-VN', dateOptions) : 'Đang cập nhật';
@@ -125,69 +125,71 @@ export function ActivityOverview({ activity, clubLink, editorial, onEdit }) {
                 <EditorialBody editorial={editorial} fallbackClass="v2-activity-profile-description"
                     fallback={activity.description || 'Nội dung hoạt động đang được cập nhật.'} />
                 {onEdit && <button type="button" className="v2-button" onClick={onEdit}>Chỉnh sửa nội dung</button>}
-                <DiscoveryTagSection tags={activity.discoveryTags} />
+                <DiscoveryTagSection tags={activity.discoveryTags} editor={tagEditor} />
             </section>
-            <section className="v2-activity-profile-panel">
-                <h2><span><CalendarDays size={19} aria-hidden="true" /></span>Lịch & địa điểm</h2>
-                <dl className="v2-activity-overview-facts">
-                    <div>
-                        <dt>Bắt đầu</dt>
-                        <dd>{date(activity.startTime)}</dd>
-                    </div>
-                    <div>
-                        <dt>Kết thúc</dt>
-                        <dd>{date(activity.endTime)}</dd>
-                    </div>
-                    {activity.nextSessionStartTime && (
-                        <div className="v2-activity-overview-fact-wide">
-                            <dt>Phiên kế tiếp</dt>
-                            <dd>{date(activity.nextSessionStartTime)}</dd>
+            <div className="v2-activity-overview-side">
+                <section className="v2-activity-profile-panel">
+                    <h2><span><CalendarDays size={19} aria-hidden="true" /></span>Lịch & địa điểm</h2>
+                    <dl className="v2-activity-overview-facts">
+                        <div>
+                            <dt>Bắt đầu</dt>
+                            <dd>{date(activity.startTime)}</dd>
                         </div>
-                    )}
-                    <div>
-                        <dt>Địa điểm</dt>
-                        <dd>{activity.location || 'Đang cập nhật'}</dd>
-                    </div>
-                    <div>
-                        <dt>Đơn vị tổ chức</dt>
-                        <dd>{activity.clubName}</dd>
-                    </div>
-                </dl>
-            </section>
-            <section className="v2-activity-profile-panel v2-activity-contact-point">
-                <h2><span><Mail size={19} aria-hidden="true" /></span>Đầu mối liên hệ</h2>
-                <div className="v2-activity-contact-details">
-                    {activity.contactPoint ? (
-                        <>
-                            <p className="v2-activity-contact-name">
-                                {activity.contactPoint.displayName || 'Chưa cập nhật thông tin liên hệ'}
+                        <div>
+                            <dt>Kết thúc</dt>
+                            <dd>{date(activity.endTime)}</dd>
+                        </div>
+                        {activity.nextSessionStartTime && (
+                            <div className="v2-activity-overview-fact-wide">
+                                <dt>Phiên kế tiếp</dt>
+                                <dd>{date(activity.nextSessionStartTime)}</dd>
+                            </div>
+                        )}
+                        <div>
+                            <dt>Địa điểm</dt>
+                            <dd>{activity.location || 'Đang cập nhật'}</dd>
+                        </div>
+                        <div>
+                            <dt>Đơn vị tổ chức</dt>
+                            <dd>{activity.clubName}</dd>
+                        </div>
+                    </dl>
+                </section>
+                <section className="v2-activity-profile-panel v2-activity-contact-point">
+                    <h2><span><Mail size={19} aria-hidden="true" /></span>Đầu mối liên hệ</h2>
+                    <div className="v2-activity-contact-details">
+                        {activity.contactPoint ? (
+                            <>
+                                <p className="v2-activity-contact-name">
+                                    {activity.contactPoint.displayName || 'Chưa cập nhật thông tin liên hệ'}
+                                </p>
+                                <p className="v2-activity-contact-source">
+                                    {activity.contactPoint.source === 'FIRST_HOST'
+                                        ? 'Host được chỉ định đầu tiên'
+                                        : 'Chủ tịch CLB · chưa chỉ định host'}
+                                </p>
+                                {activity.contactPoint.email && (
+                                    <a href={`mailto:${activity.contactPoint.email}`}>{activity.contactPoint.email}</a>
+                                )}
+                                {activity.contactPoint.phone && (
+                                    <a href={`tel:${activity.contactPoint.phone.replace(/[^\d+]/g, '')}`}>
+                                        {activity.contactPoint.phone}
+                                    </a>
+                                )}
+                                {!activity.contactPoint.email && !activity.contactPoint.phone && (
+                                    <p>Chưa có email hoặc số điện thoại liên hệ.</p>
+                                )}
+                            </>
+                        ) : (
+                            <p>
+                                Chưa đồng bộ đầu mối liên hệ. Hệ thống sẽ chọn host được chỉ định đầu tiên; khi chưa có host
+                                sẽ dùng chủ tịch CLB.
                             </p>
-                            <p className="v2-activity-contact-source">
-                                {activity.contactPoint.source === 'FIRST_HOST'
-                                    ? 'Host được chỉ định đầu tiên'
-                                    : 'Chủ tịch CLB · chưa chỉ định host'}
-                            </p>
-                            {activity.contactPoint.email && (
-                                <a href={`mailto:${activity.contactPoint.email}`}>{activity.contactPoint.email}</a>
-                            )}
-                            {activity.contactPoint.phone && (
-                                <a href={`tel:${activity.contactPoint.phone.replace(/[^\d+]/g, '')}`}>
-                                    {activity.contactPoint.phone}
-                                </a>
-                            )}
-                            {!activity.contactPoint.email && !activity.contactPoint.phone && (
-                                <p>Chưa có email hoặc số điện thoại liên hệ.</p>
-                            )}
-                        </>
-                    ) : (
-                        <p>
-                            Chưa đồng bộ đầu mối liên hệ. Hệ thống sẽ chọn host được chỉ định đầu tiên; khi chưa có host
-                            sẽ dùng chủ tịch CLB.
-                        </p>
-                    )}
-                </div>
-                {clubLink && <div className="v2-activity-contact-club">{clubLink}</div>}
-            </section>
+                        )}
+                    </div>
+                    {clubLink && <div className="v2-activity-contact-club">{clubLink}</div>}
+                </section>
+            </div>
         </div>
     );
 }

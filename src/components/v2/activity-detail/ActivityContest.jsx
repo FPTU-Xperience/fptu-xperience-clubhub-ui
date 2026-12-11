@@ -38,7 +38,35 @@ export function useActivityContest(api, activityId, identity = '') {
     return { ...result, retry: () => retry((value) => value + 1) };
 }
 
-export default function ActivityContest({ api, activityId, clubId, contest, settings = false, onShowRewards }) {
+export function ContestStandingsTable({ standings, busy, onScore }) {
+    return (
+        <div className="activity-contest-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Hạng</th>
+                        <th scope="col">Người tham gia</th>
+                        <th scope="col">Điểm thi</th>
+                        {onScore && <th scope="col">Thao tác</th>}
+                    </tr>
+                </thead>
+                <tbody>
+                    {standings.map((row) => (
+                        <tr key={row.userId}>
+                            <td>{row.rank || '—'}</td>
+                            <td>{row.displayName}</td>
+                            <td>{row.rank ? number(row.score) : 'Chưa có kết quả'}</td>
+                            {onScore && <td><button type="button" disabled={busy} onClick={() => onScore(row.userId)}>Chấm điểm</button></td>}
+                        </tr>
+                    ))}
+                    {!standings.length && <tr><td colSpan={onScore ? 4 : 3}>Chưa có người đăng ký tham gia.</td></tr>}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+export default function ActivityContest({ api, activityId, clubId, contest, settings = false, rewardsOnly = false, showPrizeEditor = true, onShowRewards, onChanged }) {
     const { data, error, retry } = contest;
     const [form, setForm] = useState(empty);
     const [catalog, setCatalog] = useState([]);
@@ -56,7 +84,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
         let active = true;
         setCatalog([]);
         setCatalogError('');
-        if (settings && data?.canManage && clubId)
+        if (settings && showPrizeEditor && data?.canManage && clubId)
             api.request(`/api/clubs/${clubId}/rewards?pageSize=100`)
                 .then((value) => {
                     if (!Array.isArray(value?.items)) throw new Error('Danh mục quà không hợp lệ.');
@@ -68,7 +96,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
         return () => {
             active = false;
         };
-    }, [api, clubId, settings, data?.canManage]);
+    }, [api, clubId, settings, showPrizeEditor, data?.canManage]);
     const save = async (method, suffix, body) => {
         if (lock.current) return;
         const text = JSON.stringify(body),
@@ -93,6 +121,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                     : 'Đã lưu cài đặt Contest.',
             );
             retry();
+            onChanged?.();
         } catch (error) {
             setIssue(error.message);
             if (error.status === 409) retry();
@@ -116,8 +145,8 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
         <section className="activity-contest" aria-label={settings ? 'Cài đặt Contest' : 'Bảng xếp hạng Contest'}>
             <header>
                 <div>
-                    <h2>{settings ? 'Contest · Giải thi đấu' : 'Bảng xếp hạng'}</h2>
-                    <p>Điểm thi riêng cho hoạt động, không cộng vào XP hoặc trừ số dư ví.</p>
+                    <h2>{rewardsOnly ? 'Quà của giải đấu' : settings ? 'Contest · Giải thi đấu' : 'Bảng xếp hạng'}</h2>
+                    {!rewardsOnly && <p>Điểm thi riêng cho hoạt động, không cộng vào XP hoặc trừ số dư ví.</p>}
                 </div>
                 <button type="button" disabled={busy} onClick={retry}>
                     Tải lại
@@ -125,7 +154,9 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
             </header>
             {(issue || catalogError) && <p role="alert">{issue || catalogError}</p>}
             {notice && <p role="status">{notice}</p>}
-            {settings && data.canManage && (
+            {rewardsOnly && !data.canManage && <p>Bạn không có quyền chỉnh sửa quà của hoạt động này.</p>}
+            {rewardsOnly && !data.enabled && <p>Bật giải đấu trong tab Giải đấu để chọn quà theo thứ hạng.</p>}
+            {settings && data.canManage && (!rewardsOnly || data.enabled) && (
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -144,17 +175,18 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                     }}
                 >
                     <fieldset disabled={busy || !data.canConfigure}>
-                        <legend>Thể lệ và quà tự động</legend>
-                        <label className="activity-contest-toggle">
+                        <legend>{rewardsOnly ? 'Quà trao tự động' : 'Thể lệ và quà tự động'}</legend>
+                        {!rewardsOnly && <label className="activity-contest-toggle">
                             <input
                                 type="checkbox"
                                 checked={form.enabled}
                                 onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
                             />{' '}
-                            Bật Contest (giải)
-                        </label>
+                            Bật giải đấu
+                        </label>}
                         {form.enabled && (
                             <>
+                                {!rewardsOnly && <>
                                 <p>Bảng xếp hạng hiển thị sau khi lưu. Cấu hình sẽ khóa khi giải bắt đầu.</p>
                                 <div className="activity-contest-grid">
                                     {[
@@ -180,7 +212,8 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                                     Nên dùng kết quả vòng thi, quiz hoặc chấm sản phẩm làm điểm chính. Điểm danh/action
                                     đã xác minh là điểm cộng tùy chọn; điểm phạt phải kèm lý do.
                                 </p>
-                                {Number(clubId) > 0 ? (
+                                </>}
+                                {showPrizeEditor && (Number(clubId) > 0 ? (
                                     <>
                                         <h3>Quà theo thứ hạng</h3>
                                         {!catalog.length && (
@@ -297,15 +330,15 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                                             Xem phần thưởng của hoạt động →
                                         </Link>
                                     </section>
-                                )}
+                                ))}
                             </>
                         )}
-                        <button type="submit">Lưu Contest</button>
+                        <button type="submit">{rewardsOnly ? 'Lưu phần thưởng' : 'Lưu giải đấu'}</button>
                     </fieldset>
                     {!data.canConfigure && <p>Thể lệ đã khóa vì giải bắt đầu, kết thúc hoặc đã chốt kết quả.</p>}
                 </form>
             )}
-            {data.enabled && (
+            {data.enabled && !rewardsOnly && (
                 <>
                     {!settings && onShowRewards && (
                         <button className="v2-button" type="button" onClick={onShowRewards}>Xem phần thưởng của hoạt động</button>
@@ -320,7 +353,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                     {data.pendingVerifications > 0 && (
                         <p>Còn {data.pendingVerifications} action chờ xác minh trước khi chốt.</p>
                     )}
-                    {!!data.prizes.length && (
+                    {showPrizeEditor && !!data.prizes.length && (
                         <ul className="activity-contest-prizes">
                             {data.prizes.map((prize, i) => (
                                 <li key={i}>
@@ -333,45 +366,8 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                             ))}
                         </ul>
                     )}
-                    <div className="activity-contest-scroll">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Hạng</th>
-                                    <th>Người tham gia</th>
-                                    <th>Điểm thi</th>
-                                    {settings && data.canScore && <th>Thao tác</th>}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {data.standings.map((row) => (
-                                    <tr key={row.userId}>
-                                        <td>{row.rank || '—'}</td>
-                                        <td>{row.displayName}</td>
-                                        <td>{row.rank ? number(row.score) : 'Chưa có kết quả'}</td>
-                                        {settings && data.canScore && (
-                                            <td>
-                                                <button
-                                                    type="button"
-                                                    disabled={busy}
-                                                    onClick={() => setSelected(String(row.userId))}
-                                                >
-                                                    Chấm điểm
-                                                </button>
-                                            </td>
-                                        )}
-                                    </tr>
-                                ))}
-                                {!data.standings.length && (
-                                    <tr>
-                                        <td colSpan={settings && data.canScore ? 4 : 3}>
-                                            Chưa có người đăng ký tham gia.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                    <ContestStandingsTable standings={data.standings} busy={busy}
+                        onScore={settings && data.canScore ? (id) => setSelected(String(id)) : undefined} />
                     {settings && data.canScore && selected && (
                         <form
                             onSubmit={(event) => {

@@ -67,7 +67,8 @@ export function PublicActivityProfile({
     const staffing = useActivityStaffing(api, activity.clubId ? activity.id : null, sessionKey);
     const showRecruitment = hasRecruitmentPositions(staffing.data);
     const tab = selectedTab === 'attendance' && !showAttendance ? 'overview'
-        : selectedTab === 'recruitment' && !showRecruitment ? 'assignments' : selectedTab;
+        : selectedTab === 'recruitment' && !showRecruitment ? 'assignments'
+        : selectedTab === 'contest' && !contest.data?.enabled ? 'overview' : selectedTab;
     const setTab = onTabChange ?? setLocalTab;
     const selectTab = (next) => {
         if (next === 'assignments' || next === 'recruitment') staffing.retry();
@@ -201,7 +202,7 @@ export default function ActivityDetailPage({ api, sessionKey }) {
     const [selection, setSelection] = useState({ activityId, tab: 'overview' });
     const params = new URLSearchParams(location.search);
     const requestedTab = params.get('tab');
-    const linkedTab = ['rewards', 'recap', 'recruitment'].includes(requestedTab) || (requestedTab === 'attendance' && !observation)
+    const linkedTab = ['rewards', 'recap', 'recruitment', 'contest'].includes(requestedTab) || (requestedTab === 'attendance' && !observation)
         ? requestedTab : 'overview';
     params.delete('tab');
     const backSearch = params.size ? `?${params}` : '';

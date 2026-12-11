@@ -20,7 +20,7 @@ import ActivityRescheduleControl from './ActivityRescheduleControl';
 import ActivityRecap from '../../../../../components/v2/activity-detail/ActivityRecap';
 import ActivityClosingReport from '../../../../../components/v2/activity-detail/ActivityClosingReport';
 import ActivityFinalRoles from '../../../../../components/v2/activity-detail/ActivityFinalRoles';
-import CertificateDefinitions from '../../../../../components/v2/activity-detail/CertificateDefinitions';
+import ActivityRewardSettings from '../../../../../components/v2/activity-detail/ActivityRewardSettings';
 import CampusActivityOperations from '../../../../../components/v2/activity-detail/CampusActivityOperations';
 import ActivityStaffingPanel from '../../../../../components/v2/activity-detail/ActivityStaffingPanel';
 import useActivityStaffing from '../../../../../components/v2/activity-detail/useActivityStaffing';
@@ -39,8 +39,9 @@ const tabs = [
     ['assignments', 'Phân công'],
     ['recruitment', 'Tuyển dụng'],
     ['attendance', 'Điểm danh'],
+    ['rewards', 'Phần thưởng'],
     ['recap', 'Recap'],
-    ['contest', 'Bảng xếp hạng'],
+    ['contest', 'Giải đấu'],
 ];
 const localDateTime = (value) => {
     const date = new Date(value || '');
@@ -79,7 +80,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     const editorial = useEditorialContent(api, 'activity', specialist && String(activity?.clubId) === String(workspace.clubId) ? activity?.id : null, sessionKey);
     const [editingContent, setEditingContent] = useState(false);
     const staffing = useActivityStaffing(api, specialist && activity?.clubId ? activity.id : null, sessionKey, activity?.version);
-    const showRecruitment = hasRecruitmentPositions(staffing.data);
+    const showRecruitment = canStaff || hasRecruitmentPositions(staffing.data);
     const tab = specialist && requestedTab === 'recruitment' && !showRecruitment ? 'assignments' : requestedTab;
     const [coreDraft, setCoreDraft] = useState(null);
     const descriptionDraft = useDescriptionDraft(`clubhub-description:${sessionKey}:activity:${activityId}`);
@@ -305,6 +306,29 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
         activity.resourceCapabilities.canManage &&
         (!drafts.some((row) => row.file && (tab === 'documents' ? row.kind === 'DOCUMENT' : row.kind !== 'DOCUMENT')) ||
             activity.resourceCapabilities.canUpload);
+    const tagEditor = canContent && activity.version && (
+        <DiscoveryTagEditor
+            key={`${activity.id}:${activity.version}`}
+            selection={activity.tagSelection}
+            activity
+            disabled={busy || Boolean(coreDraft || editorDraft || coverFile)}
+            onSave={async (tagSelection) => {
+                setBusy(true);
+                setError('');
+                setNotice('');
+                try {
+                    await api.updateActivityDiscoveryTags(activity.id, tagSelection, activity.version);
+                    if (alive.current) {
+                        setNotice('Đã lưu tag hoạt động.');
+                        result.retry();
+                    }
+                } finally {
+                    if (alive.current) setBusy(false);
+                }
+            }}
+        />
+    );
+
     return (
         <div className="v2-activity-management-page">
             <Link className="v2-text-link" to={`${base}/activities${location.search}`}>
@@ -335,7 +359,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         preview={Boolean(coverUrl || coreDraft)}
                         tabs={tabs.filter(([key]) =>
                             (key !== 'attendance' || manager) && (key !== 'recap' || activity.status === 'COMPLETED') &&
-                            (key !== 'contest' || contest.data?.enabled) && (key !== 'recruitment' || showRecruitment)
+                            (key !== 'contest' || canContent || contest.data?.enabled) && (key !== 'recruitment' || showRecruitment) && (key !== 'rewards' || canContent)
                         )}
                         tab={tab}
                         onTabChange={(next) => {
@@ -405,35 +429,12 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                     >
                         {tab === 'overview' && <ActivityOverview activity={displayed} editorial={coreDraft
                             ? { ...editorial, descriptionFiles: [...descriptionDraft.pending, ...editorial.descriptionFiles] } : editorial}
+                            tagEditor={tagEditor}
                             onEdit={editorial.data?.canEdit ? () => setEditingContent(true) : undefined} />}
-                        {tab === 'overview' && canContent && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} settings />}
-                        {tab === 'contest' && contest.data?.enabled && <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId} contest={contest} settings={canContent} />}
-                        {tab === 'overview' && canContent && activity.version && (
-                            <DiscoveryTagEditor
-                                key={`${activity.id}:${activity.version}`}
-                                selection={activity.tagSelection}
-                                activity
-                                disabled={busy || Boolean(coreDraft || editorDraft || coverFile)}
-                                onSave={async (tagSelection) => {
-                                    setBusy(true);
-                                    setError('');
-                                    setNotice('');
-                                    try {
-                                        await api.updateActivityDiscoveryTags(activity.id, tagSelection, activity.version);
-                                        if (alive.current) {
-                                            setNotice('Đã lưu tag hoạt động.');
-                                            result.retry();
-                                        }
-                                    } finally {
-                                        if (alive.current) setBusy(false);
-                                    }
-                                }}
-                            />
-                        )}
-                        {tab === 'overview' && manager && <CertificateDefinitions key={activity.id} api={api} activityId={activity.id} />}
-                        {tab === 'overview' && manager && activity.usesCampusOperations && (
-                            <CampusActivityOperations key={`campus-${activity.id}-${activity.version}`} api={api} activityId={activity.id} />
-                        )}
+                        {tab === 'contest' && (canContent || contest.data?.enabled) && <ActivityContest api={api}
+                            activityId={activity.id} clubId={activity.clubId} contest={contest} settings={canContent} showPrizeEditor={false} />}
+                        {tab === 'rewards' && canContent && <ActivityRewardSettings key={activity.id} api={api}
+                            activity={activity} sessionKey={sessionKey} contest={contest} certificates={manager} />}
                         {tab === 'recap' && (
                             <>
                                 <ActivityRecap key={activity.id} api={api} activityId={activity.id} />
@@ -467,21 +468,30 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                                 )}
                             </>
                         )}
-                        {['assignments', 'recruitment'].includes(tab) && (
+                        {manager && activity.usesCampusOperations && tab === 'assignments' && (
+                            <CampusActivityOperations key={`campus-duties-${activity.id}`}
+                                api={api} activityId={activity.id} mode="assignments" />
+                        )}
+                        {(tab === 'recruitment' || (tab === 'assignments' && (!manager || !activity.usesCampusOperations || staffing.data))) && (
                             <ActivityStaffingPanel
                                 key={`${sessionKey}:${activity.id}:${tab}`}
                                 activityId={activity.id}
                                 mode={tab}
                                 manager={manager}
+                                manageStaffing={canStaff}
                                 staffing={staffing}
                                 contactPoint={activity.contactPoint}
                                 onChanged={result.retry}
                             />
                         )}
                         {manager && tab === 'attendance' && (
-                            <div className="v2-activity-profile-panel">
-                                <ActivitySessionManagement key={`${sessionKey}:${activity.id}`} activity={activity} onChanged={result.retry} />
-                            </div>
+                            <>
+                                {activity.usesCampusOperations && <CampusActivityOperations key={`campus-${activity.id}-${activity.version}`}
+                                    api={api} activityId={activity.id} />}
+                                <div className="v2-activity-profile-panel">
+                                    <ActivitySessionManagement key={`${sessionKey}:${activity.id}`} activity={activity} onChanged={result.retry} />
+                                </div>
+                            </>
                         )}
                     </ActivityProfileLayout>
                     {editingContent && editorial.data?.canEdit && <EditorialEditor editorial={editorial}

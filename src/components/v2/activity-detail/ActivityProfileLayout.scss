@@ -102,7 +102,8 @@
 }
 .v2-activity-profile-columns {
     display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(285px, 1fr);
+    grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+    align-items: start;
     gap: 18px;
 
     .v2-activity-profile-panel > h2 {
@@ -156,6 +157,12 @@
 
     .v2-activity-profile-description { max-width: 70ch; margin: 0 0 16px; }
 }
+.v2-activity-overview-side {
+    display: grid;
+    gap: 18px;
+    min-width: 0;
+}
+
 .v2-activity-overview-facts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -173,19 +180,12 @@
     dt { margin: 0; color: #52647b; }
 }
 .v2-activity-contact-point {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px 22px;
-    grid-column: 1 / -1;
-
-    .v2-activity-profile-columns & > h2 { margin: 0; }
-    .v2-activity-contact-details { flex: 1 1 200px; min-width: 0; }
-    .v2-activity-contact-club { min-width: 0; }
+    .v2-activity-contact-details { display: grid; gap: 4px; min-width: 0; }
+    .v2-activity-contact-club { min-width: 0; margin-top: 12px; }
     p { font-size: 12px; color: #64748b; line-height: 1.7; margin: 0; }
     .v2-activity-contact-name { font-weight: 600; color: #15365b; font-size: 14px; }
     .v2-activity-contact-details a {
-        display: inline-block;
+        justify-self: start;
         max-width: 100%;
         overflow-wrap: anywhere;
         margin: 4px 12px 0 0;
@@ -231,7 +231,7 @@
         padding-left: 128px;
     }
 }
-@container activity-profile-content (max-width: 670px) {
+@container activity-profile-content (max-width: 720px) {
     .v2-activity-profile-columns { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
