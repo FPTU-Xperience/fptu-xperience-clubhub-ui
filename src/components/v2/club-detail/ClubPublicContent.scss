@@ -364,58 +364,6 @@
     }
 }
 
-.club-public-contests {
-    margin-block-end: 18px;
-
-    .club-public-panel-title { margin: 0; }
-    .club-public-empty { margin-block: 10px 0; }
-}
-
-.club-public-contests-header,
-.club-public-contest-link {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.club-public-contests-header {
-    justify-content: space-between;
-    flex-wrap: wrap;
-}
-
-.club-public-contest-link { color: var(--club-accent); font-weight: 600; }
-
-.club-public-contests-content {
-    display: grid;
-    grid-template-columns: minmax(160px, 0.8fr) minmax(0, 2fr);
-    align-items: start;
-    gap: 18px;
-    margin-block-start: 16px;
-}
-
-.club-public-contest-selection {
-    display: grid;
-    gap: 8px;
-    justify-items: start;
-
-    label { display: grid; gap: 6px; width: 100%; }
-    select { min-width: 0; width: 100%; padding: 8px; border: 1px solid var(--club-line); border-radius: 8px; }
-}
-
-.activity-contest.club-public-standings {
-    gap: 8px;
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-    background: transparent;
-    h3 { margin: 0; }
-    .activity-contest-scroll { max-height: 260px; overflow: auto; margin-block: 8px 0; }
-}
-
-@container (max-width: 640px) {
-    .club-public-contests-content { grid-template-columns: minmax(0, 1fr); }
-}
-
 .club-page-rewards {
     display: grid;
     gap: 16px;

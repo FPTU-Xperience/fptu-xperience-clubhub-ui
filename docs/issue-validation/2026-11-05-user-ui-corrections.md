@@ -120,3 +120,5 @@ The inline tag picker uses toggle pills and a compact, styled text field with th
 Club workspace shows the recruitment tab to staffing managers before the first position exists. Approved action assignments support adding, replacing and removing people. Campus activity duties are managed in the assignment tab, and confirmed duties are locked.
 
 The paragraph button converts selected H1–H4 blocks individually and preserves the caret, paragraph breaks, and inline formatting.
+
+Contest settings and standings are managed in activity detail. The public club page and club edit preview omit the contest tab and summary.
