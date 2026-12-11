@@ -46,6 +46,10 @@ export function validateUploadIntent(intent, s3Endpoint, bucketName, publicBaseU
 
 export async function putImageWithIntent(file, intent, config, fetcher = fetch) {
     validateImageUpload(file);
+    return putMediaWithIntent(file, intent, config, fetcher);
+}
+
+export async function putMediaWithIntent(file, intent, config, fetcher = fetch) {
     const { uploadUrl, publicUrl } = validateUploadIntent(intent, config.s3Endpoint, config.bucketName, config.publicBaseUrl);
     const response = await fetcher(uploadUrl, {
         method: 'PUT',
@@ -53,7 +57,8 @@ export async function putImageWithIntent(file, intent, config, fetcher = fetch) 
         body: file,
     });
     if (!response.ok) {
-        throw new Error('Không thể tải ảnh lên kho lưu trữ. Vui lòng thử lại.');
+        const subject = IMAGE_TYPES.has(file.type) ? 'ảnh' : 'tệp';
+        throw new Error(`Không thể tải ${subject} lên kho lưu trữ. Vui lòng thử lại.`);
     }
     return publicUrl;
 }

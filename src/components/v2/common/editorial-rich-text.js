@@ -1,9 +1,16 @@
 import { documentLink, editorialTokens } from './editorial-content-data.js';
 
 const prefix = 'clubhub-rich-text:v1\n';
-const tags = new Set(['p', 'div', 'br', 'strong', 'em', 'h3', 'ul', 'ol', 'li', 'a']);
-const aliases = { b: 'strong', i: 'em', h1: 'h3', h2: 'h3', h4: 'h3' };
+export const headingTags = ['h1', 'h2', 'h3', 'h4'];
+export const editorialListTags = { disc: 'ul', circle: 'ul', square: 'ul', decimal: 'ol', 'lower-alpha': 'ol', 'lower-roman': 'ol' };
+const tags = new Set(['p', 'div', 'br', 'strong', 'em', ...headingTags, 'ul', 'ol', 'li', 'a', 'section']);
+const blockTags = new Set(['p', 'div', ...headingTags, 'li', 'ul', 'ol', 'section']);
+const aliases = { b: 'strong', i: 'em' };
 const fileId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+function cleanFolderName(name) {
+    return typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200) : '';
+}
 
 export function readRichText(value) {
     if (!value?.startsWith(prefix)) return null;
@@ -14,11 +21,17 @@ export function readRichText(value) {
             if (typeof node?.file === 'string' && fileId.test(node.file)) return [{ file: node.file }];
             if (!tags.has(node?.tag)) return [];
             const children = clean(node.children, depth + 1);
+            if (node.tag === 'section') {
+                const name = cleanFolderName(node.name);
+                return name && children.length ? [{ tag: 'section', name, children }] : children;
+            }
             if (node.tag === 'a') {
                 const href = documentLink(node.href);
                 return href ? [{ tag: 'a', children, href }] : children;
             }
-            return [{ tag: node.tag, children }];
+            const listStyle = Object.hasOwn(editorialListTags, node.listStyle) && editorialListTags[node.listStyle] === node.tag
+                ? node.listStyle : undefined;
+            return [{ tag: node.tag, children, ...(listStyle ? { listStyle } : {}) }];
         });
     }
     try { return clean(JSON.parse(value.slice(prefix.length))); }
@@ -58,8 +71,6 @@ export function richLinks(nodes) {
     return [...new Map(visit(nodes).map(({ url, name }) => [url, { id: url, name, url, kind: 'DOCUMENT' }])).values()];
 }
 
-const blockTags = new Set(['p', 'div', 'h3', 'li', 'ul', 'ol']);
-
 function textOf(nodes) {
     return nodes.map((node) => {
         if (typeof node === 'string') return node;
@@ -85,14 +96,32 @@ export function writeRichText(root) {
             const tag = aliases[node.localName] || node.localName;
             const children = read(node.childNodes, depth + 1);
             if (!tags.has(tag)) return children;
+            if (tag === 'section') {
+                const name = cleanFolderName(node.dataset.editorialFolder);
+                return name && children.length ? [{ tag, name, children }] : children;
+            }
             if (tag === 'a') {
                 const href = documentLink(node.getAttribute('href'));
                 return href ? [{ tag, href, children }] : children;
             }
-            return [{ tag, children }];
+            const listStyle = node.dataset.editorialList;
+            return [{ tag, children, ...(Object.hasOwn(editorialListTags, listStyle) && editorialListTags[listStyle] === tag ? { listStyle } : {}) }];
         });
     }
-    return prefix + JSON.stringify(read(root.childNodes));
+    const blocks = [];
+    let inline = [];
+    function flushParagraph() {
+        if (inline.length) blocks.push({ tag: 'p', children: inline });
+        inline = [];
+    }
+    for (const node of read(root.childNodes)) {
+        if (blockTags.has(node.tag) || node.file) {
+            flushParagraph();
+            blocks.push(node);
+        } else inline.push(node);
+    }
+    flushParagraph();
+    return prefix + JSON.stringify(blocks);
 }
 
 export function createEditorNode(node) {
@@ -103,7 +132,14 @@ export function createEditorNode(node) {
         element.contentEditable = 'false';
     } else {
         if (node.href) element.href = node.href;
+        if (node.listStyle) element.dataset.editorialList = node.listStyle;
+        if (node.tag === 'section') {
+            element.dataset.editorialFolder = node.name;
+            element.setAttribute('aria-label', node.name);
+        }
         element.append(...node.children.map(createEditorNode));
+        if (node.tag === 'div' && node.children.length === 1 && node.children[0]?.file)
+            element.classList.add('editorial-editor-file-block');
     }
     return element;
 }

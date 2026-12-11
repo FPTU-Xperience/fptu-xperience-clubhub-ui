@@ -104,3 +104,7 @@ Rich text also edits the description in the club information dialog, the activit
 The description editor accepts pasted images, dropped files and HTTPS links. The browser draft preserves files until the form is saved. New activity proposals receive an application ID before their files upload. Submitted proposals wait for upload confirmation, and approved activities expose only application files referenced in the published description.
 
 The club information dialog opens on Giới thiệu from both the club name edit button and the Giới thiệu tab shortcut. Both entry points use the same editable description and attachment draft.
+
+## Rich text blocks and formatting controls
+
+Images, files and dropped folders insert as blocks at the drop position. New supported images and documents default to public at save, and the file control lets editors keep them internal. The toolbar shows the formatting at the current selection with pressable buttons for paragraphs, four heading levels, and unordered and ordered list styles. Pressing the active heading or list button clears that format.

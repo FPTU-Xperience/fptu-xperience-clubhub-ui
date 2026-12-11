@@ -21,11 +21,29 @@ export function stageDescriptionFiles(picked, existing = []) {
     const rows = picked.map((file) => {
         const kind = /\.(pdf|docx?|xlsx?)$/i.test(file.name) ? 'DOCUMENT' : 'MEDIA';
         const { mimeType, sizeBytes } = validateActivityFile(file, kind);
-        return { id: crypto.randomUUID(), name: file.name, kind, mimeType, sizeBytes, file };
+        const row = { id: crypto.randomUUID(), name: file.name, kind, mimeType, sizeBytes, file };
+        return { ...row, publicOnSave: allowsPublicEditorialUpload(row) };
     });
     if ([...existing, ...rows].filter((file) => file.file).reduce((sum, row) => sum + row.sizeBytes, 0) >= 25 * 1024 * 1024)
         throw new Error('Mỗi lần lưu chỉ tải lên dưới 25 MB tệp mới.');
     return rows;
+}
+
+export function allowsPublicEditorialUpload(file) {
+    return Boolean(file.file && (file.kind === 'DOCUMENT' || /^(image\/(jpeg|png|webp))$/.test(file.mimeType)));
+}
+
+export async function appendEditorialUploads(form, api, scope, id, files) {
+    const publicFiles = [];
+    for (const file of files) {
+        if (!file.publicOnSave) {
+            form.append(file.id, file.file, file.name);
+            continue;
+        }
+        const url = await api.uploadPublicEditorialFile(file, scope, id);
+        publicFiles.push({ id: file.id, name: file.name, url });
+    }
+    if (publicFiles.length) form.set('publicFiles', JSON.stringify(publicFiles));
 }
 
 export function useDescriptionDraft(key) {
@@ -84,7 +102,7 @@ export async function saveDescriptionFiles(api, scope, id, description, staged) 
     form.set('body', current.body || '');
     form.set('version', current.version || '');
     form.set('retain', JSON.stringify(retained));
-    for (const file of remaining) form.append(file.id, file.file, file.name);
+    await appendEditorialUploads(form, api, scope, id, remaining);
     const saved = await api.request(path, { method: 'PUT', body: form });
     if (!Array.isArray(saved?.files) || !remaining.every(({ id }) => saved.files.some((row) => row.id === id)))
         throw new Error('Máy chủ chưa xác nhận lưu đủ tệp đính kèm.');
