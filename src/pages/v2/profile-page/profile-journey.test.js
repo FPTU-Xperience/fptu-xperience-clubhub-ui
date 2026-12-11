@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { groupJourney, loadJourneyPages } from './profile-journey.js';
+import { createJourneyFeed, groupJourney } from './profile-journey.js';
 
 test('journey merges semester aliases and groups older and undated history', () => {
     const years = groupJourney([
@@ -16,12 +16,38 @@ test('journey merges semester aliases and groups older and undated history', () 
     assert.equal(years[0].chapters[1].entries[0].id, 4);
 });
 
-test('journey reads older records across pages', async () => {
+test('journey requests five rows per page and yields five merged entries at a time', async () => {
     const pages = [];
-    const result = await loadJourneyPages(async ({ page, pageSize }) => {
-        pages.push([page, pageSize]);
-        return { items: [page], totalPages: 2 };
-    }, () => true);
-    assert.deepEqual(pages, [[1, 100], [2, 100]]);
-    assert.deepEqual(result, [1, 2]);
+    const source = (ids) => async ({ page, pageSize }) => {
+        pages.push([ids[0], page, pageSize]);
+        return {
+            items: ids.slice((page - 1) * pageSize, page * pageSize)
+                .map((id) => ({ id, date: new Date(Date.UTC(2026, 0, id)).toISOString() })),
+            totalPages: Math.ceil(ids.length / pageSize),
+        };
+    };
+    const feed = createJourneyFeed([source([12, 10, 8, 6, 4, 2]), source([11, 9, 7, 5, 3, 1])]);
+    const first = feed.next();
+    assert.equal(feed.next(), first);
+    assert.deepEqual((await first).items.map(({ id }) => id), [12, 11, 10, 9, 8]);
+    assert.deepEqual(pages, [[12, 1, 5], [11, 1, 5]]);
+    assert.deepEqual((await feed.next()).items.map(({ id }) => id), [7, 6, 5, 4, 3]);
+    const last = await feed.next();
+    assert.deepEqual(last.items.map(({ id }) => id), [2, 1]);
+    assert.equal(last.hasMore, false);
+});
+
+test('journey retries a failed page without repeating or dropping records', async () => {
+    let shouldFail = true;
+    const feed = createJourneyFeed([async ({ page }) => {
+        if (page === 2 && shouldFail) {
+            shouldFail = false;
+            throw new Error('Temporary error');
+        }
+        return { items: page === 1 ? [{ id: 'one' }, { id: 'two' }] : [{ id: 'two' }, { id: 'three' }], totalPages: 2 };
+    }]);
+    await assert.rejects(feed.next(), /Temporary error/);
+    const recovered = await feed.next();
+    assert.deepEqual(recovered.items.map(({ id }) => id), ['one', 'two', 'three']);
+    assert.equal(recovered.hasMore, false);
 });

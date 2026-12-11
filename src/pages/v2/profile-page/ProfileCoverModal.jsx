@@ -15,14 +15,20 @@ import { coverTextParagraphs } from './cover-design';
 import { moveTextParagraph } from '../../../components/media/text-paragraphs';
 import './ProfileCoverModal.scss';
 
-export default function ProfileCoverModal({ user, profile, savedImage, onClose, onSave }) {
+const activityBadgeControls = [
+    ['badgeX', 'Vị trí ngang', 0, 100, 80],
+    ['badgeY', 'Vị trí dọc', 0, 100, 48],
+    ['badgeSize', 'Kích thước', 5, 40, 12],
+];
+
+export default function ProfileCoverModal({ user, profile, savedImage, activityBadge, certificateDisplay, onClose, onSave }) {
     const [color, setColor] = useState(
         profile.coverPreset === 'custom' ? profile.coverBackgroundColor || 'default' : profile.coverPreset || 'default',
     );
     const [shape, setShape] = useState(profile.coverShape || 'petals');
     const [backgroundPaint, setBackgroundPaint] = useState(profile.coverBackgroundPaint || '');
     const [mode, setMode] = useState(profile.coverPreset === 'custom' && savedImage ? 'upload' : 'design');
-    const [tab, setTab] = useState('background');
+    const [tab, setTab] = useState(activityBadge ? 'shape' : 'background');
     const [selectedParagraphId, setSelectedParagraphId] = useState('title');
     const tabId = useId();
     const drag = useRef(null);
@@ -41,6 +47,18 @@ export default function ProfileCoverModal({ user, profile, savedImage, onClose, 
     const [shapes, setShapes] = useState(() => getCoverShapes());
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const [selectedActivityBadge, setSelectedActivityBadge] = useState(activityBadge);
+    const [badgeDraft, setBadgeDraft] = useState({});
+    const badgeDisplay = certificateDisplay?.data;
+    const badge = selectedActivityBadge ?? (badgeDisplay?.badgeId && badgeDisplay.badgePng
+        ? { id: badgeDisplay.badgeId, badgePng: badgeDisplay.badgePng }
+        : null);
+    const savingBadge = Boolean(certificateDisplay?.busy);
+    const badgeApplied = badge && badgeDisplay?.badgeId === badge.id;
+    const badgePosition = Object.fromEntries(activityBadgeControls.map(([key, , , , fallback]) => [
+        key, badgeDraft[key] ?? badgeDisplay?.[key] ?? fallback,
+    ]));
+    const badgeMoved = Object.keys(badgePosition).some((key) => badgePosition[key] !== badgeDisplay?.[key]);
     useEffect(() => {
         if (!file) {
             setPreviewImage('');
@@ -213,7 +231,7 @@ export default function ProfileCoverModal({ user, profile, savedImage, onClose, 
     );
     const submit = async (event) => {
         event.preventDefault();
-        if (saving || syncing || !changed || !unlocked || (mode === 'upload' && !file && !savedImage)) return;
+        if (saving || syncing || savingBadge || !changed || !unlocked || (mode === 'upload' && !file && !savedImage)) return;
         setSaving(true);
         setError('');
         try {
@@ -239,13 +257,13 @@ export default function ProfileCoverModal({ user, profile, savedImage, onClose, 
         <V2Modal
             title="Tùy chỉnh ảnh bìa"
             onClose={() => {
-                if (!saving && !syncing) onClose();
+                if (!saving && !syncing && !savingBadge) onClose();
             }}
             wide
             className="v2-cover-modal"
             footer={
                 <>
-                    <button type="button" className="v2-button" disabled={saving || syncing} onClick={onClose}>
+                    <button type="button" className="v2-button" disabled={saving || syncing || savingBadge} onClick={onClose}>
                         Hủy
                     </button>
                     <button
@@ -253,7 +271,7 @@ export default function ProfileCoverModal({ user, profile, savedImage, onClose, 
                         form={`${tabId}-form`}
                         className="v2-button v2-button--primary"
                         disabled={
-                            saving || syncing || !changed || !unlocked || (mode === 'upload' && !file && !savedImage)
+                            saving || syncing || savingBadge || !changed || !unlocked || (mode === 'upload' && !file && !savedImage)
                         }
                     >
                         {saving ? 'Đang lưu…' : 'Lưu ảnh bìa'}
@@ -292,6 +310,17 @@ export default function ProfileCoverModal({ user, profile, savedImage, onClose, 
                             selectedParagraphId={selectedParagraphId}
                             textInteractive={tab === 'text'}
                         />
+                        {badge && (
+                            <img className="v2-cover-activity-badge-preview"
+                                src={`data:image/png;base64,${badge.badgePng}`}
+                                alt={badge.title || 'Huy hiệu hoạt động'}
+                                style={{
+                                    left: `${badgePosition.badgeX}%`,
+                                    top: `${badgePosition.badgeY}%`,
+                                    width: `${badgePosition.badgeSize}%`,
+                                }}
+                            />
+                        )}
                     </div>
                     <button type="button" className="v2-button" aria-pressed={shapeTransform.hidden === true} disabled={saving || shape === 'none'} onClick={() => setShapeTransform((current) => ({ ...current, hidden: !current.hidden }))}>
                         {shapeTransform.hidden ? 'Hiện badge' : 'Ẩn badge'}
@@ -427,6 +456,46 @@ export default function ProfileCoverModal({ user, profile, savedImage, onClose, 
                     )}
                     {tab === 'shape' && (
                         <>
+                            {badge && (
+                                <div className="v2-cover-activity-badge">
+                                    <div>
+                                        <strong>Huy hiệu hoạt động</strong>
+                                        {badge.title && <p>{badge.title}</p>}
+                                    </div>
+                                    <div className="v2-cover-controls v2-cover-activity-badge-controls">
+                                        {activityBadgeControls.map(([key, label, min, max]) => (
+                                            <label key={key}>
+                                                <span>{label}<output>{badgePosition[key]}%</output></span>
+                                                <input type="range" min={min} max={max} value={badgePosition[key]}
+                                                    disabled={saving || savingBadge || !badgeDisplay}
+                                                    onChange={(event) => {
+                                                        const value = Number(event.target.value);
+                                                        setBadgeDraft((previous) => ({ ...previous, [key]: value }));
+                                                    }} />
+                                            </label>
+                                        ))}
+                                    </div>
+                                    <button type="button" className="v2-button v2-button--primary"
+                                        disabled={saving || savingBadge || !badgeDisplay || (badgeApplied && !badgeMoved)}
+                                        onClick={async () => {
+                                            if (await certificateDisplay.save({ badgeId: badge.id, ...badgePosition })) {
+                                                setBadgeDraft({});
+                                            }
+                                        }}>
+                                        {savingBadge ? 'Đang lưu…' : badgeApplied ? 'Lưu vị trí huy hiệu' : 'Dùng huy hiệu này'}
+                                    </button>
+                                    {badgeApplied && (
+                                        <button type="button" className="v2-button" disabled={saving || savingBadge}
+                                            onClick={async () => {
+                                                if (await certificateDisplay.save({ badgeId: null })) {
+                                                    setSelectedActivityBadge(null);
+                                                    setBadgeDraft({});
+                                                }
+                                            }}>Gỡ huy hiệu</button>
+                                    )}
+                                </div>
+                            )}
+                            {certificateDisplay?.error && <p className="v2-profile-form-error" role="alert">{certificateDisplay.error}</p>}
                             {renderOptions({
                                 kind: 'shape',
                                 label: 'Badge trang trí',

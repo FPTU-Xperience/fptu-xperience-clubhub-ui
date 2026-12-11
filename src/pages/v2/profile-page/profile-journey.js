@@ -5,17 +5,52 @@ const terms = {
 };
 const vietnamYear = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
 
-export async function loadJourneyPages(read, isActive) {
-    const items = [];
-    let totalPages = 1;
-    for (let page = 1; page <= totalPages && isActive(); page += 1) {
-        const result = await read({ page, pageSize: 100 });
-        if (!Array.isArray(result?.items) || !Number.isSafeInteger(result.totalPages) || result.totalPages < 0)
-            throw new Error('Dữ liệu hành trình không hợp lệ.');
-        totalPages = result.totalPages;
-        items.push(...result.items);
+const pageSize = 5;
+const sortDate = (entry) => Date.parse(entry.date) || 0;
+
+export function createJourneyFeed(readers) {
+    const sources = readers.map((read) => ({ read, page: 1, done: false, entries: [] }));
+    const seen = new Set();
+    const batch = [];
+    let pending;
+
+    async function refill(source) {
+        while (!source.done && !source.entries.length) {
+            const result = await source.read({ page: source.page, pageSize });
+            if (!Array.isArray(result?.items) || !Number.isSafeInteger(result.totalPages) || result.totalPages < 0)
+                throw new Error('Dữ liệu hành trình không hợp lệ.');
+            source.done = source.page >= result.totalPages;
+            source.page += 1;
+            source.entries = result.items.sort((left, right) => sortDate(right) - sortDate(left));
+        }
     }
-    return items;
+
+    async function readNext() {
+        while (batch.length < pageSize) {
+            const results = await Promise.allSettled(sources.map(refill));
+            const failure = results.find((result) => result.status === 'rejected');
+            if (failure) throw failure.reason;
+
+            const next = sources.filter((source) => source.entries.length)
+                .sort((left, right) => sortDate(right.entries[0]) - sortDate(left.entries[0]))[0];
+            if (!next) break;
+            const entry = next.entries.shift();
+            if (seen.has(entry.id)) continue;
+            seen.add(entry.id);
+            batch.push(entry);
+        }
+        return {
+            items: batch.splice(0),
+            hasMore: sources.some((source) => source.entries.length || !source.done),
+        };
+    }
+
+    return {
+        next() {
+            pending ??= readNext().finally(() => { pending = undefined; });
+            return pending;
+        },
+    };
 }
 
 export function groupJourney(entries) {

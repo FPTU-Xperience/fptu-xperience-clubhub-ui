@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import ActivityCertificates, { useCertificateDisplay } from '../../../components/v2/activity-detail/ActivityCertificates';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import ActivityCertificates, { FEATURED_CERTIFICATE_LIMIT, useCertificateDisplay } from '../../../components/v2/activity-detail/ActivityCertificates';
 import {
     Award,
     BookOpen,
@@ -40,6 +40,7 @@ const pillarLabels = ['Học tập', 'Nghiên cứu', 'Quốc tế', 'Thể thao
 const profileTabs = [
     { id: 'overview', label: 'Tổng quan', icon: LayoutGrid },
     { id: 'journey', label: 'Hành trình', icon: BookOpenText },
+    { id: 'certificates', label: 'Chứng chỉ', icon: Award },
     { id: 'settings', label: 'Cài đặt', icon: Settings },
 ];
 
@@ -106,20 +107,49 @@ function Stat({ icon: Icon, label, value, note, hidden }) {
 
 export default function ProfilePage({ user, sessionKey, api, profileImages, profileResult: result }) {
     const certificateDisplay = useCertificateDisplay(api, sessionKey);
+    const featuredStorageKey = `clubhub:v2:featured-certificates:${sessionKey}`;
+    const initialFeatured = useMemo(() => {
+        if (!sessionKey) return [];
+        try {
+            const value = JSON.parse(localStorage.getItem(featuredStorageKey));
+            return Array.isArray(value)
+                ? [...new Set(value.filter((id) => typeof id === 'string'))].slice(0, FEATURED_CERTIFICATE_LIMIT)
+                : [];
+        } catch {
+            return [];
+        }
+    }, [featuredStorageKey, sessionKey]);
+    const [featured, setFeatured] = useState(null);
+    const featuredIds = featured?.key === featuredStorageKey ? featured.ids : initialFeatured;
+    const toggleFeatured = (id) => {
+        const next = featuredIds.includes(id)
+            ? featuredIds.filter((current) => current !== id)
+            : [...featuredIds, id];
+        if (!sessionKey || next.length > FEATURED_CERTIFICATE_LIMIT) return;
+        localStorage.setItem(featuredStorageKey, JSON.stringify(next));
+        setFeatured({ key: featuredStorageKey, ids: next });
+    };
     const { images, error: imageError, saveImage } = profileImages;
     const [shared, setShared] = useState(false);
     const [searchParams, setSearchParams] = useSearchParams();
     const rawTab = searchParams.get('tab');
-    const requestedTab = rawTab === 'evidence' ? 'journey' : rawTab;
+    const certificatesRequested = searchParams.get('section') === 'certificates';
+    const requestedTab = rawTab === 'evidence' ? 'journey' : rawTab ?? (certificatesRequested ? 'certificates' : null);
     const tab = profileTabs.find(({ id }) => id === requestedTab)?.id ?? 'overview';
     const selectTab = (nextTab) => {
         const next = new URLSearchParams(searchParams);
+        if (certificatesRequested) next.delete('section');
         if (nextTab === 'overview') next.delete('tab');
         else next.set('tab', nextTab);
         setSearchParams(next, { replace: true });
     };
     const [editing, setEditing] = useState(false);
     const [imageModal, setImageModal] = useState('');
+    const [coverBadge, setCoverBadge] = useState(null);
+    const openCoverBadge = ({ id, title, badgePng }) => {
+        setCoverBadge({ id, title, badgePng });
+        setImageModal('cover');
+    };
     const [profileDraft, setProfileDraft] = useState(null);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
@@ -131,6 +161,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
         setProfileDraft(null);
         setEditing(false);
         setImageModal('');
+        setCoverBadge(null);
         setSaveError('');
         setNotice('');
     }, [sessionKey]);
@@ -139,12 +170,11 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
     const indices = experienceIndexValues(experience.radar?.value, user?.id);
     const staged = result.data && profileDraft ? previewProfile(result.data, profileDraft) : result.data;
     const data = staged ? (shared ? toSharedProfile(staged) : staged) : null;
-    const certificatesRequested = searchParams.get('section') === 'certificates';
-    const showCertificates = Boolean(data && !shared && tab === 'overview');
+    const showCertificates = Boolean(data && !shared && tab === 'certificates');
     useEffect(() => {
-        if (certificatesRequested && showCertificates)
+        if (showCertificates)
             document.getElementById('profile-certificates')?.scrollIntoView({ block: 'start' });
-    }, [certificatesRequested, showCertificates]);
+    }, [showCertificates]);
     const saveChanges = async () => {
         if (saveLock.current || !profileDraft) return;
         const session = sessionKey;
@@ -332,31 +362,29 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
             )}
             <div className="v2-profile-columns">
                 <aside>
-                    <section className="v2-profile-panel">
-                        <h2>Một chút về mình</h2>
+                    <section className="v2-profile-panel v2-profile-sidebar-panel">
+                        <h2><GraduationCap size={17} aria-hidden="true" /> Tên tài khoản từ hệ thống</h2>
+                        <p className="v2-profile-real-name">{user.name || user.fullName || 'Chưa cập nhật'}</p>
+                    </section>
+                    <section className="v2-profile-panel v2-profile-sidebar-panel">
+                        <h2>Giới thiệu</h2>
                         <p>{data.profile.about || 'Chưa thêm giới thiệu.'}</p>
-                        <div className="v2-profile-info">
-                            <GraduationCap size={18} />
-                            <div>
-                                <strong>{user.name || user.fullName}</strong>
-                                <small>Tên tài khoản từ hệ thống</small>
-                            </div>
-                        </div>
-                        <div className="v2-profile-info">
-                            <Sparkles size={18} />
-                            <div>
-                                <strong>Sở thích</strong>
-                                <small>{data.profile.interests.join(' · ') || 'Chưa cập nhật'}</small>
-                            </div>
-                        </div>
+                    </section>
+                    <section className="v2-profile-panel v2-profile-sidebar-panel">
+                        <h2><Sparkles size={17} aria-hidden="true" /> Sở thích</h2>
+                        {data.profile.interests.length ? (
+                            <ul className="v2-profile-tags">
+                                {data.profile.interests.map((interest) => <li key={interest}>{interest}</li>)}
+                            </ul>
+                        ) : <p>Chưa cập nhật sở thích.</p>}
                     </section>
                     <section className="v2-profile-panel">
                         <h2>Kỹ năng & thế mạnh</h2>
-                        <div className="v2-profile-tags">
+                        <ul className="v2-profile-tags">
                             {data.profile.skills.map((skill) => (
-                                <span key={skill}>{skill}</span>
+                                <li key={skill}>{skill}</li>
                             ))}
-                        </div>
+                        </ul>
                         <p className="v2-profile-note">Thông tin do sinh viên tự cập nhật.</p>
                     </section>
                     <section className="v2-profile-panel">
@@ -378,7 +406,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                     </section>
                 </aside>
                 <div className="v2-profile-main">
-                    <DetailTabBar role="tablist" aria-label="Nội dung hồ sơ">
+                    <DetailTabBar className="v2-profile-tab-list" role="tablist" aria-label="Nội dung hồ sơ">
                         {profileTabs.map(({ id, label, icon: Icon }) => (
                             <button
                                 key={id}
@@ -394,7 +422,10 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                     </DetailTabBar>
                     {tab === 'overview' ? (
                         <>
-                            {!shared && <div id="profile-certificates"><ActivityCertificates api={api} display={certificateDisplay} /></div>}
+                            {!shared && (
+                                <ActivityCertificates key={sessionKey} api={api} display={certificateDisplay}
+                                    viewAllTo="?tab=certificates" featuredIds={featuredIds} />
+                            )}
                             <div className="v2-profile-stats">
                                 <Stat
                                     icon={Sparkles}
@@ -459,6 +490,19 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                 )}
                             </section>
                         </>
+                    ) : tab === 'certificates' ? (
+                        shared ? (
+                            <section className="v2-profile-panel">
+                                <h2>Chứng chỉ hoạt động</h2>
+                                <p>Chứng chỉ chỉ hiển thị trong hồ sơ cá nhân.</p>
+                            </section>
+                        ) : (
+                            <div id="profile-certificates">
+                                <ActivityCertificates key={sessionKey} api={api} display={certificateDisplay}
+                                    showAll featuredIds={featuredIds} onToggleFeatured={toggleFeatured}
+                                    onCoverBadge={openCoverBadge} coverBadgeDisabled={saving || Boolean(profileDraft)} />
+                            </div>
+                        )
                     ) : tab === 'settings' ? (
                         shared ? (
                             <section className="v2-profile-panel">
@@ -474,7 +518,8 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                 <p>Hành trình chỉ hiển thị trong hồ sơ cá nhân.</p>
                             </section>
                         ) : (
-                            <ProfileJourney key={sessionKey} api={api} userId={user.id} />
+                            <ProfileJourney key={sessionKey} api={api} userId={user.id}
+                                coverBadgeDisabled={saving || Boolean(profileDraft)} onCoverBadge={openCoverBadge} />
                         )
                     )}
                 </div>
@@ -525,7 +570,12 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                     user={user}
                     profile={data.profile}
                     savedImage={images.cover}
-                    onClose={() => setImageModal('')}
+                    activityBadge={coverBadge}
+                    certificateDisplay={certificateDisplay}
+                    onClose={() => {
+                        setImageModal('');
+                        setCoverBadge(null);
+                    }}
                     onSave={saveSelectedImage}
                 />
             )}
