@@ -25,14 +25,14 @@ jobs:
             - name: Build Frontend
               run: |
                   if [ -z "$VITE_GOOGLE_MAPS_API_KEY" ]; then
-                      echo "::warning::CLUBHUB_GOOGLE_MAPS_API_KEY is missing. The attendance form will use campus and coordinate entry without the embedded map."
+                      echo "::warning::GOOGLE_MAP_API_KEY is unavailable. The attendance form will use campus and coordinate entry without the embedded map."
                   fi
                   node --test src/pages/v2/*.test.js src/services/*.test.js tests/*.test.js
                   npm run build
               env:
                   VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
                   VITE_GOOGLE_CLIENT_ID: ${{ secrets.CLUBHUB_GOOGLE_CLIENT_ID }}
-                  VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.CLUBHUB_GOOGLE_MAPS_API_KEY }}
+                  VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAP_API_KEY }}
                   VITE_ATTENDANCE_CAMPUSES: ${{ vars.VITE_ATTENDANCE_CAMPUSES }}
                   VITE_ADMIN_APP_URL: ${{ vars.VITE_ADMIN_APP_URL || 'https://fptux-admin-ui.pages.dev' }}
                   VITE_STAFF_SSO_ENABLED: ${{ vars.VITE_STAFF_SSO_ENABLED || 'true' }}
