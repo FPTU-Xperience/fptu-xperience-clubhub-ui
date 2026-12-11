@@ -8,7 +8,7 @@ const labels = {
     PRODUCT_REVIEW: 'Chấm sản phẩm',
     PENALTY: 'Điểm phạt',
 };
-const empty = { enabled: false, attendancePoints: 0, verifiedActionPoints: 0, maxJudgePoints: 1000, prizes: [] };
+const empty = { attendancePoints: 0, verifiedActionPoints: 0, maxJudgePoints: 1000, prizes: [] };
 const number = (value) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 }).format(value);
 
 export function useActivityContest(api, activityId, identity = '') {
@@ -175,7 +175,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
             </section>
         );
     if (!data) return settings ? <p role="status">Đang tải Contest…</p> : null;
-    if (!data.enabled && !settings) return null;
+    if (!data.enabled) return rewardsOnly ? <p>Quà theo thứ hạng áp dụng cho hoạt động được khai báo là giải đấu khi tạo đơn.</p> : null;
     return (
         <section className="activity-contest" aria-label={settings ? 'Cài đặt Contest' : 'Bảng xếp hạng Contest'}>
             <header>
@@ -190,14 +190,13 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
             {(issue || catalogError) && <p role="alert">{issue || catalogError}</p>}
             {notice && <p role="status">{notice}</p>}
             {rewardsOnly && !data.canManage && <p>Bạn không có quyền chỉnh sửa quà của hoạt động này.</p>}
-            {rewardsOnly && !data.enabled && <p>Bật giải đấu ở Tổng quan hoạt động để chọn quà theo thứ hạng.</p>}
-            {settings && data.canManage && (!rewardsOnly || data.enabled) && (
+            {settings && data.canManage && (
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
                         save('PUT', '', {
                             expectedVersion: data.version,
-                            enabled: form.enabled,
+                            enabled: data.enabled,
                             attendancePoints: Number(form.attendancePoints),
                             verifiedActionPoints: Number(form.verifiedActionPoints),
                             maxJudgePoints: Number(form.maxJudgePoints),
@@ -211,163 +210,151 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                 >
                     <fieldset disabled={busy || !data.canConfigure}>
                         <legend>{rewardsOnly ? 'Quà trao tự động' : 'Thể lệ và quà tự động'}</legend>
-                        {!rewardsOnly && <label className="activity-contest-toggle">
-                            <input
-                                type="checkbox"
-                                checked={form.enabled}
-                                onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-                            />{' '}
-                            Bật giải đấu
-                        </label>}
-                        {form.enabled && (
+                        {!rewardsOnly && <>
+                        <p>Cấu hình sẽ khóa khi giải bắt đầu.</p>
+                        <div className="activity-contest-grid">
+                            {[
+                                ['maxJudgePoints', 'Điểm tối đa mỗi action chấm thi'],
+                                ['attendancePoints', 'Điểm mỗi phiên điểm danh đã xác minh'],
+                                ['verifiedActionPoints', 'Điểm mỗi action hoàn thành đã xác minh'],
+                            ].map(([key, title]) => (
+                                <label key={key}>
+                                    {title}
+                                    <input
+                                        type="number"
+                                        min={key === 'maxJudgePoints' ? 1 : 0}
+                                        max={key === 'maxJudgePoints' ? 100000 : 10000}
+                                        step="0.0001"
+                                        required
+                                        value={form[key]}
+                                        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                                    />
+                                </label>
+                            ))}
+                        </div>
+                        <p>
+                            Nên dùng kết quả vòng thi, quiz hoặc chấm sản phẩm làm điểm chính. Điểm danh/action
+                            đã xác minh là điểm cộng tùy chọn; điểm phạt phải kèm lý do.
+                        </p>
+                        </>}
+                        {showPrizeEditor && (Number(clubId) > 0 ? (
                             <>
-                                {!rewardsOnly && <>
-                                <p>Bảng xếp hạng hiển thị sau khi lưu. Cấu hình sẽ khóa khi giải bắt đầu.</p>
-                                <div className="activity-contest-grid">
-                                    {[
-                                        ['maxJudgePoints', 'Điểm tối đa mỗi action chấm thi'],
-                                        ['attendancePoints', 'Điểm mỗi phiên điểm danh đã xác minh'],
-                                        ['verifiedActionPoints', 'Điểm mỗi action hoàn thành đã xác minh'],
-                                    ].map(([key, title]) => (
-                                        <label key={key}>
-                                            {title}
+                                <h3>Quà theo thứ hạng</h3>
+                                {!catalog.length && (
+                                    <p>
+                                        Chưa có quà CLB đã công bố để chọn. Tạo và công bố quà trong mục Quà
+                                        tặng trước.
+                                    </p>
+                                )}
+                                {form.prizes.map((prize, index) => (
+                                    <div className="activity-contest-prize" key={index}>
+                                        <label>
+                                            Từ hạng
                                             <input
                                                 type="number"
-                                                min={key === 'maxJudgePoints' ? 1 : 0}
-                                                max={key === 'maxJudgePoints' ? 100000 : 10000}
-                                                step="0.0001"
+                                                min="1"
+                                                max="100000"
                                                 required
-                                                value={form[key]}
-                                                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                                                value={prize.fromRank}
+                                                onChange={(e) =>
+                                                    setForm({
+                                                        ...form,
+                                                        prizes: form.prizes.map((p, i) =>
+                                                            i === index
+                                                                ? { ...p, fromRank: e.target.value }
+                                                                : p,
+                                                        ),
+                                                    })
+                                                }
                                             />
                                         </label>
-                                    ))}
-                                </div>
-                                <p>
-                                    Nên dùng kết quả vòng thi, quiz hoặc chấm sản phẩm làm điểm chính. Điểm danh/action
-                                    đã xác minh là điểm cộng tùy chọn; điểm phạt phải kèm lý do.
-                                </p>
-                                </>}
-                                {showPrizeEditor && (Number(clubId) > 0 ? (
-                                    <>
-                                        <h3>Quà theo thứ hạng</h3>
-                                        {!catalog.length && (
-                                            <p>
-                                                Chưa có quà CLB đã công bố để chọn. Tạo và công bố quà trong mục Quà
-                                                tặng trước.
-                                            </p>
-                                        )}
-                                        {form.prizes.map((prize, index) => (
-                                            <div className="activity-contest-prize" key={index}>
-                                                <label>
-                                                    Từ hạng
-                                                    <input
-                                                        type="number"
-                                                        min="1"
-                                                        max="100000"
-                                                        required
-                                                        value={prize.fromRank}
-                                                        onChange={(e) =>
-                                                            setForm({
-                                                                ...form,
-                                                                prizes: form.prizes.map((p, i) =>
-                                                                    i === index
-                                                                        ? { ...p, fromRank: e.target.value }
-                                                                        : p,
-                                                                ),
-                                                            })
-                                                        }
-                                                    />
-                                                </label>
-                                                <label>
-                                                    Đến hạng
-                                                    <input
-                                                        type="number"
-                                                        min={prize.fromRank || 1}
-                                                        max="100000"
-                                                        required
-                                                        value={prize.toRank}
-                                                        onChange={(e) =>
-                                                            setForm({
-                                                                ...form,
-                                                                prizes: form.prizes.map((p, i) =>
-                                                                    i === index ? { ...p, toRank: e.target.value } : p,
-                                                                ),
-                                                            })
-                                                        }
-                                                    />
-                                                </label>
-                                                <label>
-                                                    Quà trao tự động
-                                                    <select
-                                                        required
-                                                        value={prize.rewardId}
-                                                        onChange={(e) =>
-                                                            setForm({
-                                                                ...form,
-                                                                prizes: form.prizes.map((p, i) =>
-                                                                    i === index
-                                                                        ? { ...p, rewardId: e.target.value }
-                                                                        : p,
-                                                                ),
-                                                            })
-                                                        }
-                                                    >
-                                                        <option value="">Chọn quà</option>
-                                                        {catalog.map((gift) => (
-                                                            <option key={gift.id} value={gift.id}>
-                                                                {gift.label}
-                                                            </option>
-                                                        ))}
-                                                    </select>
-                                                </label>
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setForm({
-                                                            ...form,
-                                                            prizes: form.prizes.filter((_, i) => i !== index),
-                                                        })
-                                                    }
-                                                >
-                                                    Bỏ dải hạng
-                                                </button>
-                                            </div>
-                                        ))}
+                                        <label>
+                                            Đến hạng
+                                            <input
+                                                type="number"
+                                                min={prize.fromRank || 1}
+                                                max="100000"
+                                                required
+                                                value={prize.toRank}
+                                                onChange={(e) =>
+                                                    setForm({
+                                                        ...form,
+                                                        prizes: form.prizes.map((p, i) =>
+                                                            i === index ? { ...p, toRank: e.target.value } : p,
+                                                        ),
+                                                    })
+                                                }
+                                            />
+                                        </label>
+                                        <label>
+                                            Quà trao tự động
+                                            <select
+                                                required
+                                                value={prize.rewardId}
+                                                onChange={(e) =>
+                                                    setForm({
+                                                        ...form,
+                                                        prizes: form.prizes.map((p, i) =>
+                                                            i === index
+                                                                ? { ...p, rewardId: e.target.value }
+                                                                : p,
+                                                        ),
+                                                    })
+                                                }
+                                            >
+                                                <option value="">Chọn quà</option>
+                                                {catalog.map((gift) => (
+                                                    <option key={gift.id} value={gift.id}>
+                                                        {gift.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
                                         <button
                                             type="button"
-                                            disabled={form.prizes.length >= 20 || !catalog.length}
                                             onClick={() =>
                                                 setForm({
                                                     ...form,
-                                                    prizes: [
-                                                        ...form.prizes,
-                                                        { fromRank: '', toRank: '', rewardId: '' },
-                                                    ],
+                                                    prizes: form.prizes.filter((_, i) => i !== index),
                                                 })
                                             }
                                         >
-                                            Thêm quà theo hạng
+                                            Bỏ dải hạng
                                         </button>
-                                        <p>
-                                            Đồng điểm cùng hạng (1, 1, 3); mọi người cùng hạng nhận quà tương ứng. Quà
-                                            được cấp miễn phí sau khi hoạt động kết thúc và kết quả đã chốt.
-                                        </p>
-                                    </>
-                                ) : (
-                                    <section>
-                                        <h3>Quà cấp trường theo thứ hạng</h3>
-                                        <p>
-                                            Phần thưởng được CTSV cấu hình theo điều kiện thứ hạng và tự động trao sau
-                                            khi chốt kết quả.
-                                        </p>
-                                        <Link to={`/activities/${activityId}?tab=rewards`}>
-                                            Xem phần thưởng của hoạt động →
-                                        </Link>
-                                    </section>
+                                    </div>
                                 ))}
+                                <button
+                                    type="button"
+                                    disabled={form.prizes.length >= 20 || !catalog.length}
+                                    onClick={() =>
+                                        setForm({
+                                            ...form,
+                                            prizes: [
+                                                ...form.prizes,
+                                                { fromRank: '', toRank: '', rewardId: '' },
+                                            ],
+                                        })
+                                    }
+                                >
+                                    Thêm quà theo hạng
+                                </button>
+                                <p>
+                                    Đồng điểm cùng hạng (1, 1, 3); mọi người cùng hạng nhận quà tương ứng. Quà
+                                    được cấp miễn phí sau khi hoạt động kết thúc và kết quả đã chốt.
+                                </p>
                             </>
-                        )}
+                        ) : (
+                            <section>
+                                <h3>Quà cấp trường theo thứ hạng</h3>
+                                <p>
+                                    Phần thưởng được CTSV cấu hình theo điều kiện thứ hạng và tự động trao sau
+                                    khi chốt kết quả.
+                                </p>
+                                <Link to={`/activities/${activityId}?tab=rewards`}>
+                                    Xem phần thưởng của hoạt động →
+                                </Link>
+                            </section>
+                        ))}
                         <button type="submit">{rewardsOnly ? 'Lưu phần thưởng' : 'Lưu giải đấu'}</button>
                     </fieldset>
                     {!data.canConfigure && <p>Thể lệ đã khóa vì giải bắt đầu, kết thúc hoặc đã chốt kết quả.</p>}

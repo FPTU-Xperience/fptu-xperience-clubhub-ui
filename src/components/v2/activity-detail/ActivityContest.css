@@ -7,7 +7,6 @@
 .activity-contest legend { font-weight: 600; }
 .activity-contest label { display: grid; gap: 6px; font-size: .875rem; margin: 8px 0; min-width: 0; }
 .activity-contest input, .activity-contest select, .activity-contest textarea { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 12px; font: inherit; color: inherit; background: #fff; }
-.activity-contest .activity-contest-toggle { display: flex; gap: 10px; align-items: center; font-weight: 600; }
 .activity-contest input[type=checkbox] { width: 18px; height: 18px; }
 .activity-contest-grid, .activity-contest-prize { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
 .activity-contest button { cursor: pointer; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 14px; font: inherit; color: inherit; background: #fff; margin: 6px 6px 6px 0; max-width: 100%; white-space: normal; }

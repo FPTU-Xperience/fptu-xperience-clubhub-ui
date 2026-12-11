@@ -28,6 +28,22 @@
     .v2-button { overflow-wrap: anywhere; text-align: left; }
 }
 
+// Keep a standalone image on its own line, including legacy inline attachments.
+.editorial-body-image-block {
+    display: block;
+    margin-block: 12px;
+
+    > :is(a, button) {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+    }
+}
+
 .editorial-image {
     display: block;
     max-width: 100%;

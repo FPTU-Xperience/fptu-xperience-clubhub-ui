@@ -52,6 +52,7 @@ export const newApplication = (clubId, period = '') => ({
     objective: '',
     location: '',
     activityType: '',
+    isContest: false,
     venueIds: [],
     startTime: '',
     endTime: '',
@@ -420,6 +421,7 @@ export function applicationPayload(draft, { allowIncomplete = false } = {}) {
         period: draft.period.trim(),
         title: draft.title.trim(),
         activityType: draft.activityType,
+        ...(draft.isContest === true && { isContest: true }),
         description: draft.description.trim(),
         objective: draft.objective.trim(),
         ...(draft.fixedActionXp && {

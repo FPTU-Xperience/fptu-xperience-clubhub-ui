@@ -430,7 +430,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             ? { ...editorial, descriptionFiles: [...descriptionDraft.pending, ...editorial.descriptionFiles] } : editorial}
                             tagEditor={tagEditor}
                             onEdit={editorial.data?.canEdit ? () => setEditingContent(true) : undefined} />}
-                        {tab === 'overview' && (canContent || contest.data?.enabled) && (
+                        {tab === 'overview' && (contest.data?.enabled || (canContent && contest.error)) && (
                             <section className="v2-activity-contest-overview" aria-label="Giải đấu">
                                 {contest.data?.enabled && <ContestTimeline activity={displayed} finalizedAt={contest.data.finalizedAt} />}
                                 <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId}

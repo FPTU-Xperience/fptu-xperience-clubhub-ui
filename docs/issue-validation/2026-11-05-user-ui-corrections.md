@@ -124,3 +124,27 @@ The paragraph button converts selected H1–H4 blocks individually and preserves
 Contest settings and standings are managed in activity detail. The public club page and club edit preview omit the contest tab and summary.
 
 Club public and workspace views list activities in the Hoạt động tab. A banner above the tabs appears only when an eligible contest exists. Activity workspace shows contest settings in Tổng quan. Public activity detail shows a BXH tab for enabled contests, with registered participants and the contest timeline. The finalization milestone uses the recorded scoring lock time.
+
+The activity application declares whether the activity is a contest. Approval creates the contest, and activity detail allows editing its scoring rules without changing the activity type.
+
+The Rewards tab lives in activity detail. Club public and workspace views omit reward controls.
+
+The club rules tab opens its editor directly for users with club profile editing permission. Rules can be added or removed as titled items and saved through the existing preview and confirmation flow. Legacy rules remain readable.
+
+Club detail and the club information editor group membership requirements and rules in one tab. The open recruiting badge appears above the club name in the public header and workspace preview.
+
+The Điều kiện và nội quy tab edits participation conditions and rules as separate lists of titled items, using the existing profile fields and preview-and-save flow.
+
+The club rules edit action has space below it, and the membership conditions panel omits the recruiting badge shown in the club header.
+
+The membership tab places conditions and rules in two equal columns, with the three application steps in one full-width panel below. The panels and steps stack on narrow containers.
+
+The club Activities tab shows the activity list and the club meeting schedule.
+
+Workspace users with profile edit access can open the meeting schedule editor from the schedule panel in Overview and Activities. The Overview panel keeps its natural height and omits the Activities shortcut.
+
+The club overview labels the membership summary Điều kiện tham gia and keeps the recruiting badge in the club header.
+
+Overview and the Điều kiện và nội quy tab share the complete condition and rules panels, including authorized edit actions.
+
+Club introductory content displays embedded images on their own line and uses the image itself to open or download the file.

@@ -1,6 +1,5 @@
 import { displayClubSchedule } from './club-schedule-data';
-import ClubPageActivitySettings from './ClubPageActivitySettings';
-import ClubPublicContent from '../../../../../components/v2/club-detail/ClubPublicContent';
+import ClubPublicContent, { RecruitmentStatus } from '../../../../../components/v2/club-detail/ClubPublicContent';
 import { mapClubPublicDetail } from '../../../discover-data';
 import { useActivityFeed } from '../../../activity-data';
 import GraphicBanner from '../../../../../components/media/GraphicBanner';
@@ -23,7 +22,12 @@ function EditButton({ label, onClick, disabled }) {
     );
 }
 
-export default function ClubPagePreview({ club, logo, cover, manager, canMedia = manager, onEdit, disabled = false, api, sessionKey, editorial, pendingDescriptionFiles, rewardPermissions, tagEditor }) {
+export default function ClubPagePreview({ club, logo, cover, manager, canMedia = manager, onEdit, disabled = false, api, sessionKey, editorial, pendingDescriptionFiles, tagEditor }) {
+    const publicClub = mapClubPublicDetail({
+        ...club,
+        scheduleLabel: displayClubSchedule(club.scheduleLabel),
+        locationLabel: club.expectedLocation ?? club.locationLabel,
+    });
     const activities = useActivityFeed(api, sessionKey, club.id, Boolean(api && club.id));
     const advisorNeeded = club.advisorNeeded === true || club.advisorNeeded === 'true';
     return (
@@ -76,9 +80,12 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
                             )}
                         </div>
                         <div className="club-page-identity-copy">
-                            <span className="club-page-category">
-                                {CLUB_CATEGORY_LABELS[club.category] || club.category || 'Câu lạc bộ'}
-                            </span>
+                            <div className="club-page-identity-labels">
+                                <span className="club-page-category">
+                                    {CLUB_CATEGORY_LABELS[club.category] || club.category || 'Câu lạc bộ'}
+                                </span>
+                                {publicClub.isRecruiting && <RecruitmentStatus club={publicClub} />}
+                            </div>
                             {club.tagline && <p className="club-page-tagline">{club.tagline}</p>}
                             <div className="club-page-name-row">
                                 <h2>{club.name}</h2>
@@ -97,19 +104,13 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
                         sessionKey={sessionKey}
                         editable={manager && !disabled}
                         onEditDescription={manager && !disabled ? () => onEdit('info') : undefined}
+                        onEditMembership={manager && !disabled ? () => onEdit('membership') : undefined}
+                        onEditSchedule={manager && !disabled ? () => onEdit('schedule') : undefined}
                         tagEditor={tagEditor}
                         activities={api ? activities : null}
-                        rewardPanel={rewardPermissions?.canManage && api ? (
-                            <ClubPageActivitySettings key={club.id} api={api} clubId={club.id} sessionKey={sessionKey}
-                                certificates={rewardPermissions.certificates} />
-                        ) : null}
                         editorialState={editorial}
                         pendingDescriptionFiles={pendingDescriptionFiles}
-                        club={mapClubPublicDetail({
-                            ...club,
-                            scheduleLabel: displayClubSchedule(club.scheduleLabel),
-                            locationLabel: club.expectedLocation ?? club.locationLabel,
-                        })}
+                        club={publicClub}
                     />
                     {(club.equipmentNeeds || advisorNeeded) && (
                         <details className="club-page-operational">

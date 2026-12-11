@@ -35,14 +35,12 @@ export const CLUB_PAGE_FIELDS = [
         label: 'Điều kiện và cách tham gia',
         maxLength: 3000,
         multiline: true,
-        hint: 'Nêu đối tượng, kỹ năng cần có, cam kết thời gian và quy trình gia nhập.',
     },
     {
         name: 'rules',
         label: 'Nội quy CLB',
         maxLength: 12000,
         multiline: true,
-        hint: 'Nội quy công khai cho người tìm hiểu và người đăng ký. Viết rõ quyền lợi, trách nhiệm, điểm danh, ứng xử và cách xử lý vi phạm. Có thể đánh số từng mục và xuống dòng.',
     },
     { name: 'scheduleLabel', label: 'Lịch sinh hoạt', maxLength: 500, multiline: true },
     { name: 'expectedLocation', label: 'Địa điểm sinh hoạt', maxLength: 500 },
@@ -59,7 +57,7 @@ export const CLUB_PAGE_TABS = [
     { id: 'general', label: 'Thông tin chung', fields: ['name', 'category'] },
     { id: 'description', label: 'Giới thiệu', fields: ['tagline', 'description'] },
     { id: 'contact', label: 'Liên hệ', fields: ['contactEmail', 'contactPhone', 'websiteUrl', 'socialUrl'] },
-    { id: 'membership', label: 'Tham gia & nội quy', fields: ['membershipRequirements', 'rules'] },
+    { id: 'membership', label: 'Điều kiện và nội quy', fields: ['membershipRequirements', 'rules'] },
     { id: 'schedule', label: 'Lịch sinh hoạt', fields: ['scheduleLabel'] },
     {
         id: 'additional',
