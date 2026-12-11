@@ -207,6 +207,30 @@ export default function ClubPageTab({ manager = false, workspace }) {
         }
     };
 
+    const tagEditor = canText && club?.version && (
+        <DiscoveryTagEditor
+            key={`${clubId}:${club.version}`}
+            selection={club.tagSelection}
+            disabled={saving || Boolean(editor || profileDraft)}
+            onSave={async (tagSelection) => {
+                const version = requestVersion.current;
+                setSaving(true);
+                setNotice('');
+                try {
+                    const updated = await api.updateClubPublicProfile(clubId, {
+                        tagSelection,
+                        expectedVersion: club.version,
+                    });
+                    if (version !== requestVersion.current) return;
+                    setClub((current) => ({ ...current, ...updated }));
+                    setNotice('Đã lưu tag CLB.');
+                } finally {
+                    if (version === requestVersion.current) setSaving(false);
+                }
+            }}
+        />
+    );
+
     return (
         <section className="v2-workspace-section v2-club-page-editor">
             <header>
@@ -242,37 +266,16 @@ export default function ClubPageTab({ manager = false, workspace }) {
                     api={api}
                     sessionKey={sessionKey}
                     editorial={editorial}
+                    tagEditor={tagEditor}
                     pendingDescriptionFiles={profileDraft ? descriptionDraft.pending : undefined}
                     club={{ ...previewClub, name: previewClub.name || workspace?.name }}
                     logo={logo}
                     cover={cover}
                     manager={canText}
+                    rewardPermissions={{ canManage: manager || clubCapability(scope, 'event.content.write'), certificates: manager }}
                     canMedia={canMedia}
                     disabled={saving}
                     onEdit={openEditor}
-                />
-            )}
-            {canText && club?.version && (
-                <DiscoveryTagEditor
-                    key={`${clubId}:${club.version}`}
-                    selection={club.tagSelection}
-                    disabled={saving || Boolean(editor || profileDraft)}
-                    onSave={async (tagSelection) => {
-                        const version = requestVersion.current;
-                        setSaving(true);
-                        setNotice('');
-                        try {
-                            const updated = await api.updateClubPublicProfile(clubId, {
-                                tagSelection,
-                                expectedVersion: club.version,
-                            });
-                            if (version !== requestVersion.current) return;
-                            setClub((current) => ({ ...current, ...updated }));
-                            setNotice('Đã lưu tag CLB.');
-                        } finally {
-                            if (version === requestVersion.current) setSaving(false);
-                        }
-                    }}
                 />
             )}
             {canText && profileDraft && (

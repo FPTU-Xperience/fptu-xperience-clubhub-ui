@@ -67,3 +67,125 @@
         overflow-wrap: anywhere;
     }
 }
+
+.v2-discovery-tag-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.v2-discovery-tag-add {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 7px;
+    background: #f8fafc;
+    color: #334155;
+    cursor: pointer;
+
+    &:hover, &[aria-expanded='true'] {
+        border-color: #fdba74;
+        background: #fff1e6;
+        color: #9a3412;
+    }
+}
+
+.v2-discovery-tag-editor {
+    margin-block-start: 0.75rem;
+
+    [role='alert'] { margin: 0.375rem 0 0; }
+}
+
+.v2-discovery-tag-fields.is-compact {
+    display: grid;
+    gap: 0.625rem;
+    margin: 0;
+    padding: 0.75rem;
+    background: #f8fafc;
+
+    .v2-discovery-tag-input {
+        min-width: 0;
+        margin: 0;
+        color: #334155;
+        font-size: 0.8125rem;
+        font-weight: 500;
+
+        :is(input, select) {
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            min-height: 38px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 0.375rem 0.625rem;
+            background: #fff;
+            color: #17324f;
+            font: inherit;
+
+            &:focus-visible {
+                border-color: #c2410c;
+                outline: 2px solid #fed7aa;
+                outline-offset: 1px;
+            }
+        }
+
+        > select { max-width: 19rem; }
+        > input::placeholder { color: #64748b; }
+    }
+
+    .v2-discovery-tag-options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+        margin: 0;
+    }
+
+    .v2-discovery-tag-options label {
+        position: relative;
+        min-height: 30px;
+        padding: 0.125rem 0.625rem;
+        border: 1px solid #dbe3ec;
+        border-radius: 999px;
+        background: #fff;
+        color: #475569;
+        font-size: 0.8125rem;
+        cursor: pointer;
+
+        > input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: 0;
+            opacity: 0;
+        }
+
+        &:has(input:checked) {
+            border-color: #fdba74;
+            background: #fff1e6;
+            color: #9a3412;
+            font-weight: 600;
+        }
+
+        &:has(input:focus-visible) { outline: 2px solid #c2410c; outline-offset: 2px; }
+    }
+
+    &:disabled .v2-discovery-tag-options label { cursor: default; opacity: 0.65; }
+
+    .v2-discovery-tag-entry {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 0.5rem;
+
+        > button {
+            min-height: 38px;
+            padding: 0.375rem 0.75rem;
+            white-space: nowrap;
+        }
+    }
+
+    .v2-discovery-tag-hint { font-size: 0.75rem; }
+}
