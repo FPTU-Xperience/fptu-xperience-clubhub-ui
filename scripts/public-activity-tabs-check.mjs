@@ -32,19 +32,20 @@ try {
             const request = route.request();
             const url = new URL(request.url());
             const path = url.pathname.replace('/__tabs_api', '');
-            const fulfill = body => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+            const account = request.headers()['x-test-account'];
+            const fulfill = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
             if (path === '/api/activities/1/contest') return fulfill({ activityId: 1, enabled: false, version: '00000000-0000-0000-0000-000000000000', canManage: false });
             if (path === '/api/activities/editorial/activity/1') return fulfill({ body: null, version: null, files: [], canEdit: false });
             if (path === '/api/v2/activities/1') {
                 const number = ++counts.detail;
                 const slow = slowNext; slowNext = false;
                 const fail = failNext; failNext = false;
-                const account = request.headers()['x-test-account'];
+                const isRegistered = account === 'student-a' && registered;
                 if (slow) await new Promise(resolve => setTimeout(resolve, 500));
                 if (fail) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Temporary failure' }) });
                 await fulfill({ id: 1, clubId: 1, clubCode: 'TEST', clubName: 'Test Club', title: 'Snapshot ' + number + ' ' + account,
                     description: 'Current server snapshot', status: 'UPCOMING', isInternal: workspaceMode, isEligible: true,
-                    isRegistered: registered, canRegister: !registered, nextAction: registered ? 'VIEW' : 'REGISTER',
+                    isRegistered, canRegister: !isRegistered, nextAction: isRegistered ? 'VIEW' : 'REGISTER',
                     startTime: '2026-11-13T07:00:00Z', endTime: '2026-11-13T10:00:00Z' });
                 if (slow) delayedCompleted = true;
                 return;
@@ -66,6 +67,7 @@ try {
             }
             if (path.endsWith('/my-attendance')) { counts.attendance++; return fulfill({ items: [], total: 0 }); }
             if (path.endsWith('/sessions/operator')) {
+                if (account === 'student-a') return fulfill({ message: 'Attendance operator access required' }, 403);
                 return fulfill({ activityId: 1, availableSessions: [] });
             }
             if (path.endsWith('/sessions')) {
@@ -82,6 +84,8 @@ try {
             }
             throw new Error('Unexpected test request: ' + path);
         });
+        const studentOperatorLookup = page.waitForResponse(response =>
+            new URL(response.url()).pathname === '/__tabs_api/api/activities/1/sessions/operator');
         await page.goto(fixture + (workspaceMode ? '?workspace=1' : ''), { waitUntil: 'domcontentloaded' });
         const heading = page.locator('.v2-activity-profile-identity h1');
         const nav = page.getByRole('navigation', { name: 'Nội dung hoạt động' });
@@ -97,7 +101,9 @@ try {
             assert.equal(await nav.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true');
             assert.equal(counts.detail, expected, 'Exactly one detail refresh per tab transition');
         };
-        assert.equal(await nav.getByRole('button', { name: 'Điểm danh', exact: true }).count(), 0);
+        assert.equal((await studentOperatorLookup).status(), 403);
+        const attendanceTab = nav.getByRole('button', { name: 'Điểm danh', exact: true });
+        assert.equal(await attendanceTab.count(), 0, 'Attendance is hidden for an unregistered student without operator access');
         await visit('Phân công');
         await page.getByText('Chưa công bố Host.', { exact: true }).waitFor();
         await page.getByText('Chưa công bố staff chính.', { exact: true }).waitFor();
@@ -109,6 +115,7 @@ try {
         for (const tab of ['Tuyển dụng', 'Phân công', 'Tuyển dụng']) await visit(tab);
         await page.getByRole('heading', { name: 'Hỗ trợ workshop', exact: true }).waitFor();
         assert.equal(counts.staffing, 6, 'The profile checks positions on load and refreshes staffing on each entry');
+        assert.equal(await attendanceTab.count(), 0);
         assert.equal(counts.attendance, 0);
         assert.equal(counts.sessions, 0);
         slowNext = true;
@@ -155,10 +162,15 @@ try {
         await heading.filter({ hasText: 'student-b' }).waitFor();
         while (!delayedCompleted) await new Promise(resolve => setTimeout(resolve, 25));
         assert.ok(!(await heading.textContent()).includes('student-a'), 'A different account cannot retain old activity state');
+        await page.getByRole('button', { name: 'Đăng ký tham gia', exact: true }).waitFor();
+        await attendanceTab.click();
+        await page.getByText('Chưa có phiên điểm danh đang mở.', { exact: true }).waitFor();
+        assert.equal(await page.getByRole('heading', { name: 'Phiên điểm danh', exact: true }).count(), 0,
+            'An unregistered operator sees the organizer controls without the participant session panel');
         assert.equal(await page.locator('body').evaluate(el => el.scrollWidth > innerWidth + 1), false, 'No horizontal overflow');
         await page.screenshot({ path: 'TestResults/public-tabs/' + (workspaceMode ? 'internal-' : 'public-') + width + '.png', fullPage: true });
         assert.deepEqual(errors, []);
         await page.close();
     }
-    console.log('PUBLIC_ACTIVITY_TABS_OK: all tabs refetch; stale responses ignored; retry and account isolation; registration header/double-submit; mobile');
+    console.log('PUBLIC_ACTIVITY_TABS_OK: tab refresh, stale response handling, retry, account isolation, registration, student/operator attendance, desktop/mobile');
 } finally { await browser?.close(); server?.kill(); }
