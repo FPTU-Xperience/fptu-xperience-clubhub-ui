@@ -339,6 +339,13 @@ class ApiService {
         return response;
     }
 
+    setClubRecruiting(id, isRecruiting) {
+        return this.request(`/api/clubs/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ isRecruiting }),
+        });
+    }
+
     async updateClub(id, data) {
         const ticket = this.media.ticket();
         const updated = await this.request(`/api/clubs/${encodeURIComponent(id)}`, {

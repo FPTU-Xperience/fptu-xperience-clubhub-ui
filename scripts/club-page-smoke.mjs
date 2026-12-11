@@ -25,6 +25,7 @@ try {
     const { default: Schedule } = await vite.ssrLoadModule(`${path}ClubScheduleEditor.jsx`);
     const { CLUB_PAGE_FIELDS, CLUB_PAGE_TABS } = await vite.ssrLoadModule(`${path}club-page-fields.js`);
     const { default: Members } = await vite.ssrLoadModule('/src/pages/v2/club-workspace-page/tabs/MembersTab.jsx');
+    const { default: MemberManagement } = await vite.ssrLoadModule('/src/pages/v2/club-workspace-page/tabs/members/MemberManagement.jsx');
     const { ClubRolesInfoModal } = await vite.ssrLoadModule(
         '/src/pages/v2/club-workspace-page/tabs/members/ClubRolesInfo.jsx',
     );
@@ -92,6 +93,15 @@ try {
         const events = [];
         globalThis.window = { dispatchEvent: (event) => events.push(event.detail), localStorage: { setItem: noop } };
         try {
+            for (const open of [true, false]) {
+                clientApi.request = async (path, options) => {
+                    assert.equal(path, '/api/clubs/7');
+                    assert.equal(options.method, 'PUT');
+                    assert.deepEqual(JSON.parse(options.body), { isRecruiting: open });
+                    return { id: 7, isRecruiting: open };
+                };
+                await clientApi.setClubRecruiting(7, open);
+            }
             clientApi.request = async () => {
                 throw new Error('Save rejected');
             };
@@ -208,6 +218,17 @@ try {
             ),
         );
     const publicMembers = renderMembers(false);
+    assert.ok(!publicMembers.includes('role="switch"'));
+    const recruitmentView = (isRecruiting, readOnly = false) => renderToStaticMarkup(
+        React.createElement(StaticRouter, { location: '/my-clubs/C7/members' }, React.createElement(AuthProvider, null,
+            React.createElement(MemberManagement, { clubId: 7, canSetRecruitment: true, readOnly,
+                dashboard: { ...dashboard, data: { ...dashboard.data, isRecruiting } } }))));
+    for (const open of [true, false]) {
+        const markup = recruitmentView(open);
+        assert.ok(markup.includes('role="switch"') && markup.includes(`aria-checked="${open}"`));
+    }
+    assert.ok(!recruitmentView(false, true).includes('role="switch"'));
+    assert.ok(!recruitmentView(null).includes('role="switch"'));
     assert.ok(publicMembers.includes('Chủ nhiệm công khai'));
     assert.ok(!publicMembers.includes('Quản lý thành viên') && !publicMembers.includes('Quản lý đơn'));
     const managedMembers = renderMembers(true);

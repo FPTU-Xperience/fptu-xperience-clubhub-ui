@@ -1,6 +1,37 @@
 .v2-member-management {
     display: grid;
     gap: 24px;
+    .v2-member-recruitment {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 16px;
+    }
+    .v2-recruitment-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        > span {
+            display: inline-flex;
+            align-items: center;
+            width: 32px;
+            padding: 3px;
+            box-sizing: border-box;
+            background: #637895;
+            border-radius: 16px;
+        }
+        > span::before {
+            content: '';
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: white;
+        }
+        &[aria-checked='true'] > span { background: #14804a; justify-content: flex-end; }
+        &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    }
     > .v2-member-switch {
         margin: 0;
     }

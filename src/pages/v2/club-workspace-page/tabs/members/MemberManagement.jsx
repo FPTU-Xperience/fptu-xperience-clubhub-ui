@@ -18,7 +18,7 @@ const dateLabel = (value) => (value ? new Date(value).toLocaleDateString('vi-VN'
 const statusLabel = { Approved: 'Đã duyệt', Pending: 'Chờ duyệt', Rejected: 'Đã từ chối' };
 const rows = (value) => (Array.isArray(value) ? value : value?.items || []);
 
-export default function MemberManagement({ clubId, dashboard, readOnly = false, recruitmentOnly = false }) {
+export default function MemberManagement({ clubId, dashboard, readOnly = false, recruitmentOnly = false, canSetRecruitment = false }) {
     const [list, setList] = useListQuery({ tab: 'members', search: '', role: 'All', page: 1 });
     const { search, role, page } = list;
     const tab = readOnly && list.tab === 'applications'
@@ -134,7 +134,7 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
             }
         }
     };
-    const mutate = async (operation, message) => {
+    const mutate = async (operation, message, onSuccess = refresh) => {
         if (readOnly || lock.current) return;
         lock.current = true;
         setBusy(true);
@@ -145,7 +145,7 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
             if (!alive.current) return;
             setDialog(null);
             setNotice(message);
-            refresh();
+            onSuccess();
         } catch (issue) {
             if (alive.current) setError(issue?.message || 'Không thể lưu thay đổi. Vui lòng thử lại.');
         } finally {
@@ -169,6 +169,7 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
             );
         }
     };
+    const isRecruiting = dashboard.data?.isRecruiting;
     const pending = applications?.filter((member) => String(member.status).toUpperCase() === 'PENDING');
     const memberRows = rows(members).map((member) => projectOwnMemberProfile(member, user, ownProfile.data));
     const titles = {
@@ -204,6 +205,21 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
         >
             {() => (
                 <div className="v2-member-management">
+                    {canSetRecruitment && !readOnly && (
+                        <div className="v2-member-recruitment">
+                            <strong>Tuyển thành viên</strong>
+                            {typeof isRecruiting === 'boolean' ? (
+                                <button type="button" role="switch" aria-label="Tuyển thành viên"
+                                    aria-checked={isRecruiting} className="v2-button v2-recruitment-toggle" disabled={busy}
+                                    onClick={() => mutate(() => api.setClubRecruiting(clubId, !isRecruiting),
+                                        isRecruiting ? 'Đã đóng tuyển thành viên.' : 'Đã mở tuyển thành viên.', dashboard.retry)}>
+                                    <span aria-hidden="true" />{isRecruiting ? 'Đang tuyển thành viên' : 'Đóng tuyển thành viên'}
+                                </button>
+                            ) : dashboard.status === 'loading' ? <span role="status">Đang tải trạng thái…</span> : (
+                                <span>Không tải được trạng thái. <button type="button" className="v2-button" onClick={dashboard.retry}>Thử lại</button></span>
+                            )}
+                        </div>
+                    )}
                     {!readOnly && inviteOpen && (
                         <InviteMemberModal
                             api={api}
