@@ -1,14 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Bold, FileText, Film, Heading2, Image, Italic, Link2, List, Paperclip, Upload } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { FileText, Film, Image, Link2, Paperclip, Upload } from 'lucide-react';
 import V2Modal from './modal/V2Modal';
-import { validateActivityFile } from '../activity-detail/activity-resources-data';
-import { contentLink, documentLink, editorialDocumentLinks, editorialPath, editorialTokens } from './editorial-content-data';
+import { droppedEditorialCaret, editorialDrop, editorAttachmentBlocks, insertEditorialBlocks } from './editorial-drop';
+import { documentLink, editorialDocumentLinks, editorialPath, editorialTokens } from './editorial-content-data';
+import { createEditorNode, editorNodes, readRichText, richLinks, writeRichText } from './editorial-rich-text';
 import { clearEditorialDraft, readEditorialDraft, writeEditorialDraft } from './editorial-draft-storage';
+import { appendEditorialUploads, attachmentIds, editorialFileStatus, stageDescriptionFiles } from './description-attachments';
+import { applyEditorialList, pasteRichText, RichTextToolbar } from './RichTextControls';
 import './EditorialContent.scss';
 
 export function useEditorialContent(api, scope, id, sessionKey) {
     const path = Number(id) > 0 && api ? editorialPath(scope, id) : null;
     const [loaded, setLoaded] = useState(null);
+    const [revision, setRevision] = useState(0);
     useEffect(() => {
         if (!path) return undefined;
         let current = true;
@@ -16,27 +21,34 @@ export function useEditorialContent(api, scope, id, sessionKey) {
             if (current && Array.isArray(data?.files)) setLoaded({ api, path, sessionKey, data });
         }).catch(() => { if (current) setLoaded(null); });
         return () => { current = false; };
-    }, [api, path, sessionKey]);
+    }, [api, path, sessionKey, revision]);
     const data = loaded?.api === api && loaded?.path === path && loaded?.sessionKey === sessionKey ? loaded.data : null;
-    const files = (data?.files || []).map((item) => ({ ...item, url: `${path}/files/${encodeURIComponent(item.id)}/download` }));
-    const gallery = [...files, ...editorialDocumentLinks(data?.body)];
-    return { api, path, data, files, gallery, draftKey: `clubhub-editorial:${sessionKey}:${path}`,
-        update: (value) => setLoaded({ api, path, sessionKey, data: value }) };
+    const withUrl = (item) => ({ ...item, url: item.publicUrl || `${path}/files/${encodeURIComponent(item.id)}/download` });
+    const files = (data?.files || []).map(withUrl);
+    const inheritedFiles = (data?.inheritedFiles || []).map(withUrl);
+    const descriptionFiles = [...files, ...inheritedFiles];
+    const nodes = readRichText(data?.body);
+    const gallery = [...descriptionFiles, ...(nodes ? richLinks(nodes) : editorialDocumentLinks(data?.body))];
+    return { api, scope, id, path, data, files, descriptionFiles, gallery, draftKey: `clubhub-editorial:${sessionKey}:${path}`,
+        update: (value) => setLoaded({ api, path, sessionKey, data: { ...data, ...value } }),
+        refresh: () => setRevision((current) => current + 1) };
 }
 
-function AttachmentPreview({ api, file }) {
-    const [previewUrl, setPreviewUrl] = useState(null);
+export function AttachmentPreview({ api, file }) {
+    const [localUrl, setLocalUrl] = useState(null);
     useEffect(() => {
+        if (file.publicUrl || (!api && !file.file)) return undefined;
         let active = true;
         let url;
         const source = file.file ? Promise.resolve(file.file) : api.activityResourceBlob(file.url);
         source.then((blob) => {
             if (!active) return;
             url = URL.createObjectURL(blob);
-            setPreviewUrl(url);
+            setLocalUrl(url);
         }).catch(() => {});
         return () => { active = false; if (url) URL.revokeObjectURL(url); };
-    }, [api, file.file, file.url]);
+    }, [api, file.file, file.publicUrl, file.url]);
+    const previewUrl = file.publicUrl || localUrl;
     if (!previewUrl) return null;
     return file.mimeType.startsWith('video/')
         ? <video className="editorial-image" src={previewUrl} aria-label={file.name} controls preload="metadata" />
@@ -77,8 +89,21 @@ function Inline({ value, files, api }) {
 }
 
 export function EditorialBody({ editorial, fallback, fallbackClass }) {
-    if (!editorial?.data?.body) return <p className={fallbackClass}>{fallback}</p>;
-    return <div className="editorial-body">{editorial.data.body.split(/\n{2,}/).map((block, index) => {
+    const description = readRichText(fallback);
+    const body = editorial?.data?.body;
+    if (description) return <>
+        <RichBody nodes={description} editorial={{ api: editorial?.api, files: editorial?.descriptionFiles ?? [] }} />
+        {body && body !== fallback && (
+            <details className="editorial-extra">
+                <summary>Nội dung bổ sung</summary>
+                <EditorialBody editorial={editorial} />
+            </details>
+        )}
+    </>;
+    if (!body) return <p className={fallbackClass}>{fallback}</p>;
+    const nodes = readRichText(body);
+    if (nodes) return <RichBody nodes={nodes} editorial={editorial} />;
+    return <div className="editorial-body">{body.split(/\n{2,}/).map((block, index) => {
         const lines = block.split('\n');
         const inline = (value) => <Inline value={value} files={editorial.files} api={editorial.api} />;
         if (lines.every((line) => /^- /.test(line))) return <ul key={index}>{lines.map((line, i) => <li key={i}>{inline(line.slice(2))}</li>)}</ul>;
@@ -87,8 +112,37 @@ export function EditorialBody({ editorial, fallback, fallbackClass }) {
     })}</div>;
 }
 
-export function EditorialGallery({ editorial, kind, showEmpty = true }) {
-    const files = editorial.gallery.filter((file) => file.kind === kind);
+function RichBody({ nodes, editorial }) {
+    const render = (node, key) => {
+        if (typeof node === 'string') return node;
+        if (node.file) {
+            const file = editorial?.files.find((item) => item.id === node.file);
+            return file && <Attachment key={key} api={editorial.api} file={file} preview />;
+        }
+        if (node.tag === 'section') return <section key={key} className="editorial-folder" aria-label={node.name}>
+            <div className="editorial-folder-name">{node.name}</div>
+            {node.children.map(render)}
+        </section>;
+        if (node.tag === 'div' && node.children.length === 1 && node.children[0]?.file)
+            return <div key={key} className="editorial-editor-file-block">{node.children.map(render)}</div>;
+        const Tag = node.tag;
+        return Tag === 'br' ? <br key={key} /> : (
+            <Tag key={key} data-editorial-list={node.listStyle}
+                {...(node.href ? { href: node.href, target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                {node.children.map(render)}
+            </Tag>
+        );
+    };
+    return <div className="editorial-body">{nodes.map(render)}</div>;
+}
+
+export function editorialGalleryItems(editorial, description) {
+    const nodes = readRichText(description);
+    return [...new Map([...editorial.gallery, ...(nodes ? richLinks(nodes) : [])].map((item) => [item.id, item])).values()];
+}
+
+export function EditorialGallery({ editorial, description, kind, showEmpty = true }) {
+    const files = editorialGalleryItems(editorial, description).filter((file) => file.kind === kind);
     if (!files.length) return showEmpty ? <p>{kind === 'MEDIA' ? 'Chưa có media.' : 'Chưa có tài liệu.'}</p> : null;
     return <ul className="editorial-gallery">{files.map((file) => <li key={file.id}>
         <Attachment api={editorial.api} file={file} preview={kind === 'MEDIA'} />
@@ -99,7 +153,7 @@ function allowFileDrop(event) {
     if (event.dataTransfer.types.includes('Files')) event.preventDefault();
 }
 
-function EditorialFilePanel({ files, onAdd, onRemove }) {
+function EditorialFilePanel({ files, onAdd, onDrop, onRemove }) {
     const headingId = useId();
     const [dragging, setDragging] = useState(false);
     return <section className="editorial-file-panel" aria-labelledby={headingId}>
@@ -116,15 +170,15 @@ function EditorialFilePanel({ files, onAdd, onRemove }) {
             onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
             onDrop={(event) => {
                 setDragging(false);
-                const picked = [...event.dataTransfer.files];
-                if (picked.length) { event.preventDefault(); onAdd(picked); }
+                event.preventDefault();
+                onDrop(event.dataTransfer);
             }}>
             <Upload size={18} aria-hidden="true" />
             <span>Kéo thả hoặc chọn tệp</span>
-            <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.mp4,.webm"
+            <input type="file" multiple
                 onChange={(event) => {
                     const picked = [...event.target.files];
-                    if (picked.length) onAdd(picked);
+                    if (picked.length) onAdd(picked.map((file) => ({ file })));
                     event.target.value = '';
                 }} />
         </label>
@@ -135,7 +189,7 @@ function EditorialFilePanel({ files, onAdd, onRemove }) {
                     <Icon size={17} aria-hidden="true" />
                     <span className="editorial-file-info">
                         <strong>{file.name}</strong>
-                        <small>{file.file ? 'Chờ lưu' : 'Đã lưu'}</small>
+                        <small>{editorialFileStatus(file)}</small>
                     </span>
                     <button type="button" className="v2-button" aria-label={`Gỡ tệp ${file.name}`} onClick={() => onRemove(file.id)}>Gỡ</button>
                 </li>;
@@ -147,9 +201,12 @@ function EditorialFilePanel({ files, onAdd, onRemove }) {
 export function EditorialEditor({ editorial, fallback = '', onClose }) {
     const fieldId = useId();
     const input = useRef(null);
+    const selection = useRef(null);
+    const [attachmentHosts, setAttachmentHosts] = useState([]);
     const lock = useRef(false);
     const [body, setBody] = useState(editorial.data.body ?? fallback);
     const [files, setFiles] = useState(editorial.files);
+    const protectedIds = new Set(attachmentIds(fallback));
     const [link, setLink] = useState('');
     const [title, setTitle] = useState('');
     const [busy, setBusy] = useState(false);
@@ -161,9 +218,15 @@ export function EditorialEditor({ editorial, fallback = '', onClose }) {
     const version = editorial.data.version || '';
     useEffect(() => {
         let current = true;
+        function initialize(value) {
+            input.current.replaceChildren(...editorNodes(value, fallback ?? '').map(createEditorNode));
+            setAttachmentHosts([...input.current.querySelectorAll('[data-editorial-file]')]);
+        }
+        initialize(editorial.data.body);
         readEditorialDraft(draftKey).then((draft) => {
             if (!current || !draft || draft.version !== version) return;
             setBody(draft.body);
+            initialize(draft.body);
             setFiles([...editorial.files.filter((file) => draft.retained.includes(file.id)), ...draft.pending]);
             if (draft.pendingIds.length !== draft.pending.length) setError('Một số tệp nháp chưa lưu được trên thiết bị. Vui lòng đính kèm lại.');
         }).catch(() => { if (current) setError('Không thể đọc bản nháp trên thiết bị này.'); })
@@ -176,51 +239,80 @@ export function EditorialEditor({ editorial, fallback = '', onClose }) {
                 .catch(() => setError('Không thể lưu bản nháp trên thiết bị. Bạn vẫn có thể thử lưu nội dung.'));
         }
     }, [draftKey, version, restoring, dirty, body, files]);
-    const changeBody = (value) => {
-        if (value.length > 30000) { setError('Nội dung tối đa 30.000 ký tự.'); return false; }
-        setError('');
+    const syncEditor = () => {
+        const value = writeRichText(input.current);
+        setError(value.length > 30000 ? 'Nội dung vượt giới hạn lưu trữ. Hãy rút ngắn mô tả.' : '');
         setBody(value);
         setDirty(true);
-        return true;
+        setAttachmentHosts([...input.current.querySelectorAll('[data-editorial-file]')]);
     };
-    const append = (value) => changeBody(`${body}${body ? '\n\n' : ''}${value}`);
-    function format(prefix, suffix = '') {
-        const field = input.current;
-        const start = field.selectionStart;
-        const end = field.selectionEnd;
-        const selection = body.slice(start, end) || 'Nội dung';
-        if (changeBody(body.slice(0, start) + prefix + selection + suffix + body.slice(end)))
-            requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(start + prefix.length, start + prefix.length + selection.length); });
+    function rememberSelection() {
+        const current = window.getSelection();
+        if (current?.rangeCount && input.current.contains(current.getRangeAt(0).commonAncestorContainer))
+            selection.current = current.getRangeAt(0).cloneRange();
     }
-    function addFiles(picked) {
+    function command(action, value) {
+        rememberSelection();
+        const field = input.current;
+        const current = window.getSelection();
+        field.focus();
+        const range = selection.current;
+        if (!current) return;
+        if (range && field.contains(range.commonAncestorContainer)) {
+            current.removeAllRanges();
+            current.addRange(range);
+        } else {
+            current.selectAllChildren(field);
+            current.collapseToEnd();
+        }
+        if (action === 'listStyle') applyEditorialList(value);
+        else document.execCommand(action, false, value);
+        rememberSelection();
+        syncEditor();
+    }
+    function insertNodes(nodes) {
+        const container = document.createElement('div');
+        container.append(...nodes.map(createEditorNode));
+        command('insertHTML', container.innerHTML);
+    }
+    const insertLink = (name, href) => insertNodes([{ tag: 'a', href, children: [name] }, ' ']);
+    function addFiles(items, dropRange) {
+        if (lock.current || restoring || !items.length) return;
+        try {
+            const added = editorAttachmentBlocks(items, (picked) => stageDescriptionFiles(picked, files));
+            if ([...files, ...added.files].reduce((sum, file) => sum + file.sizeBytes, 0) > 50 * 1024 * 1024)
+                throw new Error('Tổng dung lượng tối đa 50 MB.');
+            insertEditorialBlocks(input.current, added.nodes, dropRange || selection.current);
+            rememberSelection();
+            syncEditor();
+            setFiles([...files, ...added.files]);
+        } catch (issue) { setError(issue.message); }
+    }
+    async function addDroppedFiles(transfer, range) {
         if (lock.current || restoring) return;
         try {
-            if (files.length + picked.length > 20) throw new Error('Mỗi trang hỗ trợ tối đa 20 tệp.');
-            const rows = picked.map((file) => {
-                const kind = /\.(pdf|docx?|xlsx?)$/i.test(file.name) ? 'DOCUMENT' : 'MEDIA';
-                const { mimeType, sizeBytes } = validateActivityFile(file, kind);
-                return { id: crypto.randomUUID(), name: file.name, kind, mimeType, sizeBytes, file };
-            });
-            if ([...files, ...rows].reduce((sum, file) => sum + file.sizeBytes, 0) > 50 * 1024 * 1024)
-                throw new Error('Tổng dung lượng tối đa 50 MB.');
-            if ([...files, ...rows].filter((file) => file.file).reduce((sum, file) => sum + file.sizeBytes, 0) >= 25 * 1024 * 1024)
-                throw new Error('Mỗi lần lưu chỉ tải lên dưới 25 MB tệp mới.');
-            if (append(rows.map((file) => contentLink(file.name, `attachment:${file.id}`, file.kind === 'MEDIA')).join('\n\n')))
-                setFiles([...files, ...rows]);
-        } catch (issue) { setError(issue.message); }
+            addFiles(await editorialDrop(transfer), range);
+        } catch (issue) {
+            setError(issue.message || 'Không thể đọc thư mục đã thả.');
+        }
     }
     async function save(event) {
         event.preventDefault();
-        if (lock.current) return;
+        if (lock.current || restoring) return;
+        const value = writeRichText(input.current);
+        if (value.length > 30000) {
+            setError('Nội dung vượt giới hạn lưu trữ. Hãy rút ngắn mô tả.');
+            return;
+        }
         lock.current = true;
         setBusy(true);
         setError('');
         try {
             const form = new FormData();
-            form.set('body', body.trim());
+            form.set('body', value);
             form.set('version', editorial.data.version || '');
             form.set('retain', JSON.stringify(files.filter((file) => !file.file).map((file) => file.id)));
-            for (const file of files) if (file.file) form.append(file.id, file.file, file.name);
+            await appendEditorialUploads(form, editorial.api, editorial.scope, editorial.id, files.filter((file) => file.file));
             const saved = await editorial.api.request(editorial.path, { method: 'PUT', body: form });
             if (!saved?.version || !Array.isArray(saved.files)) throw new Error('Máy chủ chưa xác nhận lưu nội dung.');
             await localWrites.current;
@@ -234,42 +326,54 @@ export function EditorialEditor({ editorial, fallback = '', onClose }) {
         <form className="editorial-editor" onSubmit={save}>
             <fieldset className="editorial-editor-layout" disabled={busy || restoring}>
                 <div className="editorial-editor-content">
-                    <label htmlFor={fieldId}>Nội dung</label>
-                    <div className="editorial-tools" role="group" aria-label="Định dạng nội dung">
-                        <button type="button" aria-label="In đậm" onClick={() => format('**', '**')}><Bold size={17} /></button>
-                        <button type="button" aria-label="In nghiêng" onClick={() => format('*', '*')}><Italic size={17} /></button>
-                        <button type="button" aria-label="Tiêu đề" onClick={() => format('\n\n## ', '\n\n')}><Heading2 size={17} /></button>
-                        <button type="button" aria-label="Danh sách" onClick={() => format('\n\n- ', '\n\n')}><List size={17} /></button>
-                    </div>
-                    <textarea id={fieldId} ref={input} rows={9} maxLength={30000} value={body}
-                        placeholder="Soạn nội dung hoặc dán ảnh, tệp và liên kết vào đây"
-                        onChange={(event) => changeBody(event.target.value)}
-                        onDragOver={allowFileDrop}
+                    <span id={fieldId}>Mô tả</span>
+                    <RichTextToolbar editorRef={input} selectionRef={selection} onCommand={command} />
+                    <div ref={input} className="editorial-rich-input editorial-body" role="textbox" aria-labelledby={fieldId} aria-multiline="true"
+                        aria-disabled={busy || restoring} contentEditable={!busy && !restoring} tabIndex={busy || restoring ? -1 : 0}
+                        data-placeholder="Soạn mô tả hoặc dán ảnh, tệp và liên kết"
+                        onInput={() => { rememberSelection(); syncEditor(); }}
+                        onBlur={rememberSelection} onMouseUp={rememberSelection} onKeyUp={rememberSelection}
+                        onDragOver={(event) => event.preventDefault()}
                         onDrop={(event) => {
-                            const dropped = [...event.dataTransfer.files];
-                            if (dropped.length) { event.preventDefault(); addFiles(dropped); }
+                            event.preventDefault();
+                            const range = droppedEditorialCaret(input.current, event.clientX, event.clientY);
+                            addDroppedFiles(event.dataTransfer, range);
                         }}
                         onPaste={(event) => {
+                            event.preventDefault();
+                            rememberSelection();
                             const pasted = [...event.clipboardData.files];
-                            if (pasted.length) { event.preventDefault(); addFiles(pasted); return; }
-                            const url = documentLink(event.clipboardData.getData('text/plain'));
-                            if (url) { event.preventDefault(); append(contentLink(new URL(url).hostname, url)); }
+                            if (pasted.length) { addFiles(pasted.map((file) => ({ file }))); return; }
+                            const plain = event.clipboardData.getData('text/plain');
+                            const url = documentLink(plain);
+                            if (url) { insertLink(new URL(url).hostname, url); return; }
+                            pasteRichText(event.clipboardData, command);
                         }} />
+                    {attachmentHosts.map((host, index) => {
+                        const file = files.find((item) => item.id === host.dataset.editorialFile);
+                        return file && createPortal(<span className="editorial-attachment">
+                            {file.kind === 'MEDIA' && <AttachmentPreview api={editorial.api} file={file} />}
+                            <span>{file.name}</span>
+                        </span>, host, `${file.id}:${index}`);
+                    })}
                     <div className="editorial-link-fields">
                         <input aria-label="Tên tài liệu" placeholder="Tên tài liệu" value={title} onChange={(event) => setTitle(event.target.value)} />
                         <input aria-label="Liên kết tài liệu" placeholder="https://…" value={link} onChange={(event) => setLink(event.target.value)} />
                         <button type="button" className="v2-button" onClick={() => {
                             const url = documentLink(link);
                             if (!url) { setError('Nhập liên kết HTTPS hợp lệ.'); return; }
-                            if (append(contentLink(title || new URL(url).hostname, url))) { setLink(''); setTitle(''); }
+                            insertLink(title || new URL(url).hostname, url);
+                            setLink('');
+                            setTitle('');
                         }}><Link2 size={15} /> Thêm liên kết</button>
                     </div>
-                    <details><summary>Xem trước nội dung</summary><EditorialBody editorial={{ data: { body }, files, api: editorial.api }} /></details>
                 </div>
-                <EditorialFilePanel files={files} onAdd={addFiles} onRemove={(id) => {
-                    const reference = new RegExp(`!?\\[[^\\]\\n]*\\]\\(attachment:${id}\\)`, 'g');
+                <EditorialFilePanel files={files.filter((file) => !protectedIds.has(file.id))} onAdd={addFiles} onDrop={addDroppedFiles}
+                    onRemove={(id) => {
+                    attachmentHosts.filter((host) => host.dataset.editorialFile === id)
+                        .forEach((host) => (host.closest('.editorial-editor-file-block') || host).remove());
                     setFiles(files.filter((file) => file.id !== id));
-                    changeBody(body.replace(reference, ''));
+                    syncEditor();
                 }} />
             </fieldset>
             {error && <p role="alert">{error}</p>}

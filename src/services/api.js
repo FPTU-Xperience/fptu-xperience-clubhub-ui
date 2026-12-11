@@ -1,5 +1,5 @@
 import { formatErrorMessage, vi } from '../locales/vi';
-import { putImageWithIntent, validateImageUpload } from './media-upload';
+import { putMediaWithIntent, validateImageUpload } from './media-upload';
 import { selectionFromClubAccess } from './my-clubs-adapter';
 import { publishPublicMediaSaved } from './public-media-sync';
 import { createEntityMediaStore } from './entity-media-store.js';
@@ -350,6 +350,16 @@ class ApiService {
 
     async uploadPublicImage(file, kind, ownerId = '') {
         validateImageUpload(file);
+        return this.uploadMediaWithIntent(file, kind, ownerId);
+    }
+
+    async uploadPublicEditorialFile(file, scope, ownerId) {
+        const body = file.file.slice(0, file.file.size, file.mimeType);
+        const stagingBody = file.kind === 'DOCUMENT' ? body.slice(0, body.size, 'application/octet-stream') : body;
+        return this.uploadMediaWithIntent(body, `editorial-public-${scope}`, ownerId, stagingBody);
+    }
+
+    async uploadMediaWithIntent(file, kind, ownerId, stagingBody = file) {
         const intent = await this.request('/api/media/upload-intents', {
             method: 'POST',
             body: JSON.stringify({
@@ -359,7 +369,7 @@ class ApiService {
                 sizeBytes: file.size,
             }),
         });
-        return putImageWithIntent(file, intent, {
+        return putMediaWithIntent(stagingBody, intent, {
             bucketName: import.meta.env.VITE_R2_BUCKET_NAME,
             s3Endpoint: import.meta.env.VITE_R2_S3_ENDPOINT,
             publicBaseUrl: import.meta.env.VITE_R2_PUBLIC_BASE_URL,
@@ -813,7 +823,7 @@ class ApiService {
     }
 
     async activityResourceBlob(path) {
-        if (!/^\/api\/activities\/(?:\d+\/resources|editorial\/(?:activity|club)\/\d+\/files)\/[a-f0-9-]{36}\/download$/i.test(path))
+        if (!/^\/api\/activities\/(?:\d+\/resources|editorial\/(?:activity|club|application)\/\d+\/files)\/[a-f0-9-]{36}\/download$/i.test(path))
             throw new Error('Đường dẫn tài nguyên không hợp lệ.');
         const response = await session.authFetch(this.buildUrl(path), {
             headers: this.getToken() ? { Authorization: `Bearer ${this.getToken()}` } : {},

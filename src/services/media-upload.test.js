@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { putImageWithIntent, validateImageUpload, validateUploadIntent } from './media-upload.js';
+import { putImageWithIntent, putMediaWithIntent, validateImageUpload, validateUploadIntent } from './media-upload.js';
 
 const config = {
     bucketName: 'fptux-cloud-storage',
@@ -52,4 +52,22 @@ test('accepts virtual-hosted R2 upload URLs and trailing slash on the public bas
 test('rejects unsupported files and failed R2 writes before returning a URL', async () => {
     assert.throws(() => validateImageUpload({ type: 'image/svg+xml', size: 100 }));
     await assert.rejects(putImageWithIntent(file, intent, config, async () => ({ ok: false })), /Không thể tải ảnh/);
+});
+
+test('public editorial documents reuse the validated signed upload', async () => {
+    const file = new Blob(['%PDF-1.5'], { type: 'application/octet-stream' });
+    const key = 'staging/handout.pdf';
+    const intent = {
+        key,
+        uploadUrl: `${config.s3Endpoint}/${config.bucketName}/${key}?X-Amz-Signature=abc`,
+        publicUrl: `${config.publicBaseUrl}/${key}`,
+    };
+    const url = await putMediaWithIntent(file, intent, config, async (target, options) => {
+        assert.equal(target, intent.uploadUrl);
+        assert.equal(options.method, 'PUT');
+        assert.deepEqual(options.headers, { 'Content-Type': 'application/octet-stream' });
+        assert.equal(options.body, file);
+        return { ok: true };
+    });
+    assert.equal(url, intent.publicUrl);
 });

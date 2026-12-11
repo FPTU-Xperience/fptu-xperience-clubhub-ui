@@ -1,4 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useEditorialContent } from '../../../components/v2/common/EditorialContent';
+import { saveDescriptionFiles, useDescriptionDraft } from '../../../components/v2/common/description-attachments';
+import { clearEditorialDraft, writeEditorialDraft } from '../../../components/v2/common/editorial-draft-storage';
+import RichDescriptionField from '../../../components/v2/common/RichDescriptionField';
 import { DiscoveryTagFields } from '../../../components/v2/DiscoveryTagFields';
 import { ACTIVITY_TYPES, tagDraft } from '../../../services/discovery-tags';
 import { Link, useLocation } from 'react-router-dom';
@@ -81,7 +85,7 @@ const localDate = (value) =>
         : '';
 
 export default function ActivityApplicationPage({ api, workspace, base, semester, semesterCatalog, context, readOnly }) {
-    const { clubAccess } = useAuth();
+    const { clubAccess, user } = useAuth();
     const location = useLocation();
     const requestedId = new URLSearchParams(location.search).get('applicationId');
     const [formDraft, setDraft] = useState(() =>
@@ -106,6 +110,10 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(Boolean(requestedId));
     const [receipt, setReceipt] = useState(null);
+    const sessionKey = user?.id || user?.email || 'anonymous';
+    const attachmentScope = `clubhub-description:${sessionKey}:application:${draft.clubId}:${draft.period}`;
+    const descriptionDraft = useDescriptionDraft(`${attachmentScope}:${requestedId || 'new'}`);
+    const editorial = useEditorialContent(api, 'application', receipt?.id || requestedId, sessionKey);
     const [retry, setRetry] = useState(0);
     const [loadError, setLoadError] = useState('');
     const [staffingRoster, setStaffingRoster] = useState(null);
@@ -258,7 +266,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         setValidationIssue(null);
     };
     const save = async (submit) => {
-        if (lock.current || readOnly || semesterBlocked || !canEdit || submitted || decided || (submit && !canSubmit)) return;
+        if (lock.current || !descriptionDraft.ready || readOnly || semesterBlocked || !canEdit || submitted || decided || (submit && !canSubmit)) return;
         // A draft can be saved before choosing the funding tier. The server
         // accepts either a complete funded plan or no funding fields at all.
         const savingDetailsOnly = !submit && draft.automaticFunding && draft.fundingEnabled
@@ -275,6 +283,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         setBusy(true);
         setError('');
         let persistedId = receipt?.id;
+        let savingAttachments = false;
         try {
             const payload = applicationPayload(content);
             const serialized = JSON.stringify(payload);
@@ -303,6 +312,17 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 createKey.current = crypto.randomUUID();
                 submitKey.current = crypto.randomUUID();
             }
+            savingAttachments = true;
+            const persistedDraftKey = `${attachmentScope}:${value.id}`;
+            if (persistedDraftKey !== descriptionDraft.key && descriptionDraft.pending.length) {
+                await writeEditorialDraft(persistedDraftKey, '', draft.description, descriptionDraft.pending)
+                    .catch(() => {});
+            }
+            const savedFiles = await saveDescriptionFiles(api, 'application', value.id, draft.description, descriptionDraft.pending);
+            if (savedFiles && mounted.current) editorial.refresh();
+            await descriptionDraft.finish();
+            if (persistedDraftKey !== descriptionDraft.key) await clearEditorialDraft(persistedDraftKey).catch(() => {});
+            savingAttachments = false;
             if (submit) {
                 const submittedId = value.id;
                 value = await api.submitActivityApplication(
@@ -320,7 +340,9 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
             }
             if (mounted.current)
                 setError(
-                    [404, 405, 501].includes(issue.status)
+                    savingAttachments && persistedId
+                        ? `Đã lưu hồ sơ #${persistedId}. Chưa lưu được tệp đính kèm, vui lòng thử lại. ${issue.message || ''}`
+                        : [404, 405, 501].includes(issue.status)
                         ? persistedId
                             ? `Hồ sơ #${persistedId} đã lưu nhưng chưa gửi được CTSV. Vui lòng thử lại.`
                             : 'Chưa thể lưu hoặc gửi hồ sơ. Bạn có thể xuất hồ sơ để giữ lại nội dung.'
@@ -545,14 +567,10 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 multiline
                                 onChange={(v) => change('objective', v)}
                             />
-                            <Field
-                                label="Nội dung hoạt động *"
-                                name="description"
-                                value={draft.description}
-                                    maxLength={2000}
-                                multiline
-                                onChange={(v) => change('description', v)}
-                            />
+                            <RichDescriptionField id="activity-application-description" name="description" label="Nội dung hoạt động *"
+                                value={draft.description} maxLength={2000} required disabled={busy || Boolean(receipt && !canUpdate)}
+                                draft={descriptionDraft} editorial={editorial}
+                                onChange={(value) => change('description', value)} />
                         </section>
                         <section hidden={stage !== 1} data-step="1" className="v2-report-editor-card">
                             <label className="v2-application-check">
