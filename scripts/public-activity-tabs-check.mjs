@@ -65,6 +65,9 @@ try {
                 });
             }
             if (path.endsWith('/my-attendance')) { counts.attendance++; return fulfill({ items: [], total: 0 }); }
+            if (path.endsWith('/sessions/operator')) {
+                return fulfill({ activityId: 1, availableSessions: [] });
+            }
             if (path.endsWith('/sessions')) {
                 if (url.searchParams.get('pageSize') !== '1') counts.sessions++;
                 return fulfill({ activityId: 1, items: [], totalPages: 0, attendanceOpen });
