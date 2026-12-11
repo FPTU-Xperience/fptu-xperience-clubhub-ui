@@ -93,6 +93,9 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
     return (
         <WorkspaceSemesterProvider value={semesterSelection}>
             <div
+                data-help-workspace={observation ? undefined : routeClubCode}
+                data-help-club-id={observation ? undefined : result.clubId}
+                data-help-semester={observation ? undefined : semesterSelection.semester?.id}
                 className={`v2-production-workspace${activeSection && !relativePath ? ' v2-production-workspace--home' : ''}${reportDetailId || reportEditId ? ' v2-production-workspace--report' : ''}${activityDetailId ? ' v2-production-workspace--activity-detail' : ''}`}
             >
                 <WorkspaceLeftRail

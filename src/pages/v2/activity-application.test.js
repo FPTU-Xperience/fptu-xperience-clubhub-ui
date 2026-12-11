@@ -8,9 +8,45 @@ import {
     applicationPayload,
     applicationPermission,
     newApplication,
+    newActivityPlan,
+    prepareActivityPlan,
+    isAutomaticActivityPlan,
     validateApplication,
     applicationValidationIssue,
 } from './activity-application/activity-application-data.js';
+
+test('new automatic funded plan uses official effort tier, shared scale and derived caps', () => {
+    const fresh = newActivityPlan(7, 'FA26');
+    fresh.activityType = 'Academic';
+    fresh.scale = 'Campus';
+    fresh.policyVersion = 'aaaaaaaa-1111-2222-3333-444444444444';
+    fresh.fundingAttributes.tier = 'T2';
+    fresh.actions[0].expectedPeople = 50;
+    fresh.actions[1].expectedPeople = 5;
+    fresh.actions[2].expectedPeople = 1;
+    const prepared = prepareActivityPlan(fresh);
+    // 50 × 25 × 1.3 + 5 × 25 × 3 × 1.3 + 1 × 25 × 4 × 1.3
+    assert.equal(prepared.rawBudget, 2242.5);
+    assert.deepEqual(prepared.actions.map(action => action.basePoints), [25, 25, 25]);
+    assert.deepEqual(prepared.actions.map(action => action.maxAwardCount), [50, 5, 1]);
+    assert.deepEqual(prepared.fundingAttributes.pillarWeights, [{ pillar: 'Academic', weight: 1 }]);
+    assert.equal(isAutomaticActivityPlan(prepared), true);
+    assert.equal(isAutomaticActivityPlan({ ...prepared, rawBudget: 3000 }), false);
+    assert.equal(applicationPayload({ ...prepared, startTime: '2026-11-01T09:00', endTime: '2026-11-01T12:00' }).rawBudget, 2242.5);
+    assert.equal('rawBudget' in applicationPayload({ ...prepared, fundingEnabled: false, startTime: '2026-11-01T09:00', endTime: '2026-11-01T12:00' }), false);
+});
+
+test('partial drafts accept missing schedule and approval confirmation, but submission does not', () => {
+    const data = prepareActivityPlan({ ...newActivityPlan(7, 'FA26'), activityType: 'Academic', fundingEnabled: false });
+    assert.equal(applicationValidationIssue(data, 3, Date.now(), false, undefined, undefined, true), null);
+    assert.equal(applicationValidationIssue(data, 3, Date.now(), true).stage, 0);
+    const body = applicationPayload(data);
+    assert.equal(body.startTimeUtc, null);
+    assert.equal(body.endTimeUtc, null);
+    assert.equal(body.independentActionsConfirmed, false);
+    assert.equal('rawBudget' in body, false);
+    assert.equal(isAutomaticActivityPlan(data), true);
+});
 
 test('step navigation validates only preceding steps and submit finds the owning step', () => {
     const data = draft();
