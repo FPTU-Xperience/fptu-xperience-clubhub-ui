@@ -25,7 +25,7 @@ import CampusActivityOperations from '../../../../../components/v2/activity-deta
 import ActivityStaffingPanel from '../../../../../components/v2/activity-detail/ActivityStaffingPanel';
 import useActivityStaffing from '../../../../../components/v2/activity-detail/useActivityStaffing';
 import { hasRecruitmentPositions } from '../../../../../services/activity-staffing';
-import ActivityContest, { useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
+import ActivityContest, { ContestTimeline, useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
 import { saveDescriptionFiles, useDescriptionDraft } from '../../../../../components/v2/common/description-attachments';
 import RichDescriptionField from '../../../../../components/v2/common/RichDescriptionField';
 import { DiscoveryTagEditor } from '../../../../../components/v2/DiscoveryTagFields';
@@ -432,6 +432,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             onEdit={editorial.data?.canEdit ? () => setEditingContent(true) : undefined} />}
                         {tab === 'overview' && (canContent || contest.data?.enabled) && (
                             <section className="v2-activity-contest-overview" aria-label="Giải đấu">
+                                {contest.data?.enabled && <ContestTimeline activity={displayed} finalizedAt={contest.data.finalizedAt} />}
                                 <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId}
                                     contest={contest} settings={canContent} showPrizeEditor={false} />
                             </section>
