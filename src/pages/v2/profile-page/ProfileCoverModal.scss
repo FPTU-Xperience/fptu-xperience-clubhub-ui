@@ -37,6 +37,7 @@
     box-shadow: 0 8px 12px white;
 }
 .v2-cover-preview {
+    position: relative;
     border-radius: 12px;
     overflow: hidden;
     border: 2px dashed #94a3b8;
@@ -332,4 +333,26 @@
 .v2-cover-store-link {
     color: #c2410c;
     font-size: 12px;
+}
+.v2-cover-activity-badge-preview {
+    position: absolute;
+    height: auto;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.v2-cover-activity-badge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 12px;
+    border: 1px solid var(--theme-border);
+    border-radius: 10px;
+    background: var(--theme-surface-raised);
+
+    p { margin: 4px 0 0; }
+
+    .v2-cover-activity-badge-controls { flex: 1 0 100%; }
 }
