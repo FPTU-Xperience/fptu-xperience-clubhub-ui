@@ -284,7 +284,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
             />
         );
     if (!specialist) return (
-        <div className="v2-activity-management-page">
+        <div className="v2-activity-management-page" data-help-activity-tab={tab}>
             <Link className="v2-text-link" to={`${base}/activities${location.search}`}>← Danh sách hoạt động</Link>
             <PublicActivityProfile key={`${sessionKey}:${activity.id}`} activeTab={tab} onTabChange={setTab} refreshing={result.status === 'loading'} workspaceRead activity={activity} clubCode={workspace.clubCode} sessionKey={sessionKey} api={api} onChanged={result.retry} />
         </div>
@@ -330,7 +330,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     );
 
     return (
-        <div className="v2-activity-management-page">
+        <div className="v2-activity-management-page" data-help-activity-tab={tab}>
             <Link className="v2-text-link" to={`${base}/activities${location.search}`}>
                 ← Danh sách hoạt động
             </Link>
