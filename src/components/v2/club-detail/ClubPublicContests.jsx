@@ -27,7 +27,6 @@ export default function ClubPublicContests({ api, clubId, sessionKey }) {
     const identity = `${sessionKey}:${clubId}`;
     const [result, setResult] = useState(null);
     const [selection, setSelection] = useState(null);
-    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         if (!api || !Number(clubId)) return undefined;
@@ -39,17 +38,17 @@ export default function ClubPublicContests({ api, clubId, sessionKey }) {
                 .sort((left, right) => order.indexOf(left.status) - order.indexOf(right.status)
                     || (left.status === 'COMPLETED' ? Date.parse(right.endTime) - Date.parse(left.endTime)
                         : Date.parse(left.startTime) - Date.parse(right.startTime)));
-            setResult({ api, identity, attempt, items });
-        }).catch((error) => {
-            if (active) setResult({ api, identity, attempt, error: error.message || 'Không tải được danh sách giải đấu.' });
+            setResult({ api, identity, items });
+        }).catch(() => {
+            if (active) setResult({ api, identity, items: [] });
         });
         return () => { active = false; };
-    }, [api, clubId, identity, attempt]);
+    }, [api, clubId, identity]);
 
-    const current = result && result.api === api && result.identity === identity && result.attempt === attempt ? result : null;
+    const current = result && result.api === api && result.identity === identity ? result : null;
     const items = current?.items ?? [];
     const activity = (selection?.identity === identity && items.find((item) => item.id === selection.id)) || items[0];
-    if (!api || !Number(clubId)) return null;
+    if (!activity) return null;
 
     return (
         <section className="club-public-panel club-public-contests" aria-labelledby={heading}>
@@ -58,28 +57,21 @@ export default function ClubPublicContests({ api, clubId, sessionKey }) {
                     <span className="club-public-icon"><Trophy size={19} aria-hidden="true" /></span>
                     Giải đấu
                 </h2>
-                {activity && <Link className="club-public-contest-link" to={`/activities/${encodeURIComponent(activity.id)}?tab=contest`}>
+                <Link className="club-public-contest-link" to={`/activities/${encodeURIComponent(activity.id)}#activity-contest`}>
                     Xem giải đấu <ArrowUpRight size={15} aria-hidden="true" />
-                </Link>}
+                </Link>
             </div>
-            {!current && <p className="club-public-empty" role="status">Đang tải giải đấu…</p>}
-            {current?.error && <p className="club-public-empty" role="alert">
-                {current.error} <button type="button" className="v2-button" onClick={() => setAttempt((value) => value + 1)}>Thử lại</button>
-            </p>}
-            {current?.items?.length === 0 && <p className="club-public-empty">CLB chưa có giải đấu công khai.</p>}
-            {activity && (
-                <div className="club-public-contests-content">
-                    <div className="club-public-contest-selection">
-                        {items.length > 1 ? <label>Chọn giải đấu
-                            <select value={activity.id} onChange={(event) => setSelection({ identity, id: event.target.value })}>
-                                {items.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-                            </select>
-                        </label> : <h3>{activity.title}</h3>}
-                        <span className="club-public-status">{phase[activity.status]}</span>
-                    </div>
-                    <ClubContestRank key={activity.id} api={api} activityId={activity.id} identity={identity} />
+            <div className="club-public-contests-content">
+                <div className="club-public-contest-selection">
+                    {items.length > 1 ? <label>Chọn giải đấu
+                        <select value={activity.id} onChange={(event) => setSelection({ identity, id: event.target.value })}>
+                            {items.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                        </select>
+                    </label> : <h3>{activity.title}</h3>}
+                    <span className="club-public-status">{phase[activity.status]}</span>
                 </div>
-            )}
+                <ClubContestRank key={activity.id} api={api} activityId={activity.id} identity={identity} />
+            </div>
         </section>
     );
 }

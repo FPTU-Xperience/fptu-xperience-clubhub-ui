@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react';
 import ActivityRewardSettings from '../../../../../components/v2/activity-detail/ActivityRewardSettings';
-import ActivityContest, { useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
-
-function ClubContestSettings({ api, activity, sessionKey, onContestChanged }) {
-    const contest = useActivityContest(api, activity.id, sessionKey);
-    return <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId}
-        contest={contest} settings showPrizeEditor={false} onChanged={onContestChanged} />;
-}
-
-export default function ClubPageActivitySettings({ api, clubId, sessionKey, certificates, contestMode = false, onContestChanged }) {
+export default function ClubPageActivitySettings({ api, clubId, sessionKey, certificates }) {
     const [result, setResult] = useState(null);
     const [selectedId, setSelectedId] = useState('');
     const [attempt, setAttempt] = useState(0);
@@ -27,7 +19,7 @@ export default function ClubPageActivitySettings({ api, clubId, sessionKey, cert
     const activities = result?.activities ?? [];
     const selected = activities.find((item) => String(item.id) === selectedId);
     return (
-        <section className="club-public-panel club-page-rewards" aria-label={contestMode ? "Giải đấu của hoạt động" : "Phần thưởng hoạt động"}>
+        <section className="club-public-panel club-page-rewards" aria-label="Phần thưởng hoạt động">
             {!result ? <p role="status">Đang tải hoạt động…</p> : result.error ? (
                 <p role="alert">{result.error}{' '}
                     <button type="button" className="v2-button" onClick={() => { setResult(null); setAttempt((value) => value + 1); }}>
@@ -42,8 +34,8 @@ export default function ClubPageActivitySettings({ api, clubId, sessionKey, cert
                     </select>
                 </label>
             ) : <p className="club-public-empty">CLB chưa có hoạt động.</p>}
-            {selected && (contestMode ? <ClubContestSettings key={selected.id} api={api} activity={selected} sessionKey={sessionKey} onContestChanged={onContestChanged} />
-                : <ActivityRewardSettings key={selected.id} api={api} activity={selected} sessionKey={sessionKey} certificates={certificates} />)}
+            {selected && <ActivityRewardSettings key={selected.id} api={api} activity={selected} sessionKey={sessionKey}
+                certificates={certificates} />}
         </section>
     );
 }

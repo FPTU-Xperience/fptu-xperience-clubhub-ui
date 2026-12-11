@@ -25,7 +25,7 @@ import CampusActivityOperations from '../../../../../components/v2/activity-deta
 import ActivityStaffingPanel from '../../../../../components/v2/activity-detail/ActivityStaffingPanel';
 import useActivityStaffing from '../../../../../components/v2/activity-detail/useActivityStaffing';
 import { hasRecruitmentPositions } from '../../../../../services/activity-staffing';
-import ActivityContest, { useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
+import ActivityContest, { ContestTimeline, useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
 import { saveDescriptionFiles, useDescriptionDraft } from '../../../../../components/v2/common/description-attachments';
 import RichDescriptionField from '../../../../../components/v2/common/RichDescriptionField';
 import { DiscoveryTagEditor } from '../../../../../components/v2/DiscoveryTagFields';
@@ -41,7 +41,6 @@ const tabs = [
     ['attendance', 'Điểm danh'],
     ['rewards', 'Phần thưởng'],
     ['recap', 'Recap'],
-    ['contest', 'Giải đấu'],
 ];
 const localDateTime = (value) => {
     const date = new Date(value || '');
@@ -359,7 +358,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         preview={Boolean(coverUrl || coreDraft)}
                         tabs={tabs.filter(([key]) =>
                             (key !== 'attendance' || manager) && (key !== 'recap' || activity.status === 'COMPLETED') &&
-                            (key !== 'contest' || canContent || contest.data?.enabled) && (key !== 'recruitment' || showRecruitment) && (key !== 'rewards' || canContent)
+                            (key !== 'recruitment' || showRecruitment) && (key !== 'rewards' || canContent)
                         )}
                         tab={tab}
                         onTabChange={(next) => {
@@ -431,8 +430,13 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             ? { ...editorial, descriptionFiles: [...descriptionDraft.pending, ...editorial.descriptionFiles] } : editorial}
                             tagEditor={tagEditor}
                             onEdit={editorial.data?.canEdit ? () => setEditingContent(true) : undefined} />}
-                        {tab === 'contest' && (canContent || contest.data?.enabled) && <ActivityContest api={api}
-                            activityId={activity.id} clubId={activity.clubId} contest={contest} settings={canContent} showPrizeEditor={false} />}
+                        {tab === 'overview' && (canContent || contest.data?.enabled) && (
+                            <section className="v2-activity-contest-overview" aria-label="Giải đấu">
+                                {contest.data?.enabled && <ContestTimeline activity={displayed} finalizedAt={contest.data.finalizedAt} />}
+                                <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId}
+                                    contest={contest} settings={canContent} showPrizeEditor={false} />
+                            </section>
+                        )}
                         {tab === 'rewards' && canContent && <ActivityRewardSettings key={activity.id} api={api}
                             activity={activity} sessionKey={sessionKey} contest={contest} certificates={manager} />}
                         {tab === 'recap' && (

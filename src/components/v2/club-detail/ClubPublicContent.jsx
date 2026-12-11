@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import {
     ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Gift, Globe, LayoutGrid, Mail, MapPin,
-    MessageCircle, Phone, ShieldCheck, Trophy, UserPlus, Users,
+    MessageCircle, Phone, ShieldCheck, UserPlus, Users,
 } from 'lucide-react';
 import { DiscoveryTagSection } from '../DiscoveryTagFields';
 import { campusLabel } from '../../../pages/v2/profile-options';
@@ -194,25 +194,13 @@ function PlansPanel({ club }) {
     );
 }
 
-function Overview({ club, activities, select, editorial, tagEditor }) {
-    const hasPlans = Boolean(club.majorEvents?.trim());
+function Overview({ club, select, editorial, tagEditor }) {
     return (
         <div className="club-public-stack club-public-overview">
             <div className="club-public-overview-lead">
                 <AboutPanel club={club} overview onOpen={() => select('about')} editorial={editorial} tagEditor={tagEditor} />
                 <SchedulePanel club={club} onOpen={() => select('activities')} />
             </div>
-            {(activities || hasPlans) && (
-                <div className="club-public-summary-grid">
-                    {activities && (
-                        <Panel title="Hoạt động nổi bật" icon={CalendarDays}>
-                            <ClubPublicActivities result={activities} clubId={club.id} compact />
-                            <DetailButton onClick={() => select('activities')}>Xem lịch và hoạt động</DetailButton>
-                        </Panel>
-                    )}
-                    {hasPlans && <PlansPanel club={club} />}
-                </div>
-            )}
             <div className="club-public-summary-grid">
                 <Panel title="Tham gia CLB" icon={UserPlus}>
                     <RecruitmentStatus club={club} />
@@ -232,7 +220,7 @@ function Overview({ club, activities, select, editorial, tagEditor }) {
     );
 }
 
-export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, rewardPanel, contestPanel, tagEditor, contestRevision = 0 }) {
+export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, rewardPanel, tagEditor }) {
     const uid = useId();
     const [previewTab, setPreviewTab] = useState('overview');
     const [editing, setEditing] = useState(false);
@@ -243,7 +231,6 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
     const editAdditional = editable && editorial.data?.canEdit && editorial.data.body ? () => setEditing(true) : undefined;
     const tabItems = [
         ...TABS,
-        ...(contestPanel ? [{ id: 'contest', label: 'Giải đấu', icon: Trophy }] : []),
         ...(rewardPanel ? [{ id: 'rewards', label: 'Phần thưởng', icon: Gift }] : []),
     ];
     const active = tabItems.find(({ id }) => id === (selectedTab ?? previewTab))?.id ?? 'overview';
@@ -267,7 +254,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
     };
 
     const panels = {
-        overview: <Overview club={club} activities={activities} select={focusTab} editorial={editorial} tagEditor={tagEditor} />,
+        overview: <Overview club={club} select={focusTab} editorial={editorial} tagEditor={tagEditor} />,
         about: (
             <div className="club-public-columns">
                 <AboutPanel club={club} editorial={editorial}
@@ -288,7 +275,6 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
                 <SchedulePanel club={club} />
             </div>
         ),
-        contest: contestPanel,
         rewards: rewardPanel,
         membership: <MembershipPanel club={club} action={membershipAction} />,
         rules: (
@@ -305,7 +291,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
 
     return (
         <div className="club-public-content">
-            <ClubPublicContests key={`${sessionKey}:${club.id}:${contestRevision}`} api={api} clubId={club.id} sessionKey={sessionKey} />
+            <ClubPublicContests key={`${sessionKey}:${club.id}`} api={api} clubId={club.id} sessionKey={sessionKey} />
             <DetailTabBar listRef={exposureRef} role="tablist" aria-label="Nội dung trang CLB">
                 {tabItems.map(({ id, label, icon: Icon }) => (
                     <button

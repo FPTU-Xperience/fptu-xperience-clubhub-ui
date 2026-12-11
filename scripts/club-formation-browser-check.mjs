@@ -143,10 +143,8 @@ try {
                 }
                 if (path === '/api/clubs/emergency-nominations/me') return send({ items: [], total: 0 });
                 if (path === '/api/clubs/1') return send(club);
-                if (path === '/api/v2/activities/contests') {
-                    const query = new URL(req.url()).searchParams;
-                    assert.equal(query.get('clubId'), '1');
-                    assert.equal(query.get('page'), '1');
+                if (path === '/api/v2/activities/feed' || path === '/api/v2/activities/contests') {
+                    assert.equal(new URL(req.url()).searchParams.get('clubId'), '1');
                     return send({ items: [], page: 1, totalPages: 0, scopeVersion: 'formation-fixture' });
                 }
                 if (path === '/api/activities/editorial/club/1') return send({ body: null, version: null, files: [], canEdit: true });
