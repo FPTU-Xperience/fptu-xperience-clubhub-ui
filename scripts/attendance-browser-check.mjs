@@ -285,9 +285,17 @@ try {
             timeout: 120000,
         });
         await page.getByRole('button', { name: 'Tạo phiên điểm danh', exact: true }).click();
+        assert.equal(
+            await page.getByLabel('Bắt đầu sự kiện', { exact: true }).inputValue(),
+            '2026-11-01T07:00',
+        );
+        assert.equal(
+            await page.getByLabel('Kết thúc sự kiện', { exact: true }).inputValue(),
+            '2026-12-01T07:00',
+        );
+        assert.equal(await page.getByLabel('Bắt đầu sự kiện', { exact: true }).isEditable(), false);
+        assert.equal(await page.getByLabel('Kết thúc sự kiện', { exact: true }).isEditable(), false);
         for (const [label, value] of [
-            ['Bắt đầu phiên', '2026-11-15T14:00'],
-            ['Kết thúc phiên', '2026-11-15T16:00'],
             ['Mở điểm danh', '2026-11-15T14:00'],
             ['Đóng điểm danh', '2026-11-15T14:30'],
         ])
