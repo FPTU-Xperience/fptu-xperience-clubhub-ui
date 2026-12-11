@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import {
-    ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Gift, Globe, LayoutGrid, Mail, MapPin,
+    ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Globe, LayoutGrid, Mail, MapPin,
     MessageCircle, Phone, ShieldCheck, UserPlus, Users,
 } from 'lucide-react';
 import { DiscoveryTagSection } from '../DiscoveryTagFields';
@@ -10,14 +10,14 @@ import DetailTabBar from '../common/DetailTabBar';
 import { EditorialBody, EditorialEditor, useEditorialContent } from '../common/EditorialContent';
 import ClubPublicActivities from './ClubPublicActivities';
 import ClubPublicContests from './ClubPublicContests';
+import { readClubRuleItems } from './club-rule-items';
 import './ClubPublicContent.scss';
 
 const TABS = [
     { id: 'overview', label: 'Tổng quan', icon: LayoutGrid },
     { id: 'about', label: 'Giới thiệu', icon: BookOpen },
     { id: 'activities', label: 'Hoạt động', icon: CalendarDays },
-    { id: 'membership', label: 'Tham gia CLB', icon: UserPlus },
-    { id: 'rules', label: 'Nội quy', icon: ShieldCheck },
+    { id: 'membership', label: 'Điều kiện và nội quy', icon: UserPlus },
     { id: 'contact', label: 'Liên hệ', icon: Mail },
 ];
 
@@ -26,10 +26,23 @@ const missingRequirements = 'CLB chưa công bố điều kiện tuyển thành 
 const missingDescription = 'CLB chưa cập nhật phần giới thiệu.';
 
 export function ClubRulesContent({ rules }) {
-    return rules?.trim() ? (
-        <div className="club-public-prose">{rules}</div>
-    ) : (
-        <p className="club-public-empty">{missingRules} Bạn có thể hỏi ban chủ nhiệm trước khi nộp hồ sơ.</p>
+    return <ClubTextItems value={rules} empty={missingRules + ' Bạn có thể hỏi ban chủ nhiệm trước khi nộp hồ sơ.'} />;
+}
+
+function ClubTextItems({ value, empty }) {
+    const items = readClubRuleItems(value);
+    if (!items.length) {
+        return <p className="club-public-empty">{empty}</p>;
+    }
+    return (
+        <div className="club-public-rule-items">
+            {items.map(({ title, description }, index) => (
+                <div key={index} className="club-public-rule-item">
+                    {title && <h3>{title}</h3>}
+                    {description && <div className="club-public-prose">{description}</div>}
+                </div>
+            ))}
+        </div>
     );
 }
 
@@ -62,17 +75,10 @@ function DetailButton({ children, onClick }) {
     );
 }
 
-function excerpt(value) {
-    const text = value?.trim().replace(/\s+/g, ' ');
-    if (!text || text.length <= 150) return text;
-    const boundary = text.lastIndexOf(' ', 150);
-    return `${text.slice(0, boundary > 110 ? boundary : 150)}…`;
-}
-
 function AboutPanel({ club, overview, onOpen, editorial, onEditDescription, onEditAdditional, tagEditor }) {
     return (
         <Panel title="Giới thiệu CLB" icon={BookOpen} className={overview ? 'club-public-intro' : ''}>
-            <EditorialBody editorial={editorial} fallback={club.description?.trim() || missingDescription} fallbackClass="club-public-prose" />
+            <EditorialBody editorial={editorial} fallback={club.description?.trim() || missingDescription} fallbackClass="club-public-prose" blockImages />
             {onEditDescription && <DetailButton onClick={onEditDescription}>Chỉnh sửa giới thiệu</DetailButton>}
             {onEditAdditional && <DetailButton onClick={onEditAdditional}>Chỉnh sửa nội dung bổ sung</DetailButton>}
             <DiscoveryTagSection tags={club.discoveryTags} editor={tagEditor} />
@@ -89,13 +95,13 @@ function AboutPanel({ club, overview, onOpen, editorial, onEditDescription, onEd
     );
 }
 
-function SchedulePanel({ club, onOpen }) {
+function SchedulePanel({ club, onEdit }) {
     const schedule = club.schedule;
     const days = STUDY_DAYS.filter((_, index) => schedule?.weekdays.includes(index + 1));
     const hasSchedule = days.length > 0 && schedule.startTime && schedule.endTime;
 
     return (
-        <Panel title="Lịch sinh hoạt" icon={CalendarDays}>
+        <Panel title="Lịch sinh hoạt" icon={CalendarDays} className="club-public-schedule-panel">
             <dl className="club-public-facts">
                 <Fact icon={Clock3} label={hasSchedule && schedule.repeatWeekly ? 'Hằng tuần' : 'Thời gian'}>
                     {hasSchedule ? (
@@ -109,7 +115,7 @@ function SchedulePanel({ club, onOpen }) {
                 {hasSchedule && schedule.semesterId && <Fact icon={BookOpen} label="Học kỳ">{schedule.semesterId}</Fact>}
                 <Fact icon={MapPin} label="Địa điểm sinh hoạt">{club.locationLabel?.trim() || 'Đang cập nhật'}</Fact>
             </dl>
-            {onOpen && <DetailButton onClick={onOpen}>Xem hoạt động</DetailButton>}
+            {onEdit && <DetailButton onClick={onEdit}>Chỉnh sửa lịch sinh hoạt</DetailButton>}
         </Panel>
     );
 }
@@ -161,57 +167,48 @@ function ContactPanel({ club, onOpen }) {
     );
 }
 
-function RecruitmentStatus({ club }) {
+export function RecruitmentStatus({ club }) {
     const label = club.isRecruiting ? 'Đang tuyển thành viên'
         : club.hasRecruitmentStatus ? 'Chưa mở tuyển' : 'Chưa công bố đợt tuyển';
     return <span className={`club-public-status${club.isRecruiting ? ' is-open' : ''}`}>{label}</span>;
 }
 
-function MembershipPanel({ club, action }) {
+function MembershipPanels({ club, action, onEditMembership }) {
     return (
-        <div className="club-public-columns">
-            <Panel title="Điều kiện và cách tham gia" icon={UserPlus}>
-                <RecruitmentStatus club={club} />
-                <p className="club-public-prose">{club.membershipRequirements?.trim() || missingRequirements}</p>
+        <div className="club-public-membership-columns">
+            <Panel title="Điều kiện tham gia" icon={UserPlus}>
+                {onEditMembership && <DetailButton onClick={onEditMembership}>Chỉnh sửa điều kiện</DetailButton>}
+                <ClubTextItems value={club.membershipRequirements} empty={missingRequirements} />
                 {action && <div className="club-public-membership-action">{action}</div>}
             </Panel>
-            <Panel title="Chuẩn bị hồ sơ" icon={BookOpen}>
-                <ol className="club-public-steps">
-                    <li><strong>Cập nhật hồ sơ cá nhân</strong><p>Kiểm tra ngày sinh và số điện thoại để ClubHub điền vào đơn.</p></li>
-                    <li><strong>Điền đơn gia nhập</strong><p>Nêu lý do muốn tham gia, đọc nội quy và xác nhận cam kết với CLB.</p></li>
-                    <li><strong>Theo dõi phản hồi</strong><p>Sau khi gửi, xem trạng thái hồ sơ trong mục Đơn của tôi.</p></li>
-                </ol>
+            <Panel title="Nội quy câu lạc bộ" icon={ShieldCheck} className="club-public-rules-panel">
+                {onEditMembership && <DetailButton onClick={onEditMembership}>Chỉnh sửa nội quy</DetailButton>}
+                <ClubRulesContent rules={club.rules} />
             </Panel>
         </div>
     );
 }
 
-function PlansPanel({ club }) {
+function ApplicationSteps() {
     return (
-        <Panel title="Sự kiện và chương trình dự kiến" icon={CalendarDays}>
-            <p className="club-public-prose">{club.majorEvents?.trim() || 'CLB chưa công bố kế hoạch sự kiện.'}</p>
+        <Panel title="Chuẩn bị hồ sơ" icon={BookOpen}>
+            <ol className="club-public-steps" role="list">
+                <li><strong>Cập nhật hồ sơ cá nhân</strong><p>Kiểm tra ngày sinh và số điện thoại để ClubHub điền vào đơn.</p></li>
+                <li><strong>Điền đơn gia nhập</strong><p>Nêu lý do muốn tham gia, đọc nội quy và xác nhận cam kết với CLB.</p></li>
+                <li><strong>Theo dõi phản hồi</strong><p>Sau khi gửi, xem trạng thái hồ sơ trong mục Đơn của tôi.</p></li>
+            </ol>
         </Panel>
     );
 }
 
-function Overview({ club, select, editorial, tagEditor }) {
+function Overview({ club, select, editorial, onEditSchedule, membershipPanels, tagEditor }) {
     return (
         <div className="club-public-stack club-public-overview">
             <div className="club-public-overview-lead">
                 <AboutPanel club={club} overview onOpen={() => select('about')} editorial={editorial} tagEditor={tagEditor} />
-                <SchedulePanel club={club} onOpen={() => select('activities')} />
+                <SchedulePanel club={club} onEdit={onEditSchedule} />
             </div>
-            <div className="club-public-summary-grid">
-                <Panel title="Tham gia CLB" icon={UserPlus}>
-                    <RecruitmentStatus club={club} />
-                    <p className="club-public-prose">{excerpt(club.membershipRequirements) || missingRequirements}</p>
-                    <DetailButton onClick={() => select('membership')}>Xem cách tham gia</DetailButton>
-                </Panel>
-                <Panel title="Nội quy CLB" icon={ShieldCheck}>
-                    <p className="club-public-prose">{excerpt(club.rules) || missingRules}</p>
-                    <DetailButton onClick={() => select('rules')}>Xem nội quy</DetailButton>
-                </Panel>
-            </div>
+            {membershipPanels}
             <div className="club-public-summary-grid">
                 <LeadersPanel leaders={club.publicLeaders} />
                 <ContactPanel club={club} onOpen={() => select('contact')} />
@@ -220,7 +217,7 @@ function Overview({ club, select, editorial, tagEditor }) {
     );
 }
 
-export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, rewardPanel, tagEditor }) {
+export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, onEditMembership, onEditSchedule, tagEditor }) {
     const uid = useId();
     const [previewTab, setPreviewTab] = useState('overview');
     const [editing, setEditing] = useState(false);
@@ -229,11 +226,8 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
     const editorial = pendingDescriptionFiles?.length ? { ...source,
         descriptionFiles: [...pendingDescriptionFiles, ...source.descriptionFiles] } : source;
     const editAdditional = editable && editorial.data?.canEdit && editorial.data.body ? () => setEditing(true) : undefined;
-    const tabItems = [
-        ...TABS,
-        ...(rewardPanel ? [{ id: 'rewards', label: 'Phần thưởng', icon: Gift }] : []),
-    ];
-    const active = tabItems.find(({ id }) => id === (selectedTab ?? previewTab))?.id ?? 'overview';
+    const requestedTab = selectedTab ?? previewTab;
+    const active = requestedTab === 'rules' ? 'membership' : TABS.find(({ id }) => id === requestedTab)?.id ?? 'overview';
     const tabs = useRef({});
     const select = onTabChange ?? setPreviewTab;
     const focusTab = (tab) => {
@@ -241,20 +235,23 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
         select(tab);
     };
     const handleTabKey = (event) => {
-        const index = tabItems.findIndex(({ id }) => id === active);
+        const index = TABS.findIndex(({ id }) => id === active);
         const destination = {
-            ArrowLeft: (index + tabItems.length - 1) % tabItems.length,
-            ArrowRight: (index + 1) % tabItems.length,
+            ArrowLeft: (index + TABS.length - 1) % TABS.length,
+            ArrowRight: (index + 1) % TABS.length,
             Home: 0,
-            End: tabItems.length - 1,
+            End: TABS.length - 1,
         }[event.key];
         if (destination === undefined) return;
         event.preventDefault();
-        focusTab(tabItems[destination].id);
+        focusTab(TABS[destination].id);
     };
 
+    const membershipPanels = <MembershipPanels club={club} action={membershipAction}
+        onEditMembership={editable ? onEditMembership : undefined} />;
     const panels = {
-        overview: <Overview club={club} select={focusTab} editorial={editorial} tagEditor={tagEditor} />,
+        overview: <Overview club={club} select={focusTab} editorial={editorial}
+            onEditSchedule={editable ? onEditSchedule : undefined} membershipPanels={membershipPanels} tagEditor={tagEditor} />,
         about: (
             <div className="club-public-columns">
                 <AboutPanel club={club} editorial={editorial}
@@ -264,23 +261,19 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
         ),
         activities: (
             <div className="club-public-columns">
-                <div className="club-public-stack">
-                    {activities && (
-                        <Panel title="Hoạt động công khai" icon={CalendarDays}>
-                            <ClubPublicActivities result={activities} clubId={club.id} />
-                        </Panel>
-                    )}
-                    <PlansPanel club={club} />
-                </div>
-                <SchedulePanel club={club} />
+                {activities && (
+                    <Panel title="Hoạt động công khai" icon={CalendarDays}>
+                        <ClubPublicActivities result={activities} clubId={club.id} />
+                    </Panel>
+                )}
+                <SchedulePanel club={club} onEdit={editable ? onEditSchedule : undefined} />
             </div>
         ),
-        rewards: rewardPanel,
-        membership: <MembershipPanel club={club} action={membershipAction} />,
-        rules: (
-            <Panel title="Nội quy câu lạc bộ" icon={ShieldCheck} className="club-public-reading">
-                <ClubRulesContent rules={club.rules} />
-            </Panel>
+        membership: (
+            <div className="club-public-stack">
+                {membershipPanels}
+                <ApplicationSteps />
+            </div>
         ),
         contact: (
             <div className="club-public-reading">
@@ -293,7 +286,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
         <div className="club-public-content">
             <ClubPublicContests key={`${sessionKey}:${club.id}`} api={api} clubId={club.id} sessionKey={sessionKey} />
             <DetailTabBar listRef={exposureRef} role="tablist" aria-label="Nội dung trang CLB">
-                {tabItems.map(({ id, label, icon: Icon }) => (
+                {TABS.map(({ id, label, icon: Icon }) => (
                     <button
                         key={id}
                         ref={(element) => { tabs.current[id] = element; }}
@@ -310,7 +303,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
                     </button>
                 ))}
             </DetailTabBar>
-            {tabItems.map(({ id }) => (
+            {TABS.map(({ id }) => (
                 <div key={id} id={`${uid}-panel-${id}`} role="tabpanel" aria-labelledby={`${uid}-tab-${id}`}
                     tabIndex={active === id ? 0 : -1} hidden={active !== id}>
                     {active === id && panels[id]}

@@ -170,27 +170,27 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                                 base={base}
                             />
                         ) : activeSection && !relativePath ? (
+                            <WorkspaceHome
+                                workspace={result.workspace}
+                                manager={manager}
+                                base={base}
+                                viewer={viewer}
+                                dashboard={dashboard}
+                                observation={observation}
+                            />
+                        ) : (
                             <>
-                                <WorkspaceHome
-                                    workspace={result.workspace}
+                                <WorkspaceTabView
+                                    label={sectionLabel}
                                     manager={manager}
-                                    base={base}
-                                    viewer={viewer}
+                                    readOnly={observation}
                                     dashboard={dashboard}
-                                    observation={observation}
+                                    workspace={result.workspace}
                                 />
-                                {!observation && access?.isManager === true && (
+                                {activeSection && relativePath === 'members' && !observation && access?.isManager === true && (
                                     <ClubDisbandRequest key={`${sessionKey}:${result.clubId}`} api={api} clubId={result.clubId} />
                                 )}
                             </>
-                        ) : (
-                            <WorkspaceTabView
-                                label={sectionLabel}
-                                manager={manager}
-                                readOnly={observation}
-                                dashboard={dashboard}
-                                workspace={result.workspace}
-                            />
                         )}
                     </div>
                 </main>

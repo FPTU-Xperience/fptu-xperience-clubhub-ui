@@ -12,7 +12,7 @@ import ReportTemplateModal from '../../report-detail-page/ReportTemplateModal';
 import { reportTemplateLabel } from '../../report-detail-page/report-templates';
 import { reportDate } from '../../report-detail-page/report-detail-data';
 import { formatReportType } from '../../../../locales/vi';
-import ClubExperiencePanel from './ClubExperiencePanel';
+import ClubXpTotal from './ClubXpTotal';
 import './ReportsTab.scss';
 
 const statusLabels = {
@@ -62,6 +62,7 @@ export default function ReportsTab({ workspace, readOnly = false }) {
     const canCreate =
         clubCapability(access, 'club.reports.draft.write') || clubCapability(access, 'club.finance.draft.write');
     const { semester } = useWorkspaceSemester();
+    const semesterCode = semester?.code || semester?.semesterId;
     const canCreateInSemester = canCreate && !readOnly && semester?.editable !== false;
     const leadership = clubLeadership(access);
     const basePath = location.pathname.replace(/\/$/, '');
@@ -119,7 +120,7 @@ export default function ReportsTab({ workspace, readOnly = false }) {
                             </Link>
                         </aside>
                     )}
-                    <div className={`v2-workspace-reports-content${leadership ? ' has-overview' : ''}`}>
+                    <div className={`v2-workspace-reports-content${leadership && semesterCode ? ' has-overview' : ''}`}>
                         <section className="v2-workspace-report-panel" aria-labelledby="workspace-report-list">
                             <header className="v2-workspace-report-panel-header">
                                 <h2 id="workspace-report-list">
@@ -186,14 +187,7 @@ export default function ReportsTab({ workspace, readOnly = false }) {
                                 </nav>
                             )}
                         </section>
-                        {leadership && (
-                            <ClubExperiencePanel
-                                key={`${clubId}:${semester?.id}`}
-                                clubId={clubId}
-                                semester={semester}
-                                readOnly={readOnly || semester?.editable === false}
-                            />
-                        )}
+                        {leadership && semesterCode && <ClubXpTotal clubId={clubId} semesterCode={semesterCode} />}
                     </div>
                     {choosingTemplate && canCreateInSemester && (
                         <ReportTemplateModal

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { MapPin, Users } from 'lucide-react';
 import { campusLabel } from '../../../pages/v2/profile-options';
 import { Pill } from '../DiscoveryLayout';
+import { RecruitmentStatus } from './ClubPublicContent';
 import './ClubProfileHeader.scss';
 
 export default function ClubProfileHeader({ club: input, children }) {
@@ -39,13 +40,9 @@ export default function ClubProfileHeader({ club: input, children }) {
                 <div className="v2-club-profile-name">
                     <div className="v2-club-profile-labels">
                         <Pill>{club.category || 'Chưa phân loại'}</Pill>
-                        <Pill tone={club.isRecruiting ? 'orange' : ''}>
-                            {club.hasRecruitmentStatus
-                                ? club.isRecruiting
-                                    ? 'Đang tuyển thành viên'
-                                    : 'Chưa mở tuyển'
-                                : 'Trạng thái tuyển đang cập nhật'}
-                        </Pill>
+                        {club.isRecruiting
+                            ? <RecruitmentStatus club={club} />
+                            : <Pill>{club.hasRecruitmentStatus ? 'Chưa mở tuyển' : 'Trạng thái tuyển đang cập nhật'}</Pill>}
                     </div>
                     <h1>{club.fullName || club.name}</h1>
                     {club.tagline && <p>{club.tagline}</p>}

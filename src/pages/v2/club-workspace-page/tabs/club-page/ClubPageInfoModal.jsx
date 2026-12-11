@@ -5,10 +5,16 @@ import { Eye } from 'lucide-react';
 import V2Modal from '../../../../../components/v2/common/modal/V2Modal';
 import { CLUB_PAGE_FIELDS as fields, CLUB_PAGE_TABS as tabs } from './club-page-fields';
 import ClubScheduleEditor from './ClubScheduleEditor';
+import ClubTextItemsEditor from './ClubTextItemsEditor';
 import { useWorkspaceSemester } from '../../WorkspaceSemesterContext';
 import { persistedClubScheduleLabel } from './club-schedule-data';
 
-export default function ClubPageInfoModal({ club: sourceClub, saving, error, onClose, onPreview, api, descriptionDraft, editorial }) {
+const itemEditorLabels = {
+    membershipRequirements: { itemLabel: 'Điều kiện', contentLabel: 'Nội dung điều kiện', addLabel: 'Thêm điều kiện' },
+    rules: { itemLabel: 'Điều', contentLabel: 'Nội dung nội quy', addLabel: 'Thêm điều nội quy' },
+};
+
+export default function ClubPageInfoModal({ club: sourceClub, saving, error, onClose, onPreview, api, descriptionDraft, editorial, initialTab = 'description' }) {
     const { semester } = useWorkspaceSemester();
     const club = {
         ...sourceClub,
@@ -36,7 +42,7 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
     const [draft, setDraft] = useState(() =>
         Object.fromEntries(fields.map(({ name }) => [name, String(club[name] ?? '')])),
     );
-    const [activeTab, setActiveTab] = useState('description');
+    const [activeTab, setActiveTab] = useState(initialTab);
     const [validation, setValidation] = useState('');
     const controls = useRef({});
     const tabButtons = useRef({});
@@ -63,7 +69,15 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
             revealInvalid('description');
             return;
         }
-        const invalid = fields.find(({ name }) => name !== 'description' && !controls.current[name]?.checkValidity());
+        const oversized = fields.find(({ name, maxLength }) =>
+            Object.hasOwn(itemEditorLabels, name) && values[name].length > maxLength);
+        if (oversized) {
+            setValidation(oversized.label + ' vượt quá ' + oversized.maxLength.toLocaleString('vi-VN') + ' ký tự.');
+            revealInvalid(oversized.name);
+            return;
+        }
+        const invalid = fields.find(({ name }) => name !== 'description' && !Object.hasOwn(itemEditorLabels, name)
+            && !controls.current[name]?.checkValidity());
         if (invalid) {
             revealInvalid(invalid.name);
             return;
@@ -139,6 +153,14 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
                                                     }} />
                                             </div>
                                         );
+                                        if (Object.hasOwn(itemEditorLabels, name)) return (
+                                            <ClubTextItemsEditor key={name} label={label} {...itemEditorLabels[name]}
+                                                value={draft[name]} disabled={saving} maxLength={constraints.maxLength}
+                                                onChange={(value) => {
+                                                    setDraft((current) => ({ ...current, [name]: value }));
+                                                    setValidation('');
+                                                }} />
+                                        );
                                         if (name === 'scheduleLabel')
                                             return (
                                                 <div className="is-wide" key={name}>
@@ -189,13 +211,7 @@ export default function ClubPageInfoModal({ club: sourceClub, saving, error, onC
                                                 ) : multiline ? (
                                                     <textarea
                                                         {...props}
-                                                        rows={
-                                                            name === 'rules'
-                                                                ? 12
-                                                                : name === 'membershipRequirements'
-                                                                  ? 6
-                                                                  : 3
-                                                        }
+                                                        rows={3}
                                                     />
                                                 ) : (
                                                     <input {...props} />

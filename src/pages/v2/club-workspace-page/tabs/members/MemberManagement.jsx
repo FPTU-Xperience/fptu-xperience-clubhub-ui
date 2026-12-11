@@ -44,12 +44,15 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
     const [loadError, setLoadError] = useState('');
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [confirmedRecruiting, setConfirmedRecruiting] = useState(null);
+    const [recruitmentToast, setRecruitmentToast] = useState(null);
     const [busy, setBusy] = useState(false);
     const [dialog, setDialog] = useState(null);
     const [inviteOpen, setInviteOpen] = useState(false);
     const [note, setNote] = useState('');
     const alive = useRef(true);
     const lock = useRef(false);
+    const recruitmentLock = useRef(false);
     const detailVersion = useRef(0);
     useEffect(() => {
         alive.current = true;
@@ -58,6 +61,11 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
             detailVersion.current++;
         };
     }, []);
+    useEffect(() => {
+        if (!recruitmentToast || recruitmentToast.status === 'pending') return;
+        const timer = setTimeout(() => setRecruitmentToast(null), 4000);
+        return () => clearTimeout(timer);
+    }, [recruitmentToast]);
     useEffect(() => {
         let active = true;
         setLoading(true);
@@ -170,7 +178,27 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
             );
         }
     };
-    const isRecruiting = dashboard.data?.isRecruiting;
+    const isRecruiting = confirmedRecruiting ?? dashboard.data?.isRecruiting;
+    const updatingRecruitment = recruitmentToast?.status === 'pending';
+    const displayedRecruiting = updatingRecruitment ? recruitmentToast.target : isRecruiting;
+    const toggleRecruitment = async () => {
+        if (!canSetRecruitment || readOnly || recruitmentLock.current || lock.current || typeof isRecruiting !== 'boolean') return;
+        const target = !isRecruiting;
+        recruitmentLock.current = true;
+        setRecruitmentToast({ status: 'pending', target, message: 'Đang thay đổi trạng thái tuyển thành viên…' });
+        try {
+            const saved = await api.setClubRecruiting(clubId, target);
+            if (!alive.current) return;
+            if (String(saved?.id) !== String(clubId) || saved.isRecruiting !== target)
+                throw new Error('Máy chủ chưa xác nhận trạng thái tuyển thành viên.');
+            setConfirmedRecruiting(saved.isRecruiting);
+            setRecruitmentToast({ status: 'success', message: target ? 'Đã bật tuyển thành viên.' : 'Đã tắt tuyển thành viên.' });
+        } catch (issue) {
+            if (alive.current) setRecruitmentToast({ status: 'error', message: issue?.message || 'Không thể thay đổi trạng thái tuyển thành viên.' });
+        } finally {
+            recruitmentLock.current = false;
+        }
+    };
     const pending = applications?.filter((member) => String(member.status).toUpperCase() === 'PENDING');
     const memberRows = rows(members).map((member) => projectOwnMemberProfile(member, user, ownProfile.data));
     const titles = {
@@ -211,16 +239,19 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                             <strong>Tuyển thành viên</strong>
                             {typeof isRecruiting === 'boolean' ? (
                                 <button type="button" role="switch" aria-label="Tuyển thành viên"
-                                    aria-checked={isRecruiting} className="v2-button v2-recruitment-toggle" disabled={busy}
-                                    onClick={() => mutate(() => api.setClubRecruiting(clubId, !isRecruiting),
-                                        isRecruiting ? 'Đã đóng tuyển thành viên.' : 'Đã mở tuyển thành viên.', dashboard.retry)}>
-                                    <span aria-hidden="true" />{isRecruiting ? 'Đang tuyển thành viên' : 'Đóng tuyển thành viên'}
+                                    aria-checked={displayedRecruiting} aria-busy={updatingRecruitment}
+                                    aria-disabled={busy || updatingRecruitment} className="v2-recruitment-toggle" onClick={toggleRecruitment}>
+                                    <span className="v2-recruitment-toggle-track" aria-hidden="true" />
+                                    <span aria-hidden="true">{displayedRecruiting ? 'Đang tuyển' : 'Đã tắt'}</span>
                                 </button>
                             ) : dashboard.status === 'loading' ? <span role="status">Đang tải trạng thái…</span> : (
                                 <span>Không tải được trạng thái. <button type="button" className="v2-button" onClick={dashboard.retry}>Thử lại</button></span>
                             )}
                         </div>
                     )}
+                    <div className="v2-recruitment-toast" role="status" aria-atomic="true">
+                        {recruitmentToast && <span data-status={recruitmentToast.status}>{recruitmentToast.message}</span>}
+                    </div>
                     {!readOnly && inviteOpen && (
                         <InviteMemberModal
                             api={api}

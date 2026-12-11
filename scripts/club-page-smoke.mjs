@@ -263,7 +263,8 @@ try {
     assert.ok(readOnly.includes(club.name));
     assert.ok(!readOnly.includes('club-page-edit-button') && !readOnly.includes('club-page-change-'),
         'read-only preview must not expose editing controls');
-    assert.equal((readOnly.match(/role="tab"/g) || []).length, 6);
+    assert.equal((readOnly.match(/role="tab"/g) || []).length, 5);
+    assert.ok(readOnly.includes('Điều kiện và nội quy'), 'preview groups membership requirements and club rules');
     const manager = render(Preview, { club, manager: true, onEdit: noop });
     assert.equal((manager.match(/class="club-page-(?:edit-button|change-logo|change-cover)"/g) || []).length,
         3, 'one information edit and two image edits');
@@ -277,7 +278,11 @@ try {
     {
         const html = render(Info, { club, saving: false, error: 'Lỗi lưu mẫu', onClose: noop, onPreview: noop });
         assert.ok(!html.includes('type="file"'), 'information dialog must not include image uploads');
-        for (const field of CLUB_PAGE_FIELDS) assert.ok(html.includes(`name="${field.name}"`));
+        const structuredFields = { membershipRequirements: 'Thêm điều kiện', rules: 'Thêm điều nội quy' };
+        for (const { name } of CLUB_PAGE_FIELDS) {
+            const control = structuredFields[name] ?? `name="${name}"`;
+            assert.ok(html.includes(control), `editor exposes ${name}`);
+        }
         assert.equal((html.match(/role="tab"/g) || []).length, CLUB_PAGE_TABS.length);
         assert.equal((html.match(/role="tabpanel"/g) || []).length, CLUB_PAGE_TABS.length);
         assert.equal((html.match(/aria-selected="true"/g) || []).length, 1);

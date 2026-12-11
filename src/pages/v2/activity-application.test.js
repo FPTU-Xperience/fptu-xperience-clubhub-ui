@@ -340,6 +340,13 @@ test('activity type is required and custom tags do not send automatic tag values
     assert.equal(payload.activityType, 'Research');
     assert.deepEqual(payload.tagSelection, { custom: ['Robot', 'AI'] });
 });
+test('only a checked activity proposal opts into creating a contest', () => {
+    const proposal = draft();
+    assert.equal(applicationPayload({ ...proposal, isContest: true }).isContest, true);
+    assert.equal(Object.hasOwn(applicationPayload({ ...proposal, isContest: false }), 'isContest'), false);
+    assert.equal(Object.hasOwn(applicationPayload(proposal), 'isContest'), false);
+});
+
 test('scoped permissions override manager fallback and do not elevate members or activity staff', () => {
     assert.equal(applicationPermission({ isManager: true }, 'activity.create'), true);
     assert.equal(applicationPermission({ isManager: true, permissions: [] }, 'activity.create'), false);

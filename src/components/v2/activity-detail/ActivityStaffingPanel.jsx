@@ -418,30 +418,34 @@ export default function ActivityStaffingPanel({
                                             </p>
                                             <span>{label(assignment.status)}</span>
                                         </div>
-                                        {canAssign && assignment.canRemove === true && (
+                                        {canAssign && (assignment.canReplace === true || assignment.canRemove === true) && (
                                             <div className="v2-staffing-header-actions">
-                                                <button
-                                                    type="button"
-                                                    className="v2-button"
-                                                    disabled={busy}
-                                                    onClick={() => { setAssigning(assignment); setError(''); }}
-                                                >
-                                                    Đổi người
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="v2-button"
-                                                    disabled={busy}
-                                                    onClick={() =>
-                                                        mutate(
-                                                            `assignments/${encodeURIComponent(assignment.id)}/cancel`,
-                                                            { expectedVersion: data.version },
-                                                            'Đã gỡ phân công.',
-                                                        )
-                                                    }
-                                                >
-                                                    Gỡ phân công
-                                                </button>
+                                                {assignment.canReplace === true && (
+                                                    <button
+                                                        type="button"
+                                                        className="v2-button"
+                                                        disabled={busy}
+                                                        onClick={() => { setAssigning(assignment); setError(''); }}
+                                                    >
+                                                        Đổi người
+                                                    </button>
+                                                )}
+                                                {assignment.canRemove === true && (
+                                                    <button
+                                                        type="button"
+                                                        className="v2-button"
+                                                        disabled={busy}
+                                                        onClick={() =>
+                                                            mutate(
+                                                                `assignments/${encodeURIComponent(assignment.id)}/cancel`,
+                                                                { expectedVersion: data.version },
+                                                                'Đã gỡ phân công.',
+                                                            )
+                                                        }
+                                                    >
+                                                        Gỡ phân công
+                                                    </button>
+                                                )}
                                             </div>
                                         )}
                                     </div>

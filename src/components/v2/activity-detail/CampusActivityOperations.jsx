@@ -3,8 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 const utc = (value) => new Date(`${value}:00+07:00`).toISOString();
 const date = (value) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const times = [['start', 'Bắt đầu phiên'], ['end', 'Kết thúc phiên'], ['opens', 'Mở điểm danh'], ['closes', 'Đóng điểm danh']];
+const dutyErrors = {
+    HOST_REQUIRED: 'Hoạt động cần ít nhất một Host.',
+    STAFF_CAPACITY_REACHED: 'Đã đủ số suất Staff. Hãy tăng số suất trước khi thêm người.',
+    STAFF_CAPACITY_BELOW_ASSIGNED: 'Số suất Staff phải đủ cho những người đã được phân công.',
+};
 
-export default function CampusActivityOperations({ api, activityId, encode = JSON.stringify, optional = false, mode = 'attendance' }) {
+export default function CampusActivityOperations({ api, activityId, encode = JSON.stringify, optional = false, mode = 'attendance', onActivityChanged }) {
     const path = `/api/activities/campus/${activityId}`;
     const [data, setData] = useState(null);
     const [error, setError] = useState('');
@@ -31,8 +36,9 @@ export default function CampusActivityOperations({ api, activityId, encode = JSO
             form?.reset();
             if (mode === "assignments") setEditingDuty(null);
             setRevision((value) => value + 1);
+            return true;
         } catch (issue) {
-            setError(issue.message);
+            setError(dutyErrors[issue.code] || issue.message);
             if (issue.status === 409) setRevision((value) => value + 1);
         } finally {
             lock.current = false;
@@ -43,17 +49,21 @@ export default function CampusActivityOperations({ api, activityId, encode = JSO
     if (mode === 'assignments') {
         const canEdit = data?.canManageDuties ?? data?.status === 'Scheduled';
         const canConfirm = data?.canConfirmDuties ?? ['PUBLISHED', 'CLOSED', 'COMPLETED'].includes(data?.publicationStatus);
+        const duties = data?.duties ?? [];
+        const hostCount = duties.filter((duty) => duty.role === 'HOST').length;
+        const staffCount = duties.length - hostCount;
         return (
             <section className="v2-activity-profile-panel v2-activity-staffing">
                 <h2>Phân công hoạt động</h2>
                 {error && <p role="alert">{error}</p>}
                 <div className="v2-staffing-roster">
                     {[['HOST', 'Host'], ['STAFF', 'Staff chính']].map(([role, heading]) => {
-                        const duties = data?.duties?.filter((duty) => duty.role === role) ?? [];
+                        const people = duties.filter((duty) => duty.role === role);
                         return <section key={role}>
                             <h3>{heading}</h3>
-                            {duties.length === 0 && <p>Chưa có phân công.</p>}
-                            <ul>{duties.map((duty) => (
+                            {!people.length && <p>{role === 'HOST' ? 'Cần ít nhất một Host.' : 'Chưa có Staff. Vai trò này không bắt buộc.'}</p>}
+                            {role === 'STAFF' && data?.staffCapacity != null && <p>{staffCount}/{data.staffCapacity} suất đã phân công</p>}
+                            <ul>{people.map((duty) => (
                                 <li key={duty.id}>
                                     <h4>{duty.displayName}</h4>
                                     <p>{duty.responsibility}</p>
@@ -61,9 +71,11 @@ export default function CampusActivityOperations({ api, activityId, encode = JSO
                                         <div className="v2-staffing-header-actions">
                                             {canEdit && <>
                                                 <button type="button" className="v2-button" disabled={busy}
-                                                    onClick={() => { setError(''); setEditingDuty(duty); }}>Sửa phân công</button>
-                                                <button type="button" className="v2-button" disabled={busy}
-                                                    onClick={() => save(`${path}/duties/${duty.id}/remove`, { expectedVersion: duty.version })}>Gỡ phân công</button>
+                                                    onClick={() => { setError(''); setEditingDuty(duty); }}>{role === 'HOST' ? 'Đổi Host' : 'Sửa phân công'}</button>
+                                                {(role !== 'HOST' || hostCount > 1) && (
+                                                    <button type="button" className="v2-button" disabled={busy}
+                                                        onClick={() => save(`${path}/duties/${duty.id}/remove`, { expectedVersion: duty.version })}>Gỡ phân công</button>
+                                                )}
                                             </>}
                                             {canConfirm && <button type="button" className="v2-button" disabled={busy}
                                                 onClick={() => save(`${path}/duties/${duty.id}/confirm`, { expectedVersion: duty.version })}>
@@ -90,12 +102,30 @@ export default function CampusActivityOperations({ api, activityId, encode = JSO
                     }}>
                         <h3>{editingDuty ? `Chỉnh sửa phân công của ${editingDuty.displayName}` : 'Thêm phân công'}</h3>
                         <label>ID sinh viên<input name="student" type="number" min={1} required defaultValue={editingDuty?.userId} /></label>
-                        <label>Vai trò<select name="role" defaultValue={editingDuty?.role ?? 'STAFF'}><option value="STAFF">Staff</option><option value="HOST">Host</option></select></label>
+                        <label>Vai trò<select name="role" defaultValue={editingDuty?.role ?? (hostCount ? 'STAFF' : 'HOST')}>
+                            <option value="HOST">Host</option>
+                            {(editingDuty?.role === 'STAFF' || hostCount > (editingDuty?.role === 'HOST' ? 1 : 0)) && <option value="STAFF">Staff</option>}
+                        </select></label>
                         <label>Nhiệm vụ<input name="task" maxLength={500} required defaultValue={editingDuty?.responsibility} /></label>
                         <div className="v2-staffing-header-actions">
                             <button type="submit" className="v2-button v2-button--primary" disabled={busy}>{editingDuty ? 'Lưu thay đổi' : 'Thêm phân công'}</button>
                             {editingDuty && <button type="button" className="v2-button" disabled={busy} onClick={() => setEditingDuty(null)}>Hủy</button>}
                         </div>
+                    </form>
+                )}
+                {canEdit && data?.canManageDuties === true && (
+                    <form key={data.version} className="v2-activity-recap-form" onSubmit={async (event) => {
+                        event.preventDefault();
+                        const value = new FormData(event.currentTarget).get('staffCapacity');
+                        const saved = await save(`${path}/duties/staff-capacity`, {
+                            expectedVersion: data.version,
+                            staffCapacity: value === '' ? null : Number(value),
+                        }, null, 'PUT');
+                        if (saved) onActivityChanged?.();
+                    }}>
+                        <label>Số suất Staff<input name="staffCapacity" type="number" min={staffCount} step={1}
+                            defaultValue={data.staffCapacity ?? ''} placeholder="Không giới hạn" disabled={busy} /></label>
+                        <button type="submit" className="v2-button" disabled={busy}>Lưu số suất Staff</button>
                     </form>
                 )}
             </section>

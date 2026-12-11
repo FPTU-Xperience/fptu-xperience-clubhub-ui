@@ -272,7 +272,6 @@ export default function ClubPageTab({ manager = false, workspace }) {
                     logo={logo}
                     cover={cover}
                     manager={canText}
-                    rewardPermissions={{ canManage: manager || clubCapability(scope, 'event.content.write'), certificates: manager }}
                     canMedia={canMedia}
                     disabled={saving}
                     onEdit={openEditor}
@@ -319,6 +318,7 @@ export default function ClubPageTab({ manager = false, workspace }) {
             )}
             {canText && club && editor && !imageEditor && (
                 <ClubPageInfoModal
+                    initialTab={editor === 'info' ? 'description' : editor}
                     api={api}
                     club={previewClub}
                     saving={saving}

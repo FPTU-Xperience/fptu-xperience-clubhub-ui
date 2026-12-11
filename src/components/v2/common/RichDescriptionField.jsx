@@ -152,7 +152,7 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
             if (!file) return createPortal(<span>Đang tải tệp…</span>, host, index);
             return createPortal(<span className="editorial-attachment">
                 {file.kind === 'MEDIA' && <AttachmentPreview api={editorial?.api} file={file} />}
-                <span>{file.name}{file.file ? ' · Bản nháp' : ''}</span>
+                {!file.mimeType.startsWith('image/') && <span>{file.name}{file.file ? ' · Bản nháp' : ''}</span>}
                 {file.file && <small className="editorial-file-status">{editorialFileStatus(file)}</small>}
                 <button type="button" className="v2-button" aria-label={`Gỡ tệp ${file.name}`} disabled={locked}
                     onClick={() => { (host.closest('.editorial-editor-file-block') || host).remove(); update(); }}>Gỡ</button>

@@ -219,6 +219,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     fundingEnabled: value.rawBudget != null,
                     staffing: value.staffing ?? [],
                     activityType: value.activityType ?? '',
+                    isContest: value.isContest === true,
                     discoveryTagDraft: value.tagSelection ? tagDraft(value.tagSelection) : undefined,
                     startTime: localDate(value.startTimeUtc),
                     endTime: localDate(value.endTimeUtc),
@@ -591,6 +592,11 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 value={String(draft.isInternal !== false)}
                                 options={[[ 'true', 'Chỉ thành viên CLB' ], [ 'false', 'Người dùng cùng campus' ]]}
                                 onChange={(value) => change('isInternal', value === 'true')} />
+                            <label>
+                                <input type="checkbox" name="isContest" checked={draft.isContest === true}
+                                    onChange={(event) => change('isContest', event.target.checked)} />
+                                {' '}Đây là giải đấu
+                            </label>
                             <h3>Lịch dự kiến</h3>
                             <div className="v2-report-editor-grid">
                                 <Field
@@ -967,6 +973,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     <dt>Loại hoạt động · Trụ cột XP</dt>
                                     <dd>{activityTypeLabel || 'Chưa chọn'}</dd>
                                 </div>
+                                {draft.isContest && <div><dt>Hình thức</dt><dd>Giải đấu</dd></div>}
                                 <div>
                                     <dt>Quỹ điểm đề xuất</dt>
                                     <dd>{draft.fixedActionXp ? formatXp(total.rawXp) + ' XP dự kiến' : draft.fundingEnabled ? `${formatXp(draft.rawBudget)} điểm thô · ${draft.fundingAttributes?.tier}` : 'Không đề xuất quỹ điểm'}</dd>
@@ -1024,7 +1031,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 thông tin.
                             </p>
                             <p className="v2-report-editor-hint">{draft.fixedActionXp
-                                ? 'Quỹ đề xuất bằng tổng XP dự kiến. Sau khi CTSV duyệt báo cáo kết thúc, mức đã duyệt chỉ được cấp cho người hoàn thành và được xác minh.'
+                                ? 'XP lúc lập hồ sơ là mức kiến nghị. CTSV quyết toán sau tổng kết và có thể giảm XP theo tỷ lệ nếu tổng kiến nghị vượt quỹ đã duyệt.'
                                 : draft.fundingEnabled
                                     ? 'Quỹ điểm đề xuất được gửi cùng hồ sơ. CTSV kiểm tra quỹ và quyết định cấp điểm chính thức sau tổng kết.'
                                     : 'Hồ sơ không đề xuất quỹ điểm cho hoạt động.'}</p>
