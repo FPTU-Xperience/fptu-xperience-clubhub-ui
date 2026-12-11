@@ -184,7 +184,7 @@ function EditorialFilePanel({ files, onAdd, onDrop, onRemove, onVisibility }) {
             }}>
             <Upload size={18} aria-hidden="true" />
             <span>Kéo thả hoặc chọn tệp</span>
-            <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.mp4,.webm"
+            <input type="file" multiple
                 onChange={(event) => {
                     const picked = [...event.target.files];
                     if (picked.length) onAdd(picked.map((file) => ({ file })));

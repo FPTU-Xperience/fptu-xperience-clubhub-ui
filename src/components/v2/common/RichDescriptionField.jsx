@@ -114,7 +114,6 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
             {draft && <label className="rich-description-picker v2-button">
                 <Paperclip size={16} aria-hidden="true" /> Chọn tệp
                 <input type="file" multiple disabled={locked} aria-label="Chọn tệp"
-                    accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.mp4,.webm"
                     onChange={(event) => {
                         addFiles([...event.target.files].map((file) => ({ file })));
                         event.target.value = '';
