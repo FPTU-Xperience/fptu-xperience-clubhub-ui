@@ -1,27 +1,54 @@
 import { clubCapability, clubDraftReport, clubLeadership } from '../../../../services/club-capabilities';
 import { useListQuery } from '../../use-list-query';
 import { useWorkspaceSemester } from '../WorkspaceSemesterContext';
-import { workspaceSemesterQuery, workspaceSemesterKey } from '../workspace-semester-data';
+import { workspaceSemesterQuery, workspaceSemesterKey, workspaceSemesterPath } from '../workspace-semester-data';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, ClipboardCheck, FileText, Plus } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../../context/AuthContext';
 import WorkspaceTabLayout from './WorkspaceTabLayout';
 import useWorkspaceResource from './useWorkspaceResource';
 import ReportTemplateModal from '../../report-detail-page/ReportTemplateModal';
 import { reportTemplateLabel } from '../../report-detail-page/report-templates';
+import { reportDate } from '../../report-detail-page/report-detail-data';
+import { formatReportType } from '../../../../locales/vi';
 import ClubExperiencePanel from './ClubExperiencePanel';
+import './ReportsTab.scss';
 
-const statusLabel = (status) =>
-    ({
-        Draft: 'Bản nháp',
-        Submitted: 'Đã nộp',
-        AwaitingFinance: 'Chờ tài chính',
-        UnderReview: 'Đang duyệt',
-        Approved: 'Đã duyệt',
-        Rejected: 'Cần chỉnh sửa',
-        Archived: 'Lưu trữ',
-    })[String(status || '').replace(/\s+/g, '')] || status;
+const statusLabels = {
+    DRAFT: 'Bản nháp',
+    SUBMITTED: 'Đã nộp',
+    AWAITINGFINANCE: 'Chờ tài chính',
+    UNDERREVIEW: 'Đang duyệt',
+    APPROVED: 'Đã duyệt',
+    REJECTED: 'Cần chỉnh sửa',
+    ARCHIVED: 'Lưu trữ',
+};
+const PAGE_SIZE = 100;
+
+function ReportRow({ report, basePath, search }) {
+    const type = reportTemplateLabel(report) || (report.reportType ? formatReportType(report.reportType) : '');
+    const title = report.title || report.details?.[0]?.activityName || type || report.tag || `Báo cáo #${report.id}`;
+    const metadata = [type !== title && type, report.period].filter(Boolean).join(' · ');
+    const status = (report.status || '').toUpperCase().replace(/\s+/g, '');
+    return (
+        <li>
+            <Link className="v2-workspace-report-row" to={`${basePath}/${encodeURIComponent(report.id)}${search}`}>
+                <div className="v2-workspace-report-name">
+                    <strong>{title}</strong>
+                    {metadata && <small>{metadata}</small>}
+                </div>
+                <span className="v2-workspace-report-status" data-status={status}>
+                    {statusLabels[status] || report.status || 'Chưa cập nhật'}
+                </span>
+                <span className="v2-workspace-report-date">
+                    <span>Hạn nộp</span> {report.dueDate ? reportDate(report.dueDate) : 'Chưa đặt'}
+                </span>
+                <ChevronRight size={17} aria-hidden="true" />
+            </Link>
+        </li>
+    );
+}
 
 export default function ReportsTab({ workspace, readOnly = false }) {
     const [list, setList] = useListQuery({ page: 1 });
@@ -32,23 +59,36 @@ export default function ReportsTab({ workspace, readOnly = false }) {
     const clubId = workspace?.clubId;
     const { api, clubAccess } = useAuth();
     const access = clubAccess.find((item) => String(item.clubId) === String(clubId));
-    const canCreate = clubCapability(access, 'club.reports.draft.write') || clubCapability(access, 'club.finance.draft.write');
+    const canCreate =
+        clubCapability(access, 'club.reports.draft.write') || clubCapability(access, 'club.finance.draft.write');
     const { semester } = useWorkspaceSemester();
     const canCreateInSemester = canCreate && !readOnly && semester?.editable !== false;
+    const leadership = clubLeadership(access);
+    const basePath = location.pathname.replace(/\/$/, '');
+    const completedActivities = workspaceSemesterPath(
+        `${basePath.replace(/\/reports$/, '')}/activities?status=COMPLETED`,
+        semester,
+    );
     useEffect(() => {
         setChoosingTemplate(false);
     }, [clubId, semester]);
     const load = useCallback(
-        (id) => api.getReports({ ...workspaceSemesterQuery(semester, 'reports'), clubId: id, page, pageSize: 100 }),
+        (id) =>
+            api.getReports({ ...workspaceSemesterQuery(semester, 'reports'), clubId: id, page, pageSize: PAGE_SIZE }),
         [api, semester, page],
     );
     const result = useWorkspaceResource(clubId, load, `${workspaceSemesterKey(semester)}:${page}`);
     const reports = result.data?.items || [];
+    const total = result.data?.total;
+    const pageCount = Number.isFinite(total) ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : null;
     return (
         <WorkspaceTabLayout
             title="Báo cáo"
+            className="v2-workspace-reports"
             description={
-                semester?.reportPeriod ? `Báo cáo trong ${semester.label}.` : 'Báo cáo toàn CLB theo quyền truy cập.'
+                semester?.reportPeriod && semester.label
+                    ? `Hồ sơ và kết quả hoạt động · ${semester.label}`
+                    : 'Hồ sơ và kết quả hoạt động của CLB'
             }
             action={
                 canCreateInSemester && (
@@ -57,7 +97,7 @@ export default function ReportsTab({ workspace, readOnly = false }) {
                         className="v2-button v2-button--primary"
                         onClick={() => setChoosingTemplate(true)}
                     >
-                        Tạo báo cáo
+                        <Plus size={17} aria-hidden="true" /> Tạo báo cáo CLB
                     </button>
                 )
             }
@@ -65,85 +105,103 @@ export default function ReportsTab({ workspace, readOnly = false }) {
         >
             {(records) => (
                 <>
-                    {clubLeadership(access) && <ClubExperiencePanel key={`${clubId}:${semester?.id}`} clubId={clubId} semester={semester} readOnly={readOnly || semester?.editable === false} />}
-                    {result.status === 'loading' && (
-                        <p className="v2-workspace-data-note" role="status">
-                            Đang tải báo cáo…
-                        </p>
+                    {leadership && !readOnly && (
+                        <aside className="v2-workspace-reports-recap" aria-labelledby="workspace-reports-recap">
+                            <span className="v2-workspace-report-icon" aria-hidden="true">
+                                <ClipboardCheck size={20} />
+                            </span>
+                            <div>
+                                <h2 id="workspace-reports-recap">Báo cáo kết thúc để ghi nhận XP</h2>
+                                <p>Mở hoạt động và nộp báo cáo trong tab Recap để CTSV xét duyệt.</p>
+                            </div>
+                            <Link to={completedActivities} className="v2-button">
+                                Xem hoạt động đã hoàn thành <ArrowRight size={16} aria-hidden="true" />
+                            </Link>
+                        </aside>
                     )}
-                    {result.status !== 'loading' && result.status !== 'ready' && (
-                        <p className="v2-workspace-data-note" role="alert">
-                            Không tải được báo cáo.{' '}
-                            <button type="button" onClick={result.retry}>
-                                Thử lại
-                            </button>
-                        </p>
-                    )}
-                    {result.status === 'ready' && records.length === 0 && (
-                        <p className="v2-workspace-data-note">CLB chưa có báo cáo nào bạn có thể xem.</p>
-                    )}
-                    {records.length > 0 && (
-                        <section className="v2-preview-operation">
-                            <header>
-                                <span>BÁO CÁO</span>
-                                <span>TRẠNG THÁI</span>
-                                <span>HẠN NỘP</span>
+                    <div className={`v2-workspace-reports-content${leadership ? ' has-overview' : ''}`}>
+                        <section className="v2-workspace-report-panel" aria-labelledby="workspace-report-list">
+                            <header className="v2-workspace-report-panel-header">
+                                <h2 id="workspace-report-list">
+                                    <FileText size={19} aria-hidden="true" /> Báo cáo CLB
+                                </h2>
+                                {result.status === 'ready' && <span>{total ?? records.length} báo cáo</span>}
                             </header>
-                            {records.map((report) => (
-                                <article key={report.id}>
-                                    <div>
-                                        <strong>
-                                            {reportTemplateLabel(report) ||
-                                                report.tag ||
-                                                report.period ||
-                                                `Báo cáo #${report.id}`}
-                                        </strong>
-                                        <small>
-                                            {report.period} · {reportTemplateLabel(report) || report.reportType}
-                                        </small>
-                                    </div>
-                                    <span>{statusLabel(report.status)}</span>
-                                    <em>
-                                        {report.dueDate ? new Date(report.dueDate).toLocaleDateString('vi-VN') : '—'}
-                                    </em>
-                                    <Link
-                                        to={`${location.pathname.replace(/\/$/, '')}/${encodeURIComponent(report.id)}${location.search}`}
-                                        aria-label={`Xem báo cáo ${report.id}`}
+                            {result.status === 'loading' && (
+                                <p className="v2-workspace-report-note" role="status">
+                                    Đang tải báo cáo…
+                                </p>
+                            )}
+                            {result.status !== 'loading' && result.status !== 'ready' && (
+                                <div className="v2-workspace-report-note" role="alert">
+                                    Không tải được báo cáo.
+                                    <button className="v2-button" type="button" onClick={result.retry}>
+                                        Thử lại
+                                    </button>
+                                </div>
+                            )}
+                            {result.status === 'ready' && records.length === 0 && (
+                                <p className="v2-workspace-report-note">
+                                    {page > 1
+                                        ? 'Trang này chưa có báo cáo.'
+                                        : 'Chưa có báo cáo CLB trong phạm vi đang xem.'}
+                                </p>
+                            )}
+                            {records.length > 0 && (
+                                <ul className="v2-workspace-report-list" role="list">
+                                    {records.map((report) => (
+                                        <ReportRow
+                                            key={report.id}
+                                            report={report}
+                                            basePath={basePath}
+                                            search={location.search}
+                                        />
+                                    ))}
+                                </ul>
+                            )}
+                            {(page > 1 || pageCount > 1) && (
+                                <nav className="v2-workspace-report-pagination" aria-label="Phân trang báo cáo">
+                                    <button
+                                        className="v2-button"
+                                        type="button"
+                                        aria-label="Trang trước"
+                                        disabled={page === 1 || result.status === 'loading'}
+                                        onClick={() => setPage((value) => value - 1)}
                                     >
-                                        <ArrowUpRight size={18} />
-                                    </Link>
-                                </article>
-                            ))}
+                                        <ArrowLeft size={16} aria-hidden="true" />
+                                    </button>
+                                    <span aria-live="polite">
+                                        Trang {page}
+                                        {pageCount ? ` / ${pageCount}` : ''}
+                                    </span>
+                                    <button
+                                        className="v2-button"
+                                        type="button"
+                                        aria-label="Trang sau"
+                                        disabled={result.status !== 'ready' || !pageCount || page >= pageCount}
+                                        onClick={() => setPage((value) => value + 1)}
+                                    >
+                                        <ArrowRight size={16} aria-hidden="true" />
+                                    </button>
+                                </nav>
+                            )}
                         </section>
-                    )}
-                    {(page > 1 || result.data?.total > records.length) && (
-                        <div className="v2-report-actions">
-                            <button
-                                className="v2-button"
-                                type="button"
-                                disabled={page === 1 || result.status === 'loading'}
-                                onClick={() => setPage((value) => value - 1)}
-                            >
-                                Trang trước
-                            </button>
-                            <span>Trang {page}</span>
-                            <button
-                                className="v2-button"
-                                type="button"
-                                disabled={result.status !== 'ready' || page * 100 >= (result.data?.total || 0)}
-                                onClick={() => setPage((value) => value + 1)}
-                            >
-                                Trang sau
-                            </button>
-                        </div>
-                    )}
+                        {leadership && (
+                            <ClubExperiencePanel
+                                key={`${clubId}:${semester?.id}`}
+                                clubId={clubId}
+                                semester={semester}
+                                readOnly={readOnly || semester?.editable === false}
+                            />
+                        )}
+                    </div>
                     {choosingTemplate && canCreateInSemester && (
                         <ReportTemplateModal
                             key={`${clubId}:${workspaceSemesterKey(semester)}`}
                             api={api}
                             workspace={workspace}
                             semester={semester}
-                            basePath={location.pathname.replace(/\/$/, '')}
+                            basePath={basePath}
                             canUseTemplate={(template) => clubDraftReport(access, template)}
                             onClose={() => setChoosingTemplate(false)}
                         />
