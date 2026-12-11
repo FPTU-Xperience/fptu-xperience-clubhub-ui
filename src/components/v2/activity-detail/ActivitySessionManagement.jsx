@@ -45,17 +45,19 @@ function SessionForm({ activity, session, busy, error, onSave }) {
                 </p>
                 <div className="v2-session-grid">
                     {[
-                        ['startAt', 'Bắt đầu phiên'],
-                        ['endAt', 'Kết thúc phiên'],
-                        ['opensAt', 'Mở điểm danh'],
-                        ['closesAt', 'Đóng điểm danh'],
-                    ].map(([key, name]) => (
+                        ['startAt', 'Bắt đầu sự kiện', true],
+                        ['endAt', 'Kết thúc sự kiện', true],
+                        ['opensAt', 'Mở điểm danh', false],
+                        ['closesAt', 'Đóng điểm danh', false],
+                    ].map(([key, name, readOnly]) => (
                         <label key={key}>
                             {name}
                             <input
                                 type="datetime-local"
                                 required
                                 value={draft[key]}
+                                readOnly={readOnly}
+                                aria-readonly={readOnly}
                                 onChange={(event) => change(key, event.target.value)}
                             />
                         </label>
