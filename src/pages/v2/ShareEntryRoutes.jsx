@@ -33,7 +33,7 @@ export function SharedCheckInRoute({ api }) {
     const codes = params.getAll('code');
     const code = pathId && codes.length === 1 && isAttendanceCode(codes[0]) ? codes[0] : null;
     const sessionId = params.get('sessionId');
-    const self = params.get('flow') === 'self';
+    const self = params.get('flow') === 'online';
     const validSession = sessionId == null || /^[1-9]\d*$/.test(sessionId) && Number.isSafeInteger(Number(sessionId));
     useEffect(() => {
         if (!pathId || !codes.length || window.location.pathname !== location.pathname) return;
@@ -55,7 +55,7 @@ export function SharedCheckInRoute({ api }) {
             >
                 {attendancePage ? 'Đến phần điểm danh' : 'Xem hoạt động'}
             </Link>
-            {self && attendancePage && <p>Để tự điểm danh, mở mục Quét QR trên app bằng tài khoản đã tạo mã.</p>}
+            {self && attendancePage && <p>Mở mục Quét QR trên ứng dụng bằng tài khoản đã đăng ký hoạt động.</p>}
             {!self && pathId && attendancePage && validSession && (!codes.length || code) && (
                 <div className="v2-activity-profile-panel">
                     <OrganizerAttendanceCode key={location.key} api={api} activityId={Number(activityId)}

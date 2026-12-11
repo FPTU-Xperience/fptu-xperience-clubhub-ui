@@ -40,7 +40,7 @@ export default function OrganizerAttendanceCode({ api, activityId, sessionId, in
                 throw new Error('Máy chủ chưa xác nhận thông tin sinh viên.');
             }
             if (sessionId != null && reply.sessionId !== Number(sessionId)) throw new Error('Mã QR thuộc phiên khác.');
-            setSelection({ code, sessionId: reply.sessionId, name: reply.participantName, key: crypto.randomUUID() });
+            setSelection({ code, sessionId: reply.sessionId, name: reply.participantName, email: reply.participantEmail, key: crypto.randomUUID() });
             setInput('');
         } catch (issue) {
             if (!controller.signal.aborted) setError(attendanceError(issue));
@@ -82,9 +82,10 @@ export default function OrganizerAttendanceCode({ api, activityId, sessionId, in
             {selection ? (
                 <div className="v2-personal-code">
                     <strong>{selection.name}</strong>
+                    {selection.email && <p>{selection.email}</p>}
                     <p>Phiên #{selection.sessionId}. Đối chiếu danh tính trước khi xác nhận.</p>
                     <button type="button" className="v2-button v2-button--primary" disabled={busy} onClick={confirm}>Xác nhận điểm danh</button>
-                    <button type="button" className="v2-button" disabled={busy} onClick={() => { setSelection(null); setError(''); }}>Quét mã khác</button>
+                    <button type="button" className="v2-button" disabled={busy} onClick={() => { setSelection(null); setError(''); }}>Hủy</button>
                 </div>
             ) : !busy && (
                 <>

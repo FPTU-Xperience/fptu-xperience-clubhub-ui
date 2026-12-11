@@ -79,24 +79,6 @@ export function sessionPayload(draft, expectedVersion, editing = false) {
         closesAt = instant(draft.closesAt);
     if (!(startAt <= opensAt && opensAt < closesAt && closesAt <= endAt) || !['ONLINE', 'ONSITE'].includes(draft.mode))
         throw new Error('Cửa sổ điểm danh cần nằm trong thời gian phiên; chọn hình thức trực tuyến hoặc trực tiếp.');
-    const geofence =
-        draft.mode === 'ONSITE'
-            ? {
-                  latitude: Number(draft.latitude),
-                  longitude: Number(draft.longitude),
-                  radiusMeters: Number(draft.radiusMeters),
-              }
-            : null;
-    if (
-        geofence &&
-        (!['latitude', 'longitude', 'radiusMeters'].every(
-            (key) => String(draft[key]).trim() !== '' && Number.isFinite(geofence[key]),
-        ) ||
-            Math.abs(geofence.latitude) > 90 ||
-            Math.abs(geofence.longitude) > 180 ||
-            geofence.radiusMeters <= 0)
-    )
-        throw new Error('Nhập tọa độ và bán kính hợp lệ cho phiên trực tiếp.');
     return {
         expectedVersion,
         startAt,
@@ -107,7 +89,7 @@ export function sessionPayload(draft, expectedVersion, editing = false) {
             mode: draft.mode,
             opensAt,
             closesAt,
-            geofence,
+            geofence: null,
             manualConfirmationEnabled: draft.manualConfirmationEnabled === true,
             qrRotationSeconds: 300,
         },

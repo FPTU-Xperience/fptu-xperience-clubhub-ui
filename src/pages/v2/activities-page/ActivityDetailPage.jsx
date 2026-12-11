@@ -19,6 +19,7 @@ import PublicShareButton from '../../../components/v2/common/PublicShareButton';
 import ActivityStaffingPanel from '../../../components/v2/activity-detail/ActivityStaffingPanel';
 import useActivityStaffing from '../../../components/v2/activity-detail/useActivityStaffing';
 import { hasRecruitmentPositions } from '../../../services/activity-staffing';
+import { SharedAttendanceCode } from '../../../components/v2/activity-detail/AttendanceQr';
 import StudentSessionSources from '../../../components/v2/activity-detail/StudentSessionSources';
 import { useAttendanceOpen } from '../../../components/v2/activity-detail/useAttendanceOpen';
 import ActivityRecap from '../../../components/v2/activity-detail/ActivityRecap';
@@ -60,9 +61,29 @@ export function PublicActivityProfile({
     const [registrationChange, setRegistrationChange] = useState(null);
     const registered = registrationChange?.activity === activity
         ? registrationChange.registered : activity.isRegistered === true;
-    const showAttendance = !observation && registered;
+    const [operator, setOperator] = useState(null);
+    const operatorKey = `${sessionKey}:${activity.id}`;
+    useEffect(() => {
+        if (observation) return;
+        const controller = new AbortController();
+        let busy = false;
+        const refresh = async () => {
+            if (busy) return;
+            busy = true;
+            try {
+                const data = await api.request(`/api/activities/${activity.id}/sessions/operator`, { signal: controller.signal });
+                if (!controller.signal.aborted) setOperator({ key: operatorKey, sessions: data.availableSessions });
+            } catch { if (!controller.signal.aborted) setOperator(null); }
+            finally { busy = false; }
+        };
+        refresh();
+        const timer = setInterval(refresh, 15000);
+        return () => { controller.abort(); clearInterval(timer); };
+    }, [api, activity.id, operatorKey, observation]);
+    const isOperator = operator?.key === operatorKey;
+    const showAttendance = !observation && (registered || isOperator);
     const attendanceOpen = useAttendanceOpen(api, activity.id,
-        showAttendance && !['COMPLETED', 'CANCELLED', 'POSTPONED'].includes(activity.status));
+        registered && !observation && !['COMPLETED', 'CANCELLED', 'POSTPONED'].includes(activity.status));
     const selectedTab = activeTab ?? localTab;
     const staffing = useActivityStaffing(api, activity.clubId ? activity.id : null, sessionKey);
     const showRecruitment = hasRecruitmentPositions(staffing.data);
@@ -164,7 +185,11 @@ export function PublicActivityProfile({
                     )}
                     {tab === 'attendance' && (
                         <div className="v2-activity-attendance-content">
-                            <StudentSessionSources
+                            {isOperator && operator.sessions.map(row => row.mode === 'ONLINE'
+                                ? <SharedAttendanceCode key={row.id} api={api} activityId={activity.id} session={row} />
+                                : <p key={row.id}>Phiên #{row.id}: dùng mục Quét QR trên ứng dụng để xác nhận QR cá nhân.</p>)}
+                            {isOperator && !operator.sessions.length && <p>Chưa có phiên điểm danh đang mở.</p>}
+                            {registered && <StudentSessionSources
                                 key={`sessions:${sessionKey}:${activity.id}`}
                                 api={api}
                                 activityId={activity.id}
@@ -173,7 +198,7 @@ export function PublicActivityProfile({
                                     setAttendanceRevision((value) => value + 1);
                                     onChanged?.();
                                 }}
-                            />
+                            />}
                             <div className="v2-activity-profile-panel">
                                 <ActivityAttendance
                                     key={`${sessionKey}:${activity.id}`}

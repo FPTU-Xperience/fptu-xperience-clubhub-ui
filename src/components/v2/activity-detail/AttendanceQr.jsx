@@ -59,16 +59,22 @@ export function PersonalAttendanceCode({ api, activityId, session, sessionsPath,
         setBusy(true);
         try {
             const requestedAt = Date.now();
+            // Campus-hosted sessions retain their own location policy; club sessions do not use GPS.
+            const location = session.attendanceWindow?.requiresLocation ? await new Promise((resolve, reject) => {
+                if (!navigator.geolocation) return reject(new Error('Trình duyệt không hỗ trợ vị trí.'));
+                navigator.geolocation.getCurrentPosition(({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude, accuracyMeters: coords.accuracy }),
+                    () => reject(new Error('Không lấy được vị trí cho phiên cấp trường.')), { enableHighAccuracy: true, timeout: 15000 });
+            }) : null;
             const value = await api.request(
-                `/api/activities/${encodeURIComponent(activityId)}/sessions/${session.id}/self-attendance-code`,
-                { method: 'POST', signal: controller.signal },
+                `/api/activities/${encodeURIComponent(activityId)}/sessions/${session.id}/personal-attendance-code`,
+                { method: 'POST', body: JSON.stringify({ location }), signal: controller.signal },
             );
             const ttl = Date.parse(value?.expiresAt) - Date.parse(value?.serverTime);
             if (value?.sessionId !== session.id || !isAttendanceCode(value.challenge) || !(ttl > 0 && ttl <= 300000)) {
                 throw new Error('Máy chủ chưa cấp mã điểm danh hợp lệ.');
             }
             const expiresAt = requestedAt + ttl;
-            const link = checkInShareLink(activityId, value.challenge, shareOrigin, 'self');
+            const link = checkInShareLink(activityId, value.challenge, shareOrigin);
             const { default: qr } = await import('qrcode');
             const image = await qr.toDataURL(link, { width: 420, margin: 4, errorCorrectionLevel: 'M' });
             if (controller.signal.aborted) return;
@@ -86,7 +92,7 @@ export function PersonalAttendanceCode({ api, activityId, session, sessionsPath,
             <strong>Mã điểm danh cá nhân</strong>
             {card ? (
                 <>
-                    <p>Mở mục Quét QR trên app bằng cùng tài khoản để xác nhận điểm danh.</p>
+                    <p>Đưa mã này cho staff, host hoặc chủ nhiệm của hoạt động quét và xác nhận.</p>
                     <div className="v2-attendance-qr-frame">
                         <img width="420" height="420" className="v2-attendance-qr" src={card.image} alt="Mã QR điểm danh cá nhân" />
                     </div>
@@ -139,7 +145,7 @@ export function SharedAttendanceCode({ api, activityId, session }) {
                 || !(ttl > 0 && ttl <= 300000)) {
                 throw new Error('Máy chủ chưa cấp QR điểm danh hợp lệ.');
             }
-            const link = checkInShareLink(activityId, value.code, shareOrigin);
+            const link = checkInShareLink(activityId, value.code, shareOrigin, 'online');
             const { default: qr } = await import('qrcode');
             const image = await qr.toDataURL(link, { width: 420, margin: 4, errorCorrectionLevel: 'M' });
             if (controller.signal.aborted) return;

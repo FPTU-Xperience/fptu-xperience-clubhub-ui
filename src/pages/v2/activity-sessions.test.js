@@ -57,20 +57,19 @@ test('session requests use Vietnam time and keep create/edit version contracts s
     assert.equal(payload.attendancePolicy.geofence, null);
     assert.equal(Object.hasOwn(sessionPayload(draft(), version, true), 'timezone'), false);
 });
-test('invalid session windows, calendar dates and missing onsite policy cannot be submitted', () => {
+test('session windows and dates are validated; onsite QR needs no coordinates', () => {
     for (const patch of [
         { opensAt: '2026-11-15T13:59' },
         { closesAt: '2026-11-15T16:01' },
         { mode: 'FAKE' },
-        { mode: 'ONSITE', latitude: '', longitude: 106, radiusMeters: 100 },
         { startAt: '2026-02-31T14:00' },
     ])
         assert.throws(() => sessionPayload({ ...draft(), ...patch }, version));
     const payload = sessionPayload(
-        { ...draft(), mode: 'ONSITE', latitude: '10', longitude: '106', radiusMeters: '100' },
+        { ...draft(), mode: 'ONSITE' },
         version,
     );
-    assert.deepEqual(payload.attendancePolicy.geofence, { latitude: 10, longitude: 106, radiusMeters: 100 });
+    assert.equal(payload.attendancePolicy.geofence, null);
 });
 test('session lists fail closed on foreign activity, malformed dates, duplicate IDs and invalid versions', () => {
     const row = {

@@ -49,7 +49,7 @@ export default function StudentSessionSources({ api, activityId, onChanged, atte
                 <span><ScanLine size={22} aria-hidden="true" /></span>
                 <div>
                     <h3>Phiên điểm danh</h3>
-                    <p>Tạo mã cá nhân của phiên rồi dùng app của bạn để quét.</p>
+                    <p>Trực tiếp: đưa QR cá nhân cho ban tổ chức. Trực tuyến: quét QR do ban tổ chức cung cấp.</p>
                 </div>
             </header>
             {open === false && (
@@ -89,7 +89,8 @@ export default function StudentSessionSources({ api, activityId, onChanged, atte
                                     {row.attendanceWindow && (
                                         <p>Mở {sessionDate(row.attendanceWindow.opensAt)} · Đóng {sessionDate(row.attendanceWindow.closesAt)}</p>
                                     )}
-                                    {canIssue && (
+                                    {canIssue && row.attendanceWindow?.mode === 'ONLINE' && <p>Dùng ứng dụng để quét QR từ ban tổ chức.</p>}
+                                    {canIssue && row.attendanceWindow?.mode === 'ONSITE' && (
                                         <PersonalAttendanceCode api={api} activityId={activityId} session={row} sessionsPath={path}
                                             onVerified={() => { reload(); onChanged?.(); }} />
                                     )}

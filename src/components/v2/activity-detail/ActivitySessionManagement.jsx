@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import V2Modal from '../common/modal/V2Modal';
 import ActivityBooking from './ActivityBooking';
-import AttendanceLocationPicker from './AttendanceLocationPicker';
 import {
     attendanceError,
     localSessionDate,
@@ -20,24 +19,18 @@ import OrganizerAttendanceCode from './OrganizerAttendanceCode';
 import { SharedAttendanceCode } from './AttendanceQr';
 import './ActivitySessions.scss';
 
-function SessionForm({ activity, session, campusCode, activityGeofence, busy, error, onSave }) {
+function SessionForm({ activity, session, busy, error, onSave }) {
     const policy = session?.attendancePolicy;
     const [draft, setDraft] = useState(() => ({
         startAt: localSessionDate(session?.startTime || activity.startTime),
         endAt: localSessionDate(session?.endTime || activity.endTime),
         opensAt: localSessionDate(policy?.opensAt),
         closesAt: localSessionDate(policy?.closesAt),
-        location: (activityGeofence && session?.mode === 'ONSITE' ? activity.location : session?.location) || activity.location || '',
+        location: session?.location || activity.location || '',
         mode: session?.mode || '',
         manualConfirmationEnabled: policy?.manualConfirmationEnabled === true,
-        latitude: activityGeofence?.latitude ?? policy?.geofence?.latitude ?? '',
-        longitude: activityGeofence?.longitude ?? policy?.geofence?.longitude ?? '',
-        radiusMeters: activityGeofence?.radiusMeters ?? policy?.geofence?.radiusMeters ?? '',
     }));
     const change = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
-    const pickCoordinates = useCallback(({ latitude, longitude }) => {
-        setDraft((current) => ({ ...current, latitude, longitude }));
-    }, []);
     return (
         <form
             className="v2-session-form"
@@ -69,16 +62,6 @@ function SessionForm({ activity, session, campusCode, activityGeofence, busy, er
                     ))}
                 </div>
                 <label>
-                    Địa điểm
-                    <input
-                        required
-                        maxLength={200}
-                        readOnly={draft.mode === 'ONSITE' && Boolean(activityGeofence)}
-                        value={draft.location}
-                        onChange={(event) => change('location', event.target.value)}
-                    />
-                </label>
-                <label>
                     Hình thức
                     <select
                         aria-label="Hình thức"
@@ -91,39 +74,7 @@ function SessionForm({ activity, session, campusCode, activityGeofence, busy, er
                         <option value="ONSITE">Trực tiếp</option>
                     </select>
                 </label>
-                {draft.mode === 'ONSITE' && activityGeofence && (
-                    <p>Điểm danh trong phạm vi {activityGeofence.radiusMeters} m quanh vị trí đã ghim trong đơn.</p>
-                )}
-                {draft.mode === 'ONSITE' && !activityGeofence && (
-                    <>
-                        <AttendanceLocationPicker
-                            latitude={draft.latitude}
-                            longitude={draft.longitude}
-                            radiusMeters={draft.radiusMeters}
-                            campusCode={campusCode}
-                            location={draft.location}
-                            onPick={pickCoordinates}
-                        />
-                        <div className="v2-session-grid">
-                            {[
-                                ['latitude', 'Vĩ độ'],
-                                ['longitude', 'Kinh độ'],
-                                ['radiusMeters', 'Bán kính (m)'],
-                            ].map(([key, name]) => (
-                                <label key={key}>
-                                    {name}
-                                    <input
-                                        type="number"
-                                        step="any"
-                                        required
-                                        value={draft[key]}
-                                        onChange={(event) => change(key, event.target.value)}
-                                    />
-                                </label>
-                            ))}
-                        </div>
-                    </>
-                )}
+                {draft.mode && <p>{draft.mode === 'ONSITE' ? 'Sinh viên xuất trình QR cá nhân để ban tổ chức quét và xác nhận.' : 'Ban tổ chức hiển thị QR để sinh viên đã đăng ký quét.'}</p>}
                 <label>
                     <span>
                         <input
@@ -523,7 +474,7 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                                             Sửa phiên #{row.id}
                                         </button>
                                     )}
-                                    {row.capabilities?.canRedeemAttendanceCode === true && (
+                                    {row.mode === 'ONSITE' && row.capabilities?.canRedeemAttendanceCode === true && (
                                         <button
                                             className="v2-button v2-button--primary"
                                             disabled={busy}
@@ -532,7 +483,7 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                                             Quét mã cá nhân phiên #{row.id}
                                         </button>
                                     )}
-                                    {row.capabilities?.canRedeemAttendanceCode === true && (
+                                    {row.mode === 'ONLINE' && row.capabilities?.canRedeemAttendanceCode === true && (
                                         <button
                                             className="v2-button v2-button--primary"
                                             disabled={busy}
