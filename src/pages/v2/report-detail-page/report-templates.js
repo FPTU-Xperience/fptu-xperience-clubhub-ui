@@ -3,8 +3,8 @@ import { activitySemesterCode } from '../club-workspace-page/workspace-semester-
 export const REPORT_TEMPLATES = Object.freeze([
     {
         id: 'club-activity',
-        label: 'Báo cáo kết thúc hoạt động',
-        description: 'Tổng kết kết quả và minh chứng của một hoạt động.',
+        label: 'Báo cáo tổng kết hoạt động CLB',
+        description: 'Lưu kết quả và minh chứng của hoạt động. Để ghi nhận XP, nộp báo cáo kết thúc trong tab Recap của hoạt động.',
         reportType: 'CLUB_ACTIVITY',
         requiresActivity: true,
     },

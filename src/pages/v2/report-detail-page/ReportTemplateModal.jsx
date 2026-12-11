@@ -72,7 +72,7 @@ export default function ReportTemplateModal({ api, workspace, semester, onClose,
                 className="v2-report-template-modal"
             >
                 <p className="v2-report-template-intro">
-                    Báo cáo kết thúc hoạt động · {workspace.name}
+                    {REPORT_TEMPLATES[0].label} · {workspace.name}
                     {semester?.label ? ` · ${semester.label}` : ''}
                 </p>
                 {result.status === 'loading' && <p role="status">Đang tải danh sách hoạt động…</p>}
