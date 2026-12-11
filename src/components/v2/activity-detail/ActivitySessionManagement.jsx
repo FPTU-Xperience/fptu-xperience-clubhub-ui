@@ -411,7 +411,17 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
     const chosen = data?.items.find((row) => row.id === selected);
     return (
         <section className="v2-activity-sessions" aria-label="Quản lý phiên điểm danh">
-            <h2>Phiên điểm danh</h2>
+            <div className="v2-session-heading">
+                <h2>Phiên điểm danh</h2>
+                <button
+                    type="button"
+                    className="v2-button"
+                    disabled={busy}
+                    onClick={() => setRevision((value) => value + 1)}
+                >
+                    Tải lại
+                </button>
+            </div>
             <p>
                 Tạo phiên trong khung giờ hoạt động, cấp mã xác thực và xem điểm danh theo phiên. Mỗi thao tác cần quyền
                 hiện tại do máy chủ xác nhận.
@@ -553,9 +563,6 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                     }}
                 />
             )}
-            <button className="v2-button" disabled={busy} onClick={() => setRevision((value) => value + 1)}>
-                Tải lại phiên điểm danh
-            </button>
             {editing && (
                 <V2Modal
                     title={editing.id ? 'Sửa phiên điểm danh' : 'Tạo phiên điểm danh'}
