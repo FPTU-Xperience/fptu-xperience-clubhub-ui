@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { displayClubSchedule } from './club-schedule-data';
 import ClubPageActivitySettings from './ClubPageActivitySettings';
 import ClubPublicContent from '../../../../../components/v2/club-detail/ClubPublicContent';
@@ -24,7 +23,6 @@ function EditButton({ label, onClick, disabled }) {
 }
 
 export default function ClubPagePreview({ club, logo, cover, manager, canMedia = manager, onEdit, disabled = false, api, sessionKey, editorial, pendingDescriptionFiles, rewardPermissions, tagEditor }) {
-    const [contestRevision, setContestRevision] = useState(0);
     const advisorNeeded = club.advisorNeeded === true || club.advisorNeeded === 'true';
     return (
         <article className="club-page-preview" aria-label="Xem trước trang CLB">
@@ -98,11 +96,6 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
                         editable={manager && !disabled}
                         onEditDescription={manager && !disabled ? () => onEdit('info') : undefined}
                         tagEditor={tagEditor}
-                        contestRevision={contestRevision}
-                        contestPanel={rewardPermissions?.canManage && api ? (
-                            <ClubPageActivitySettings key={club.id} api={api} clubId={club.id} sessionKey={sessionKey} contestMode
-                                onContestChanged={() => setContestRevision((value) => value + 1)} />
-                        ) : null}
                         rewardPanel={rewardPermissions?.canManage && api ? (
                             <ClubPageActivitySettings key={club.id} api={api} clubId={club.id} sessionKey={sessionKey}
                                 certificates={rewardPermissions.certificates} />

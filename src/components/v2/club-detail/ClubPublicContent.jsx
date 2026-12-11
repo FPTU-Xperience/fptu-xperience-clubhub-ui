@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import {
     ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Gift, Globe, LayoutGrid, Mail, MapPin,
-    MessageCircle, Phone, ShieldCheck, Trophy, UserPlus, Users,
+    MessageCircle, Phone, ShieldCheck, UserPlus, Users,
 } from 'lucide-react';
 import { DiscoveryTagSection } from '../DiscoveryTagFields';
 import { campusLabel } from '../../../pages/v2/profile-options';
@@ -9,7 +9,6 @@ import { STUDY_DAYS } from '../../../pages/v2/study-schedule-data';
 import DetailTabBar from '../common/DetailTabBar';
 import { EditorialBody, EditorialEditor, useEditorialContent } from '../common/EditorialContent';
 import ClubPublicActivities from './ClubPublicActivities';
-import ClubPublicContests from './ClubPublicContests';
 import './ClubPublicContent.scss';
 
 const TABS = [
@@ -232,7 +231,7 @@ function Overview({ club, activities, select, editorial, tagEditor }) {
     );
 }
 
-export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, rewardPanel, contestPanel, tagEditor, contestRevision = 0 }) {
+export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, rewardPanel, tagEditor }) {
     const uid = useId();
     const [previewTab, setPreviewTab] = useState('overview');
     const [editing, setEditing] = useState(false);
@@ -243,7 +242,6 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
     const editAdditional = editable && editorial.data?.canEdit && editorial.data.body ? () => setEditing(true) : undefined;
     const tabItems = [
         ...TABS,
-        ...(contestPanel ? [{ id: 'contest', label: 'Giải đấu', icon: Trophy }] : []),
         ...(rewardPanel ? [{ id: 'rewards', label: 'Phần thưởng', icon: Gift }] : []),
     ];
     const active = tabItems.find(({ id }) => id === (selectedTab ?? previewTab))?.id ?? 'overview';
@@ -288,7 +286,6 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
                 <SchedulePanel club={club} />
             </div>
         ),
-        contest: contestPanel,
         rewards: rewardPanel,
         membership: <MembershipPanel club={club} action={membershipAction} />,
         rules: (
@@ -305,7 +302,6 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
 
     return (
         <div className="club-public-content">
-            <ClubPublicContests key={`${sessionKey}:${club.id}:${contestRevision}`} api={api} clubId={club.id} sessionKey={sessionKey} />
             <DetailTabBar listRef={exposureRef} role="tablist" aria-label="Nội dung trang CLB">
                 {tabItems.map(({ id, label, icon: Icon }) => (
                     <button
