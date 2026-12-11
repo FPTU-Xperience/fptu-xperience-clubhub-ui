@@ -49,7 +49,7 @@ export default function StudentSessionSources({ api, activityId, onChanged, atte
                 <span><ScanLine size={22} aria-hidden="true" /></span>
                 <div>
                     <h3>Phiên điểm danh</h3>
-                    <p>Mở mã cá nhân của phiên và đưa cho ban tổ chức quét.</p>
+                    <p>Tạo mã cá nhân của phiên rồi dùng app của bạn để quét.</p>
                 </div>
             </header>
             {open === false && (

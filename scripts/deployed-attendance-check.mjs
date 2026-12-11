@@ -5,6 +5,7 @@ const base = process.env.ATTENDANCE_BASE_URL || 'https://fptux-clubhub-ui.pages.
 const browser = await chromium.launch({ channel: process.env.ATTENDANCE_BROWSER_CHANNEL || undefined });
 const version = '11111111-1111-4111-8111-111111111111';
 const personalCode = 'f'.repeat(43);
+const legacyCode = 'c'.repeat(43);
 fs.mkdirSync('TestResults/attendance-online', { recursive: true });
 try {
     for (const width of [1440, 390]) {
@@ -37,17 +38,17 @@ try {
             const send = (body, status = 200) =>
                 route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
             if (req.method() !== 'GET') {
-                if (path === '/api/activities/4/sessions/1/personal-attendance-code') {
+                if (path === '/api/activities/4/sessions/1/self-attendance-code') {
                     assert.equal(organizer, false);
                     assert.equal(attendanceOpen, true);
-                    assert.deepEqual(req.postDataJSON().location, { latitude: 10, longitude: 106, accuracyMeters: 20 });
+                    assert.equal(req.postData(), null);
                     issued++;
                     return send({ challenge: personalCode, sessionId: 1, serverTime: new Date().toISOString(),
                         expiresAt: new Date(Date.now() + 240000).toISOString() });
                 }
                 if (path === '/api/activities/4/resolve-attendance-code') {
                     assert.equal(organizer, true);
-                    assert.equal(req.postDataJSON().code, personalCode);
+                    assert.equal(req.postDataJSON().code, legacyCode);
                     if (verified) return send({ code: 'ATTENDANCE_CODE_USED', message: 'Already used.' }, 409);
                     return send({ activityId: 4, sessionId: 1, participantName: 'Isolated attendance student' });
                 }
@@ -57,7 +58,7 @@ try {
                 assert.ok(req.headers()['idempotency-key']);
                 const body = req.postDataJSON();
                 assert.equal(body.sessionId, 1);
-                assert.equal(body.challenge, personalCode);
+                assert.equal(body.challenge, legacyCode);
                 verified = true;
                 return send({
                     attendanceId: 104,
@@ -158,7 +159,10 @@ try {
         await page.getByAltText('Mã QR điểm danh cá nhân', { exact: true }).waitFor();
         assert.equal(issued, 1);
         assert.equal(checkIns, 0);
-        const path = `/checkin/4?code=${personalCode}`;
+        await page.goto(base + `/checkin/4?code=${personalCode}&flow=self`);
+        await page.getByText('Để tự điểm danh, mở mục Quét QR trên app bằng tài khoản đã tạo mã.').waitFor();
+        assert.equal(checkIns, 0);
+        const path = `/checkin/4?code=${legacyCode}`;
         organizer = true;
         await page.goto(base + path);
         await page.getByText('Phiên #1. Đối chiếu danh tính trước khi xác nhận.', { exact: true }).waitFor();
