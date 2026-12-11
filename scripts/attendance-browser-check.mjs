@@ -9,6 +9,39 @@ const fixture = `${base}/tests/fixtures/attendance.html`;
 const currentCode = 'a'.repeat(43);
 const secondCode = 'b'.repeat(43);
 const reuseServer = process.env.ATTENDANCE_REUSE_SERVER === '1';
+const liveMaps = Boolean(process.env.VITE_GOOGLE_MAPS_API_KEY?.trim());
+const mapsFixture = `
+    const callback = new URL(document.currentScript.src).searchParams.get('callback').split('.').pop();
+    const state = window.__attendanceMap = {};
+    const maps = window.google.maps;
+    maps.importLibrary = async () => ({
+        Map: class {
+            constructor(canvas, options) {
+                const surface = canvas.appendChild(document.createElement('div'));
+                surface.className = 'gm-style';
+                surface.style.height = '100%';
+                state.initialCenter = options.center;
+            }
+            setCenter() {}
+            setZoom() {}
+            fitBounds(bounds) { state.bounds = bounds; }
+            addListener(name, callback) {
+                if (name === 'tilesloaded') queueMicrotask(callback);
+                if (name === 'click') {
+                    state.pick = () => callback({ latLng: { lat: () => 15.97, lng: () => 108.27 } });
+                }
+                return { remove() {} };
+            }
+        },
+        Circle: class {
+            setMap() {}
+            setCenter(center) { this.center = center; }
+            setRadius(radius) { this.radius = radius; }
+            getBounds() { return { center: this.center, radius: this.radius }; }
+        },
+    });
+    maps[callback]();
+`;
 const server = reuseServer ? null : spawn(
     'node',
     [
@@ -21,7 +54,11 @@ const server = reuseServer ? null : spawn(
         '5173',
         '--strictPort',
     ],
-    { stdio: 'inherit', windowsHide: true },
+    {
+        stdio: 'inherit',
+        windowsHide: true,
+        env: liveMaps ? process.env : { ...process.env, VITE_GOOGLE_MAPS_API_KEY: 'attendance-fixture' },
+    },
 );
 const versions = [
     '11111111-1111-4111-8111-111111111111',
@@ -53,6 +90,11 @@ try {
             permissions: ['geolocation', 'camera'],
         });
         const page = await context.newPage();
+        if (!liveMaps) {
+            await page.route(/^https:\/\/maps\.googleapis\.com\/maps\/api\/js\?/, (route) =>
+                route.fulfill({ contentType: 'text/javascript', body: mapsFixture }),
+            );
+        }
         if (reuseServer) {
             await page.route('**/src/context/AuthContext.jsx*', (route) => route.fulfill({
                 contentType: 'text/javascript',
@@ -97,7 +139,7 @@ try {
             location: 'Campus',
             attendancePolicy: policy,
             capabilities: {
-                canEdit: false,
+                canEdit: status === 'SCHEDULED',
                 canClose: status === 'SCHEDULED',
                 canCancel: status !== 'CANCELLED',
                 canRedeemAttendanceCode: status === 'SCHEDULED',
@@ -206,7 +248,13 @@ try {
                 creates++;
                 assert.equal(body.expectedVersion, activityVersion);
                 assert.equal(body.startAt, '2026-11-15T07:00:00.000Z');
-                assert.equal(body.attendancePolicy.mode, 'ONLINE');
+                assert.equal(body.location, 'Hội trường A');
+                assert.equal(body.attendancePolicy.mode, 'ONSITE');
+                assert.deepEqual(body.attendancePolicy.geofence, {
+                    latitude: 15.969,
+                    longitude: 108.26,
+                    radiusMeters: 75,
+                });
                 activityVersion = versions[1];
                 return send({ activityId: 1, activityVersion, items: [session()], total: 1 });
             }
@@ -289,6 +337,73 @@ try {
         ])
             await page.getByLabel(label, { exact: true }).fill(value);
         await page.getByLabel('Hình thức', { exact: true }).selectOption('ONLINE');
+        assert.equal(await page.getByLabel('Vị trí campus', { exact: true }).count(), 0);
+        await page.getByLabel('Hình thức', { exact: true }).selectOption('ONSITE');
+        await page.getByLabel('Bán kính (m)', { exact: true }).fill('75');
+        await page.getByLabel('Địa điểm', { exact: true }).fill('Hội trường A');
+        const latitude = page.getByLabel('Vĩ độ', { exact: true });
+        const longitude = page.getByLabel('Kinh độ', { exact: true });
+        if (width === 1440 && !registeredUsers && (!reuseServer || liveMaps)) {
+            await page.getByRole('button', { name: 'Chọn trên bản đồ', exact: true }).click();
+            const map = page.locator('.v2-attendance-google-map__canvas .gm-style').first();
+            await map.waitFor({ state: 'visible', timeout: 45000 });
+            assert.equal(await latitude.inputValue(), '');
+            if (!liveMaps) {
+                assert.deepEqual(await page.evaluate(() => window.__attendanceMap.initialCenter), {
+                    lat: 15.9688859,
+                    lng: 108.2608913,
+                });
+            }
+            await page.getByLabel('Vị trí campus', { exact: true }).selectOption('dan');
+            await page.getByText('Bán kính điểm danh 75 m', { exact: true }).waitFor({ timeout: 45000 });
+            if (liveMaps) {
+                await map.click({ position: { x: 90, y: 90 }, force: true });
+                await latitude.locator('xpath=self::*[not(@value="15.9688859")]').waitFor();
+                assert.ok(Number(await latitude.inputValue()) > 15);
+                assert.ok(Number(await longitude.inputValue()) > 108);
+                await page.locator('.v2-attendance-location').screenshot({
+                    path: 'TestResults/attendance/google-maps-live.png',
+                });
+            } else {
+                assert.deepEqual(await page.evaluate(() => window.__attendanceMap.bounds), {
+                    center: { lat: 15.9688859, lng: 108.2608913 },
+                    radius: 75,
+                });
+                await page.getByLabel('Bán kính (m)', { exact: true }).fill('120');
+                await page.getByText('Bán kính điểm danh 120 m', { exact: true }).waitFor();
+                assert.equal(await page.evaluate(() => window.__attendanceMap.bounds.radius), 120);
+                await page.evaluate(() => window.__attendanceMap.pick());
+                assert.equal(await latitude.inputValue(), '15.97');
+                assert.equal(await longitude.inputValue(), '108.27');
+            }
+            await page.getByRole('button', { name: 'Ẩn bản đồ', exact: true }).click();
+            await page.getByLabel('Bán kính (m)', { exact: true }).fill('75');
+            console.log(`Google Maps attendance validated using ${liveMaps ? 'the live SDK' : 'the SDK fixture'}.`);
+        }
+        for (const [campus, lat, lng] of [
+            ['hcm', '10.8411276', '106.809883'],
+            ['han', '21.0124167', '105.5252892'],
+            ['dan', '15.9688859', '108.2608913'],
+        ]) {
+            await page.getByLabel('Vị trí campus', { exact: true }).selectOption(campus);
+            assert.equal(await latitude.inputValue(), lat);
+            assert.equal(await longitude.inputValue(), lng);
+            const mapLink = await page.getByRole('link', { name: 'Mở Google Maps' }).getAttribute('href');
+            assert.equal(new URL(mapLink).searchParams.get('query'), `${lat},${lng}`);
+        }
+        const coordinateInput = page.getByLabel('Tọa độ hoặc liên kết Google Maps', { exact: true });
+        await coordinateInput.fill('https://maps.app.goo.gl/example');
+        assert.equal(await page.getByRole('link', { name: 'Mở liên kết rút gọn' }).getAttribute('href'),
+            'https://maps.app.goo.gl/example');
+        await coordinateInput.fill('95, 108.26');
+        await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+        await page.getByRole('alert').filter({ hasText: 'tọa độ ghim' }).waitFor();
+        assert.equal(await latitude.inputValue(), '15.9688859');
+        await coordinateInput.fill('https://www.google.com/maps/search/?api=1&query=15.969%2C108.26');
+        await coordinateInput.press('Enter');
+        assert.equal(creates, 0);
+        assert.equal(await latitude.inputValue(), '15.969');
+        assert.equal(await longitude.inputValue(), '108.26');
         await page.getByRole('button', { name: 'Lưu phiên', exact: true }).evaluate((el) => {
             el.click();
             el.click();
@@ -296,6 +411,13 @@ try {
         await page.getByText('Đã lưu thay đổi phiên điểm danh.', { exact: true }).waitFor();
         assert.equal(creates, 1);
         console.log('created', width);
+        await page.getByRole('button', { name: 'Sửa phiên #1', exact: true }).click();
+        assert.equal(await latitude.inputValue(), '10');
+        assert.equal(await longitude.inputValue(), '106');
+        await page.getByLabel('Vị trí campus', { exact: true }).selectOption('hcm');
+        assert.equal(await latitude.inputValue(), '10.8411276');
+        assert.equal(await page.getByLabel('Bán kính (m)', { exact: true }).inputValue(), '100');
+        await page.getByRole('button', { name: 'Đóng hộp thoại' }).click();
         await page.getByRole('button', { name: 'Xem điểm danh phiên #1', exact: true }).click();
         await page.getByRole('button', { name: 'Ghi điểm danh · Student 105', exact: true }).click();
         await page.getByLabel('Lý do xác minh', { exact: true }).fill('Verified in person');
@@ -386,7 +508,7 @@ try {
         await context.close();
     }
     console.log(
-        'ATTENDANCE_BROWSER_OK: personal QR creation with GPS, organizer confirmation by image and direct link, reuse rejection, disabled closed section, manual verification, and session lifecycle at 1440/390. API traffic isolated.',
+        'ATTENDANCE_BROWSER_OK: campus presets, coordinate import, session lifecycle, personal QR with GPS, organizer confirmation by image and link, reuse rejection, and manual verification at 1440/390. API traffic isolated.',
     );
 } finally {
     await browser?.close();
