@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { validateActivityFile } from '../activity-detail/activity-resources-data';
+import { activityFileKind, validateActivityFile } from '../activity-detail/activity-resources-data';
 import { editorialPath } from './editorial-content-data';
 import { readRichText } from './editorial-rich-text';
 import { clearEditorialDraft, readEditorialDraft, writeEditorialDraft } from './editorial-draft-storage';
@@ -19,13 +19,34 @@ export function attachmentIds(body) {
 export function stageDescriptionFiles(picked, existing = []) {
     if (existing.length + picked.length > 20) throw new Error('Mỗi trang hỗ trợ tối đa 20 tệp.');
     const rows = picked.map((file) => {
-        const kind = /\.(pdf|docx?|xlsx?)$/i.test(file.name) ? 'DOCUMENT' : 'MEDIA';
-        const { mimeType, sizeBytes } = validateActivityFile(file, kind);
-        return { id: crypto.randomUUID(), name: file.name, kind, mimeType, sizeBytes, file };
+        const knownKind = activityFileKind(file);
+        if (!knownKind && (!Number.isFinite(file.size) || file.size <= 0 || file.size > 20 * 1024 * 1024))
+            throw new Error(`Tệp ${file.name} phải nhỏ hơn hoặc bằng 20 MB và không được rỗng.`);
+        const kind = knownKind || 'DOCUMENT';
+        const { mimeType, sizeBytes } = knownKind ? validateActivityFile(file, kind)
+            : { mimeType: 'application/octet-stream', sizeBytes: file.size };
+        return { id: crypto.randomUUID(), name: file.name, kind, mimeType, sizeBytes, file, publicOnSave: true };
     });
     if ([...existing, ...rows].filter((file) => file.file).reduce((sum, row) => sum + row.sizeBytes, 0) >= 25 * 1024 * 1024)
         throw new Error('Mỗi lần lưu chỉ tải lên dưới 25 MB tệp mới.');
     return rows;
+}
+
+export function allowsPublicEditorialUpload(file) {
+    return Boolean(file.file);
+}
+
+export async function appendEditorialUploads(form, api, scope, id, files) {
+    const publicFiles = [];
+    for (const file of files) {
+        if (!file.publicOnSave) {
+            form.append(file.id, file.file.slice(0, file.file.size, file.mimeType), file.name);
+            continue;
+        }
+        const url = await api.uploadPublicEditorialFile(file, scope, id);
+        publicFiles.push({ id: file.id, name: file.name, url });
+    }
+    if (publicFiles.length) form.set('publicFiles', JSON.stringify(publicFiles));
 }
 
 export function useDescriptionDraft(key) {
@@ -84,7 +105,7 @@ export async function saveDescriptionFiles(api, scope, id, description, staged) 
     form.set('body', current.body || '');
     form.set('version', current.version || '');
     form.set('retain', JSON.stringify(retained));
-    for (const file of remaining) form.append(file.id, file.file, file.name);
+    await appendEditorialUploads(form, api, scope, id, remaining);
     const saved = await api.request(path, { method: 'PUT', body: form });
     if (!Array.isArray(saved?.files) || !remaining.every(({ id }) => saved.files.some((row) => row.id === id)))
         throw new Error('Máy chủ chưa xác nhận lưu đủ tệp đính kèm.');

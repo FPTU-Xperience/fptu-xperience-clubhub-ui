@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link2, Paperclip } from 'lucide-react';
-import { AttachmentPreview } from './EditorialContent';
-import { pasteRichText, RichTextToolbar } from './RichTextControls';
+import { AttachmentPreview, EditorialPublicOption } from './EditorialContent';
+import { applyEditorialList, pasteRichText, RichTextToolbar } from './RichTextControls';
+import { droppedEditorialCaret, editorialDrop, editorAttachmentBlocks, insertEditorialBlocks } from './editorial-drop';
 import { documentLink } from './editorial-content-data';
-import { attachmentIds, stageDescriptionFiles } from './description-attachments';
+import { allowsPublicEditorialUpload, attachmentIds, stageDescriptionFiles } from './description-attachments';
 import { createEditorNode, editorNodes, readRichText, richTextPlain, writeRichText } from './editorial-rich-text';
 import './EditorialContent.scss';
 
@@ -58,13 +59,18 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
 
     function command(action, argument) {
         if (locked) return;
+        remember();
         input.current.focus();
         const current = window.getSelection();
         if (selection.current && input.current.contains(selection.current.commonAncestorContainer)) {
             current.removeAllRanges();
             current.addRange(selection.current);
+        } else {
+            current.selectAllChildren(input.current);
+            current.collapseToEnd();
         }
-        document.execCommand(action, false, argument);
+        if (action === 'listStyle') applyEditorialList(argument);
+        else document.execCommand(action, false, argument);
         update();
     }
 
@@ -74,12 +80,13 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
         command('insertHTML', container.innerHTML);
     }
 
-    function addFiles(picked) {
-        if (!draft || locked || !picked.length) return;
+    function addFiles(items, dropRange) {
+        if (!draft || locked || !items.length) return;
         try {
-            const added = stageDescriptionFiles(picked, files);
-            staged.current = [...staged.current, ...added];
-            insert(added.flatMap((row) => [{ file: row.id }, ' ']));
+            const added = editorAttachmentBlocks(items, (picked) => stageDescriptionFiles(picked, files));
+            staged.current = [...staged.current, ...added.files];
+            insertEditorialBlocks(input.current, added.nodes, dropRange || selection.current);
+            update();
             setError('');
         } catch (issue) {
             setError(issue.message);
@@ -99,7 +106,7 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
     return <div className="editorial-editor rich-description-field">
         <span id={labelId}>{label}</span>
         <div className="rich-description-actions">
-            <RichTextToolbar disabled={locked} onCommand={command} />
+            <RichTextToolbar editorRef={input} selectionRef={selection} disabled={locked} onCommand={command} />
             <button type="button" className="v2-button" aria-expanded={linkOpen} disabled={locked}
                 onMouseDown={(event) => event.preventDefault()} onClick={() => setLinkOpen((open) => !open)}>
                 <Link2 size={16} aria-hidden="true" /> Thêm liên kết
@@ -107,9 +114,8 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
             {draft && <label className="rich-description-picker v2-button">
                 <Paperclip size={16} aria-hidden="true" /> Chọn tệp
                 <input type="file" multiple disabled={locked} aria-label="Chọn tệp"
-                    accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.mp4,.webm"
                     onChange={(event) => {
-                        addFiles([...event.target.files]);
+                        addFiles([...event.target.files].map((file) => ({ file })));
                         event.target.value = '';
                     }} />
             </label>}
@@ -120,17 +126,22 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
             className="editorial-rich-input editorial-body" data-placeholder="Nhập mô tả, dán ảnh hoặc kéo thả tệp"
             onInput={update} onBlur={remember} onMouseUp={remember} onKeyUp={remember}
             onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
+            onDrop={async (event) => {
                 event.preventDefault();
-                const range = document.caretRangeFromPoint?.(event.clientX, event.clientY);
-                if (range && input.current.contains(range.commonAncestorContainer)) selection.current = range;
-                addFiles([...event.dataTransfer.files]);
+                if (locked || !draft) return;
+                const range = droppedEditorialCaret(input.current, event.clientX, event.clientY);
+                try {
+                    const items = await editorialDrop(event.dataTransfer);
+                    addFiles(items, range);
+                } catch (issue) {
+                    setError(issue.message || 'Không thể đọc thư mục đã thả.');
+                }
             }}
             onPaste={(event) => {
                 event.preventDefault();
                 remember();
                 const files = [...event.clipboardData.files];
-                if (files.length) { addFiles(files); return; }
+                if (files.length) { addFiles(files.map((file) => ({ file }))); return; }
                 const href = documentLink(event.clipboardData.getData('text/plain'));
                 if (href) { insert([{ tag: 'a', href, children: [href] }, ' ']); return; }
                 pasteRichText(event.clipboardData, command);
@@ -141,8 +152,12 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
             return createPortal(<span className="editorial-attachment">
                 {file.kind === 'MEDIA' && <AttachmentPreview api={editorial?.api} file={file} />}
                 <span>{file.name}{file.file ? ' · Bản nháp' : ''}</span>
+                {allowsPublicEditorialUpload(file) && <EditorialPublicOption file={file} disabled={locked} onChange={(checked) => {
+                    staged.current = staged.current.map((row) => row.id === file.id ? { ...row, publicOnSave: checked } : row);
+                    draft.update(written.current, staged.current);
+                }} />}
                 <button type="button" className="v2-button" aria-label={`Gỡ tệp ${file.name}`} disabled={locked}
-                    onClick={() => { host.remove(); update(); }}>Gỡ</button>
+                    onClick={() => { (host.closest('.editorial-editor-file-block') || host).remove(); update(); }}>Gỡ</button>
             </span>, host, index);
         })}
         {linkOpen && <div className="editorial-link-fields">

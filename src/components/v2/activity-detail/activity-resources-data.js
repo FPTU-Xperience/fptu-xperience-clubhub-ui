@@ -64,12 +64,17 @@ export function validateActivityMediaLink(value) {
     return embed;
 }
 
+function activityFileType(file) {
+    const extension = String(file?.name || '').split('.').pop().toLowerCase();
+    return Object.hasOwn(fileTypes, extension) ? fileTypes[extension] : null;
+}
+
+export function activityFileKind(file) {
+    return file?.name?.includes('.') ? activityFileType(file)?.[0] : undefined;
+}
+
 export function validateActivityFile(file, kind) {
-    const extension = String(file?.name || '')
-        .split('.')
-        .pop()
-        .toLowerCase();
-    const config = fileTypes[extension];
+    const config = activityFileType(file);
     if (!config || config[0] !== kind)
         throw new Error(
             kind === 'DOCUMENT'
