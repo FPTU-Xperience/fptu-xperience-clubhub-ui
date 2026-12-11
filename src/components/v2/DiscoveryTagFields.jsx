@@ -1,15 +1,18 @@
 import { useId, useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { ACTIVITY_TAG_CATEGORIES, EXPERIENCE_TAGS, parseCustomTags, tagDraft, tagSelectionPayload } from '../../services/discovery-tags.js';
 import { Pill } from './DiscoveryLayout';
 import DirectoryFilterSelect from './directory-filter/DirectoryFilterSelect';
 import './DiscoveryTagFields.scss';
 
-export function DiscoveryTagFields({ draft, onChange, activity = false, customOnly = false, automaticTags = [], disabled = false }) {
+export function DiscoveryTagFields({ draft, onChange, activity = false, customOnly = false, automaticTags = [], disabled = false, saveAction }) {
     const hintId = useId();
+    const compact = Boolean(saveAction);
     const customTags = [...new Set(parseCustomTags(draft.customText))];
     return (
-        <fieldset className="v2-discovery-tag-fields" disabled={disabled}>
-            <legend>Tag</legend>
+        <fieldset className={`v2-discovery-tag-fields${compact ? ' is-compact' : ''}`}
+            aria-label={compact ? 'Chỉnh sửa tag' : undefined} disabled={disabled}>
+            {!compact && <legend>Tag</legend>}
             {automaticTags.length > 0 && (
                 <div className="v2-discovery-tag-list v2-discovery-tag-preview" role="group" aria-label="Tag tự động">
                     {automaticTags.map((tag) => <Pill key={tag}>{tag}</Pill>)}
@@ -40,14 +43,18 @@ export function DiscoveryTagFields({ draft, onChange, activity = false, customOn
                     );
                 })}
             </div>}
-            <label className="v2-discovery-tag-input" htmlFor={`${hintId}-custom`}>
-                Tag tự nhập
-                <input id={`${hintId}-custom`} name="customTags" value={draft.customText} maxLength={420} placeholder="Ví dụ: Robot, Thiết kế 3D"
-                    aria-describedby={hintId}
-                    onChange={(event) => onChange({ ...draft, customText: event.target.value })} />
-            </label>
+            <div className={compact ? 'v2-discovery-tag-entry' : undefined}>
+                <label className="v2-discovery-tag-input" htmlFor={`${hintId}-custom`}>
+                    Tag tự nhập
+                    <input id={`${hintId}-custom`} name="customTags" value={draft.customText} maxLength={420}
+                        placeholder="Ví dụ: Robot, Thiết kế 3D"
+                        aria-describedby={hintId}
+                        onChange={(event) => onChange({ ...draft, customText: event.target.value })} />
+                </label>
+                {saveAction}
+            </div>
             <small id={hintId} className="v2-discovery-tag-hint">Phân cách bằng dấu phẩy. Tối đa 10 tag, mỗi tag 40 ký tự.</small>
-            {customTags.length > 0 && (
+            {!compact && customTags.length > 0 && (
                 <div className="v2-discovery-tag-list v2-discovery-tag-preview">
                     {customTags.map((tag) => <Pill key={tag}>{tag}</Pill>)}
                 </div>
@@ -77,12 +84,14 @@ export function DiscoveryTagEditor({ selection, activity, disabled, onSave }) {
         }
     };
     return (
-        <form onSubmit={save}>
+        <form className="v2-discovery-tag-editor" onSubmit={save}>
             <DiscoveryTagFields draft={draft} onChange={setDraft} activity={activity}
-                customOnly={Boolean(selection?.activityType)} disabled={disabled || saving} />
-            <button className="v2-button" type="submit" disabled={!changed || disabled || saving}>
-                {saving ? 'Đang lưu…' : 'Lưu tag'}
-            </button>
+                customOnly={Boolean(selection?.activityType)} disabled={disabled || saving}
+                saveAction={
+                    <button className="v2-button v2-button--primary" type="submit" disabled={!changed || disabled || saving}>
+                        {saving ? 'Đang lưu…' : 'Lưu tag'}
+                    </button>
+                } />
             {error && <p role="alert">{error}</p>}
         </form>
     );
@@ -109,14 +118,22 @@ export function DiscoveryTagList({ tags, limit = tags?.length }) {
     );
 }
 
-export function DiscoveryTagSection({ tags }) {
+export function DiscoveryTagSection({ tags, editor }) {
     const headingId = useId();
-    if (!tags?.length) return null;
-
+    const editorId = useId();
+    const [expanded, setExpanded] = useState(false);
+    if (!tags?.length && !editor) return null;
     return (
         <section className="v2-discovery-tag-section" aria-labelledby={headingId}>
             <h3 id={headingId}>Tag</h3>
-            <DiscoveryTagList tags={tags} />
+            <div className="v2-discovery-tag-row">
+                <DiscoveryTagList tags={tags} />
+                {editor && <button type="button" className="v2-discovery-tag-add" title="Thêm tag" aria-label="Thêm tag"
+                    aria-expanded={expanded} aria-controls={editorId} onClick={() => setExpanded((value) => !value)}>
+                    <Plus size={16} aria-hidden="true" />
+                </button>}
+            </div>
+            {editor && <div id={editorId} hidden={!expanded}>{expanded && editor}</div>}
         </section>
     );
 }

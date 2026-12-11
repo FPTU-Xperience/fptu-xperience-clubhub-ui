@@ -7,7 +7,7 @@ import { documentLink, editorialDocumentLinks, editorialPath, editorialTokens } 
 import { createEditorNode, editorNodes, readRichText, richLinks, writeRichText } from './editorial-rich-text';
 import { clearEditorialDraft, readEditorialDraft, writeEditorialDraft } from './editorial-draft-storage';
 import { appendEditorialUploads, attachmentIds, editorialFileStatus, stageDescriptionFiles } from './description-attachments';
-import { applyEditorialList, pasteRichText, RichTextToolbar } from './RichTextControls';
+import { applyEditorialList, applyEditorialParagraph, pasteRichText, RichTextToolbar } from './RichTextControls';
 import './EditorialContent.scss';
 
 export function useEditorialContent(api, scope, id, sessionKey) {
@@ -266,6 +266,7 @@ export function EditorialEditor({ editorial, fallback = '', onClose }) {
             current.collapseToEnd();
         }
         if (action === 'listStyle') applyEditorialList(value);
+        else if (action === 'formatBlock' && value === 'p') applyEditorialParagraph(field);
         else document.execCommand(action, false, value);
         rememberSelection();
         syncEditor();

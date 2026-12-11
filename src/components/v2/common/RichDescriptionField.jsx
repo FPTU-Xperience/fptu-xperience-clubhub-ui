@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link2, Paperclip } from 'lucide-react';
 import { AttachmentPreview } from './EditorialContent';
-import { applyEditorialList, pasteRichText, RichTextToolbar } from './RichTextControls';
+import { applyEditorialList, applyEditorialParagraph, pasteRichText, RichTextToolbar } from './RichTextControls';
 import { droppedEditorialCaret, editorialDrop, editorAttachmentBlocks, insertEditorialBlocks } from './editorial-drop';
 import { documentLink } from './editorial-content-data';
 import { attachmentIds, editorialFileStatus, stageDescriptionFiles } from './description-attachments';
@@ -70,6 +70,7 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
             current.collapseToEnd();
         }
         if (action === 'listStyle') applyEditorialList(argument);
+        else if (action === 'formatBlock' && argument === 'p') applyEditorialParagraph(input.current);
         else document.execCommand(action, false, argument);
         update();
     }

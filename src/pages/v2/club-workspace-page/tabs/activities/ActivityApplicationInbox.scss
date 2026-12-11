@@ -3,7 +3,20 @@
     padding: 20px;
     border: 1px solid var(--v2-border, #dfe5ed);
     border-radius: 16px;
-    .v2-application-inbox-heading,
+    .v2-application-inbox-heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+    }
+    .v2-application-inbox-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-inline-start: auto;
+    }
     .v2-application-inbox-list li > div {
         display: flex;
         align-items: center;

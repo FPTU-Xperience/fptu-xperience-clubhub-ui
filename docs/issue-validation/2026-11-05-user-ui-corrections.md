@@ -108,3 +108,15 @@ The club information dialog opens on Giới thiệu from both the club name edit
 ## Rich text blocks and formatting controls
 
 Images, files and dropped folders insert as blocks at the drop position. New attachments are public at save. Files already saved internally retain their access rules. File pickers and drop targets accept downloads in any format. Recognized image and video formats keep their previews, and unknown formats are served as binary downloads with their original filenames. The toolbar shows the formatting at the current selection with pressable buttons for paragraphs, four heading levels, and unordered and ordered list styles. Pressing the active heading or list button clears that format.
+
+## Club tournaments, activity rewards and attendance
+
+The club detail and workspace preview show public tournaments and a ranking preview above the navigation. Workspace tournament settings and rankings have their own tab. A separate rewards tab groups the club prize selector, certificate definitions and certificate badges. Tag selection opens from the plus button beside the current tag pills. Campus session operations appear in the activity attendance tab.
+
+The inline tag picker uses toggle pills and a compact, styled text field with the save action beside it. Activity contact details sit below schedule and location in the secondary column, with a single-column layout on narrow screens.
+
+## Activity staffing and recruitment
+
+Club workspace shows the recruitment tab to staffing managers before the first position exists. Approved action assignments support adding, replacing and removing people. Campus activity duties are managed in the assignment tab, and confirmed duties are locked.
+
+The paragraph button converts selected H1–H4 blocks individually and preserves the caret, paragraph breaks, and inline formatting.

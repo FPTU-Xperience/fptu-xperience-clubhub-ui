@@ -44,6 +44,35 @@ export function applyEditorialList(style) {
     }
 }
 
+export function applyEditorialParagraph(editor) {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    const selector = headingTags.join(',');
+    const headings = range.collapsed
+        ? [selectionElement()?.closest(selector)].filter((node) => node && editor.contains(node))
+        : [...editor.querySelectorAll(selector)].filter((node) => {
+            const contents = document.createRange();
+            contents.selectNodeContents(node);
+            return range.compareBoundaryPoints(Range.END_TO_START, contents) < 0
+                && range.compareBoundaryPoints(Range.START_TO_END, contents) > 0;
+        });
+    if (!headings.length) return;
+
+    // Changing each heading separately preserves paragraph breaks and existing inline styles.
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+    const replacements = new Map();
+    for (const heading of headings) {
+        const paragraph = document.createElement('p');
+        const parent = heading.parentNode;
+        parent.replaceChild(paragraph, heading);
+        paragraph.append(...heading.childNodes);
+        replacements.set(heading, paragraph);
+    }
+    selection.setBaseAndExtent(replacements.get(anchorNode) ?? anchorNode, anchorOffset,
+        replacements.get(focusNode) ?? focusNode, focusOffset);
+}
+
 function selectedTextElements(editor, range) {
     const nodes = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
     const selected = [];
