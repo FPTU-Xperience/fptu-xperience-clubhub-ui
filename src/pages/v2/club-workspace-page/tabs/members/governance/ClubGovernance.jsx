@@ -1,3 +1,4 @@
+import DetailTabBar from '../../../../../../components/v2/common/DetailTabBar';
 import { useSearchParams } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { History as HistoryIcon, FileText, Users, ShieldCheck, Plus } from 'lucide-react';
@@ -248,13 +249,25 @@ export default function ClubGovernance({ clubId, readOnly = false, onChanged }) 
                         CLB.
                     </p>
                 </div>
-                <button className="v2-button" disabled={busy} onClick={reload}>
-                    Tải lại BQL
-                </button>
+                <div className="governance-toolbar-actions">
+                    <button className="v2-button" disabled={busy} onClick={reload}>
+                        Tải lại BQL
+                    </button>
+                    {canConfigure && initialized && (
+                        <button
+                            type="button"
+                            className="v2-button v2-button--primary"
+                            disabled={busy}
+                            onClick={() => open({ kind: 'create' })}
+                        >
+                            <Plus size={16} /> Tạo nhóm
+                        </button>
+                    )}
+                </div>
             </header>
             {notice && <p role="status">{notice}</p>}
             {error && !modal && <p role="alert">{error}</p>}
-            <nav className="governance-toolbar-actions" aria-label="Nội dung BQL">
+            <DetailTabBar className="v2-workspace-view-tabs" role="group" aria-label="Nội dung BQL">
                 {[
                     ['groups', 'Nhóm và phân công', Users],
                     ['history', 'Lịch sử', HistoryIcon],
@@ -262,25 +275,16 @@ export default function ClubGovernance({ clubId, readOnly = false, onChanged }) 
                     ['leadership', 'Đề nghị lãnh đạo', ShieldCheck],
                 ].map(([id, label, Icon]) => (
                     <button
-                        className="v2-button"
+                        type="button"
                         key={id}
                         aria-pressed={section === id}
                         disabled={busy}
                         onClick={() => setSection(id)}
                     >
-                        <Icon size={16} /> {label}
+                        <Icon size={16} aria-hidden="true" /> {label}
                     </button>
                 ))}
-                {canConfigure && initialized && (
-                    <button
-                        className="v2-button v2-button--primary"
-                        disabled={busy}
-                        onClick={() => open({ kind: 'create' })}
-                    >
-                        <Plus size={16} /> Tạo nhóm
-                    </button>
-                )}
-            </nav>
+            </DetailTabBar>
             {section === 'groups' && (
                 <>
                     {!period && <p>Chọn học kỳ chính thức trên thanh workspace để xem hoặc cấu hình nhóm.</p>}

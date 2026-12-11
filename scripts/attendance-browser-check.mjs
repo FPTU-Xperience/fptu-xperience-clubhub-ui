@@ -229,12 +229,11 @@ try {
                 }
                 throw new Error('Unexpected attendance read: ' + path);
             }
-            if (path.endsWith('/personal-attendance-code')) {
-                assert.deepEqual(request.postDataJSON().location, { latitude: 10, longitude: 106, accuracyMeters: 20 });
+            if (path.endsWith('/self-attendance-code')) {
+                assert.equal(request.postData(), null);
                 assert.notEqual(actor, 100);
                 challenges++;
                 const code = actor === 104 ? currentCode : secondCode;
-                codes.set(code, actor);
                 const now = Date.now();
                 return send({ challenge: code, sessionId: 1, serverTime: new Date(now).toISOString(), expiresAt: new Date(now + 300000).toISOString() });
             }
@@ -463,12 +462,17 @@ try {
         await page.getByRole('button', { name: 'Tạo mã điểm danh', exact: true }).click();
         const qrImage = page.getByAltText('Mã QR điểm danh cá nhân', { exact: true });
         await qrImage.waitFor();
-        const encodedQr = Buffer.from((await qrImage.getAttribute('src')).split(',')[1], 'base64');
         const personalLink = await page.getByLabel('Liên kết điểm danh cá nhân', { exact: true }).inputValue();
-        assert.equal(personalLink, checkInShareLink(1, currentCode));
+        assert.equal(personalLink, checkInShareLink(1, currentCode, undefined, 'self'));
         assert.equal(challenges, 1);
         assert.equal(checkIns, 0, 'A student displaying a QR never records attendance');
         await page.screenshot({ path: `TestResults/attendance/personal-qr-${width}.png`, fullPage: true });
+
+        // Legacy organizer checks must not use a mobile self token.
+        const legacyCode = 'c'.repeat(43);
+        codes.set(legacyCode, 104);
+        const legacyLink = checkInShareLink(1, legacyCode);
+        const encodedQr = await qr.toBuffer(legacyLink);
 
         await page.getByRole('button', { name: 'Vai quản lý', exact: true }).click();
         const openQr = page.getByRole('button', { name: 'Quét mã cá nhân phiên #1', exact: true });
@@ -487,7 +491,7 @@ try {
         await page.getByText('Đã xác minh điểm danh cho Student 104.', { exact: true }).waitFor();
         assert.equal(checkIns, 1, 'Only one confirmation is posted');
         const identifier = page.getByLabel('Liên kết hoặc mã điểm danh cá nhân', { exact: true });
-        await identifier.fill(personalLink);
+        await identifier.fill(legacyLink);
         await page.getByRole('button', { name: 'Kiểm tra mã', exact: true }).click();
         await page.getByRole('alert').filter({ hasText: 'đã được dùng' }).waitFor();
         assert.equal(checkIns, 1);
@@ -536,7 +540,7 @@ try {
         await context.close();
     }
     console.log(
-        'ATTENDANCE_BROWSER_OK: campus presets, coordinate import, session lifecycle, personal QR with GPS, organizer confirmation by image and link, reuse rejection, and manual verification at 1440/390. API traffic isolated.',
+        'ATTENDANCE_BROWSER_OK: session lifecycle, web self QR without GPS, legacy organizer confirmation, reuse rejection, and manual verification at 1440/390. API traffic isolated.',
     );
 } finally {
     await browser?.close();

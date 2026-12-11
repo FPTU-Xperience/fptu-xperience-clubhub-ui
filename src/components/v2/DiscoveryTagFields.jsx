@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { ACTIVITY_TAG_CATEGORIES, EXPERIENCE_TAGS, parseCustomTags, tagDraft, tagSelectionPayload } from '../../services/discovery-tags.js';
 import { Pill } from './DiscoveryLayout';
@@ -97,6 +97,40 @@ export function DiscoveryTagEditor({ selection, activity, disabled, onSave }) {
     );
 }
 
+export function DiscoveryTagDraftSection({ draft, automaticTags, onChange }) {
+    const [error, setError] = useState('');
+    const labels = [...new Set([...automaticTags, ...parseCustomTags(draft.customText)].filter(Boolean))];
+
+    return (
+        <DiscoveryTagSection tags={labels.map((label) => ({ id: label, label }))} editor={(close) => {
+            const finish = () => {
+                try {
+                    tagSelectionPayload(draft);
+                    setError('');
+                    close();
+                } catch (issue) {
+                    setError(issue.message);
+                }
+            };
+
+            return (
+                <div className="v2-discovery-tag-editor" onKeyDown={(event) => {
+                    if (event.key === 'Enter' && event.target.name === 'customTags' && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        finish();
+                    }
+                }}>
+                    <DiscoveryTagFields customOnly draft={draft} onChange={(value) => {
+                        setError('');
+                        onChange(value);
+                    }} saveAction={<button type="button" className="v2-button v2-button--primary" onClick={finish}>Xong</button>} />
+                    {error && <p role="alert">{error}</p>}
+                </div>
+            );
+        }} />
+    );
+}
+
 export function DiscoveryTagFilter({ items, value, onChange }) {
     const options = useMemo(() => Array.from(new Map(items.flatMap((item) =>
         (item.discoveryTags ?? []).filter((tag) => tag.kind !== 'category')
@@ -122,18 +156,22 @@ export function DiscoveryTagSection({ tags, editor }) {
     const headingId = useId();
     const editorId = useId();
     const [expanded, setExpanded] = useState(false);
+    const toggleRef = useRef(null);
     if (!tags?.length && !editor) return null;
     return (
         <section className="v2-discovery-tag-section" aria-labelledby={headingId}>
             <h3 id={headingId}>Tag</h3>
             <div className="v2-discovery-tag-row">
                 <DiscoveryTagList tags={tags} />
-                {editor && <button type="button" className="v2-discovery-tag-add" title="Thêm tag" aria-label="Thêm tag"
+                {editor && <button ref={toggleRef} type="button" className="v2-discovery-tag-add" title="Thêm tag" aria-label="Thêm tag"
                     aria-expanded={expanded} aria-controls={editorId} onClick={() => setExpanded((value) => !value)}>
                     <Plus size={16} aria-hidden="true" />
                 </button>}
             </div>
-            {editor && <div id={editorId} hidden={!expanded}>{expanded && editor}</div>}
+            {editor && <div id={editorId} hidden={!expanded}>{expanded && (typeof editor === 'function' ? editor(() => {
+                setExpanded(false);
+                toggleRef.current?.focus();
+            }) : editor)}</div>}
         </section>
     );
 }

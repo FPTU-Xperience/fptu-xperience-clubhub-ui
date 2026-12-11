@@ -1,3 +1,4 @@
+import DetailTabBar from '../../../../components/v2/common/DetailTabBar';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../../context/AuthContext';
 import { useWorkspaceSemester } from '../WorkspaceSemesterContext';
@@ -55,8 +56,8 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
         return (
             <PageState
                 status="empty"
-                title="Chọn học kỳ để xem nhiệm vụ sự kiện"
-                description="Cần khoảng thời gian học kỳ chính thức của workspace để tải tuyển dụng và phân công."
+                title="Chọn học kỳ để xem phân công và tuyển mộ"
+                description="Chọn một học kỳ chính thức của CLB để tải dữ liệu."
             />
         );
     if (state.error)
@@ -67,11 +68,11 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
         <section className="v2-workspace-section v2-club-task-page">
             <header>
                 <div>
-                    <h1>Nhiệm vụ & đóng góp</h1>
-                    <p>Tuyển dụng và phân công từ các sự kiện của CLB trong học kỳ đang chọn.</p>
+                    <h1>Phân công và Tuyển mộ</h1>
+                    <p>Theo dõi hành động được giao và các đợt tuyển mộ của CLB trong học kỳ đã chọn.</p>
                 </div>
                 <button type="button" className="v2-button" onClick={() => setRetry((value) => value + 1)}>
-                    Tải lại nhiệm vụ
+                    Tải lại dữ liệu
                 </button>
             </header>
             {!!state.warnings?.length && (
@@ -79,31 +80,30 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
                     {state.warnings.map((message) => (
                         <p key={message}>{message}</p>
                     ))}
-                    <p>Một phần dữ liệu chưa tải được. Tải lại để đối chiếu đầy đủ.</p>
+                    <p>Tải lại để xem đầy đủ phân công và đợt tuyển mộ.</p>
                 </div>
             )}
             {selected ? (
                 <div className="v2-club-task-detail">
                     <button type="button" className="v2-button" onClick={() => setSelection(null)}>
-                        ← Danh sách nhiệm vụ
+                        ← Quay lại danh sách
                     </button>
                     <h2>{selected.activityTitle}</h2>
-                    <div className="v2-club-task-filters" role="group" aria-label="Nội dung nhiệm vụ">
+                    <DetailTabBar className="v2-workspace-view-tabs v2-club-task-views" role="group" aria-label="Phân công và tuyển mộ của hoạt động">
                         {[
-                            ['recruitment', 'Tuyển dụng và duyệt đơn'],
+                            ['recruitment', 'Tuyển mộ và duyệt đơn'],
                             ['assignments', 'Phân công và minh chứng'],
                         ].map(([key, title]) => (
                             <button
                                 type="button"
                                 key={key}
-                                className="v2-button"
                                 aria-pressed={mode === key}
                                 onClick={() => setMode(key)}
                             >
                                 {title}
                             </button>
                         ))}
-                    </div>
+                    </DetailTabBar>
                     <ActivityStaffingPanel
                         key={`${identity}:${selected.activityId}`}
                         activityId={selected.activityId}
@@ -115,10 +115,10 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
                 </div>
             ) : (
                 <>
-                    <div className="v2-club-task-filters" role="group" aria-label="Lọc nhiệm vụ sự kiện">
+                    <div className="v2-club-task-filters" role="group" aria-label="Lọc phân công và đợt tuyển mộ">
                         {[
                             ['all', 'Tất cả'],
-                            ['recruitment', 'Tuyển dụng'],
+                            ['recruitment', 'Tuyển mộ'],
                             ['assignments', 'Phân công'],
                         ].map(([key, title]) => (
                             <button
@@ -138,8 +138,8 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
                             status={state.warnings?.length ? 'error' : 'empty'}
                             title={
                                 state.warnings?.length
-                                    ? 'Chưa đối chiếu đầy đủ nhiệm vụ sự kiện'
-                                    : 'Chưa có tuyển dụng hoặc phân công phù hợp'
+                                    ? 'Chưa tải đủ dữ liệu phân công và tuyển mộ'
+                                    : 'Không tìm thấy phân công hoặc đợt tuyển mộ phù hợp'
                             }
                             onRetry={state.warnings?.length ? () => setRetry((value) => value + 1) : undefined}
                         />
@@ -155,20 +155,20 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
                                     }}
                                 >
                                     <span className="v2-club-task-kind">
-                                        {item.kind === 'recruitment' ? 'Tuyển dụng sự kiện' : 'Phân công sự kiện'}
+                                        {item.kind === 'recruitment' ? 'Đợt tuyển mộ' : 'Phân công hoạt động'}
                                     </span>
                                     <strong>{item.title || item.activityTitle}</strong>
                                     {item.kind === 'recruitment' ? (
                                         <span>
                                             {item.activityTitle} ·{' '}
                                             {item.visibility === 'PRIVATE' ? 'Riêng tư trong CLB' : 'Công khai'} ·{' '}
-                                            {{ OPEN: 'Đang tuyển', CLOSED: 'Đã đóng', DRAFT: 'Bản nháp' }[
+                                            {{ OPEN: 'Đang nhận đơn', CLOSED: 'Đã ngừng nhận đơn', DRAFT: 'Bản nháp' }[
                                                 item.status
                                             ] || item.status}
                                         </span>
                                     ) : (
                                         <span>
-                                            {item.assignments.length} phân công ·{' '}
+                                            {item.assignments.length} lượt phân công ·{' '}
                                             {item.assignments.map((row) => row.actionTitle).join(' · ')}
                                         </span>
                                     )}

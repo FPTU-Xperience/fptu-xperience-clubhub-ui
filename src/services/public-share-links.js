@@ -17,9 +17,10 @@ export function publicShareLink(kind, id, origin = defaultOrigin) {
     return shareUrl(`/${kind}/${id}`, origin).href;
 }
 
-export function checkInShareLink(activityId, code, origin = defaultOrigin) {
+export function checkInShareLink(activityId, code, origin = defaultOrigin, flow) {
     const url = shareUrl(`/checkin/${encodeURIComponent(activityId)}`, origin);
     url.searchParams.set('code', code);
+    if (flow === 'self') url.searchParams.set('flow', flow);
     return url.href;
 }
 

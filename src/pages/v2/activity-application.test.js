@@ -4,6 +4,7 @@ import {
     ACTION_ROLES,
     ACTIVITY_SCALES,
     actionEstimate,
+    changePlannedAttendees,
     applicationEstimate,
     applicationPayload,
     applicationPermission,
@@ -11,9 +12,16 @@ import {
     newActivityPlan,
     prepareActivityPlan,
     isAutomaticActivityPlan,
+    newAction,
+    newFixedApplication,
+    readApplicationObjectives,
+    hasActionPeopleLimit,
+    staffingRange,
+    upgradeActivityDraft,
     validateApplication,
     applicationValidationIssue,
 } from './activity-application/activity-application-data.js';
+import { applicationDraftKey, readApplicationDraft, writeApplicationDraft } from './activity-application/application-local-draft.js';
 
 test('new automatic funded plan uses official effort tier, shared scale and derived caps', () => {
     const fresh = newActivityPlan(7, 'FA26');
@@ -77,6 +85,107 @@ const draft = () => ({
     startTime: '2026-11-01T09:00',
     endTime: '2026-11-01T12:00',
     independentActionsConfirmed: true,
+});
+
+test('fixed plans use direct XP, derived caps, and optional staff assignment', () => {
+    const defaults = newFixedApplication(7, 'FA26');
+    const data = { ...draft(), ...defaults, title: 'Workshop', description: 'Practice', location: 'FPT',
+        activityType: 'Academic', startTime: '2026-11-01T09:00', endTime: '2026-11-01T12:00', objectives: ['Build'] };
+    const host = { userId: 10, assignmentKind: 'HOST', actionClientId: data.actions[1].clientId };
+    data.staffing = [host];
+    assert.equal(applicationValidationIssue(data, 2, now, true, [host]), null);
+    data.actions.push(newAction({ name: 'Staff', contributionRole: 'Organizer' }));
+    data.actions = changePlannedAttendees(data.actions, 100, 1000);
+    assert.deepEqual(data.actions.map((action) => Number(action.expectedPeople)), [1000, 5, 10]);
+    assert.deepEqual(staffingRange(1000, 'Organizer'), { suggested: 10, min: 5, max: 15 });
+    assert.deepEqual(staffingRange(1000, 'Leader'), { suggested: 5, min: 3, max: 7 });
+    assert.deepEqual(applicationEstimate(data).actions.map((row) => row.rawXp), [50000, 375, 500]);
+    assert.deepEqual(applicationPayload(data).actions.map((row) => [row.maxAwardCount, row.maxAwardsPerPerson]), [[1000, 1], [5, 1], [10, 1]]);
+    assert.equal('policyVersion' in applicationPayload(data), false);
+    data.includeStaff = true;
+    assert.equal(applicationValidationIssue(data, 2, now, true, [host]).field, 'staffing-STAFF');
+});
+
+test('an editable standard draft keeps existing references and objectives in the simpler plan', () => {
+    const previous = draft();
+    previous.staffing = [{ userId: 10, assignmentKind: 'HOST', actionClientId: previous.actions[2].clientId }];
+    const upgraded = upgradeActivityDraft(previous);
+    assert.equal(upgraded.fixedActionXp, true);
+    assert.deepEqual(upgraded.objectives, [{ title: '', description: previous.objective }]);
+    assert.equal(upgraded.staffing[0].actionClientId, previous.actions[2].clientId);
+    assert.equal(applicationPayload(upgraded).actions.find((action) => action.clientId === previous.actions[2].clientId).maxAwardsPerPerson, 1);
+    assert.equal(previous.fixedActionXp, undefined);
+});
+
+test('custom action limits survive attendance changes and draft round-trips', () => {
+    const data = newFixedApplication(7, 'FA26');
+    data.actions.push(
+        newAction({ contributionRole: 'Contributor', expectedPeople: 100, hasPeopleLimit: true }),
+        newAction({ contributionRole: 'Contributor', expectedPeople: 40 }),
+        newAction({ contributionRole: 'Contributor', expectedPeople: 100 }),
+    );
+    const saved = applicationPayload(data);
+    assert.equal(saved.actions[2].hasPeopleLimit, true);
+    assert.equal(saved.actions[3].hasPeopleLimit, true);
+    assert.equal(saved.actions[4].hasPeopleLimit, undefined);
+    const restored = changePlannedAttendees(saved.actions, 100, 200);
+    assert.deepEqual(restored.map(({ expectedPeople }) => expectedPeople), [200, 1, 100, 40, 200]);
+    assert.equal(hasActionPeopleLimit(restored[2], 100), true);
+    assert.equal(applicationPayload({ ...data, actions: restored }).actions[3].maxAwardCount, 40);
+    assert.equal(applicationEstimate({ ...data, actions: restored }).actions[3].rawXp, 2000);
+});
+
+test('custom objective titles and descriptions round-trip while old objective text stays editable', () => {
+    const data = {
+        ...draft(),
+        fixedActionXp: true,
+        objectives: [{ title: '  Prototyping  ', description: 'Build a prototype.\nTest it with members.' }, 'Present the result'],
+    };
+    const saved = applicationPayload(data);
+    assert.deepEqual(saved.objectives, ['Prototyping · Build a prototype.\nTest it with members.', 'Present the result']);
+    assert.deepEqual(readApplicationObjectives(saved), [
+        { title: 'Prototyping', description: 'Build a prototype.\nTest it with members.' },
+        { title: '', description: 'Present the result' },
+    ]);
+    assert.deepEqual(readApplicationObjectives({ objectives: ['Present the result'] }), [
+        { title: '', description: 'Present the result' },
+    ]);
+});
+
+test('pinned locations keep a readable name while coordinates stay available for attendance', () => {
+    const mapPoint = { latitude: 10.841438, longitude: 106.809944 };
+    const data = { ...newFixedApplication(7, 'FA26'), ...draft(), fixedActionXp: true, mapPoint,
+        objectives: ['Workshop'], location: 'Tọa độ · 10.841438, 106.809944' };
+    assert.equal(applicationValidationIssue(data, 0, now, true).field, 'location');
+    assert.equal(applicationPayload(data).location, '');
+    const named = { ...data, location: '  FPTU Campus TP.HCM  ' };
+    assert.equal(applicationValidationIssue(named, 0, now, true), null);
+    assert.equal(applicationPayload(named).location, 'FPTU Campus TP.HCM');
+    assert.deepEqual(applicationPayload(named).mapPoint, mapPoint);
+});
+
+test('an incomplete draft survives leaving the editor without passing submission validation', () => {
+    const previousWindow = globalThis.window;
+    const storage = new Map();
+    globalThis.window = { localStorage: {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+        removeItem: (key) => storage.delete(key),
+    } };
+    try {
+        const incomplete = { ...draft(), title: '', startTime: '' };
+        const key = applicationDraftKey(3, 7, 'FA26', 14);
+        assert.equal(applicationPayload(incomplete, { allowIncomplete: true }).startTimeUtc, null);
+        assert.equal(applicationValidationIssue(incomplete, 3, now, true).field, 'title');
+        assert.equal(writeApplicationDraft(key, { draft: incomplete, version: 'v1' }), true);
+        assert.deepEqual(readApplicationDraft(key), { draft: incomplete, version: 'v1' });
+        assert.equal(readApplicationDraft(applicationDraftKey(4, 7, 'FA26', 14)), null);
+        assert.equal(readApplicationDraft(applicationDraftKey(3, 7, 'FA26')), null);
+        writeApplicationDraft(key, null);
+        assert.equal(readApplicationDraft(key), null);
+    } finally {
+        globalThis.window = previousWindow;
+    }
 });
 test('the objective is optional for draft saves and required when leaving step one', () => {
     const data = { ...draft(), objective: '   ' };
@@ -149,7 +258,7 @@ test('all role and scale combinations use multiplier cap and explicit role selec
         65,
     );
 });
-test('counts increase budgets, caps cannot undershoot plan, invalid inputs are rejected', () => {
+test('BOD can propose caps below the plan for review while counts remain positive and bounded', () => {
     for (const field of ['expectedPeople', 'expectedOccurrencesPerPerson', 'maxAwardsPerPerson', 'maxAwardCount']) {
         for (const value of [-1, 0, 1.5, Infinity, 'invalid']) {
             const data = draft();
@@ -159,10 +268,8 @@ test('counts increase budgets, caps cannot undershoot plan, invalid inputs are r
     }
     const data = draft();
     data.actions[0].expectedOccurrencesPerPerson = 2;
-    assert.match(validateApplication(data, now), /Giới hạn/);
-    data.actions[0].maxAwardsPerPerson = 2;
-    data.actions[0].maxAwardCount = 200;
     assert.equal(validateApplication(data, now), '');
+    assert.equal(applicationPayload(data).actions[0].maxAwardCount, 100);
     assert.equal(applicationEstimate(data).rawXp, 12100);
 });
 test('future dates, independent work confirmation, enums and finite totals are required', () => {

@@ -280,37 +280,6 @@
 .club-page-modal-form {
     display: grid;
     gap: 20px;
-    .club-page-info-tabs {
-        display: flex;
-        gap: 6px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid #e2e8f0;
-        flex-wrap: wrap;
-        overflow-x: visible;
-    }
-    .club-page-info-tabs button {
-        flex-shrink: 0;
-        padding: 10px 14px;
-        border: 0;
-        border-radius: 8px;
-        background: transparent;
-        color: #637895;
-        font: inherit;
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
-    }
-    .club-page-info-tabs button[aria-selected='true'] {
-        background: #fff3e9;
-        color: #d95b1c;
-    }
-    .club-page-info-tabs button:hover {
-        background: #f8fafc;
-    }
-    .club-page-info-tabs button:focus-visible {
-        outline: 2px solid #f56818;
-        outline-offset: -2px;
-    }
     .club-page-info-panel {
         min-height: 200px;
     }

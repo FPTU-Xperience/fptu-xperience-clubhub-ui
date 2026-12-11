@@ -1065,3 +1065,10 @@
         margin-block-start: 6px;
     }
 }
+
+@container detail-tab-bar (max-width: 680px) {
+    .v2-detail-tab-list.v2-workspace-view-tabs:not(:has(> button:nth-of-type(3))),
+    .v2-detail-tab-list.v2-workspace-view-tabs:has(> button:nth-of-type(4):last-child) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

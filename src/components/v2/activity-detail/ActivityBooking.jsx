@@ -30,7 +30,7 @@ function Plan({ image, label, compact = false, children }) {
     );
 }
 
-export function VenuePicker({ venues, layouts, selected, onToggle, busy }) {
+export function VenuePicker({ venues, layouts, selected, onToggle, busy, initialView, searchable = false }) {
     const selectedRooms = venues.filter((venue) => selected.includes(venue.id));
     const selectedRoom = selectedRooms[0];
     const buildings = [...new Set(venues.map((venue) => venue.building).filter(Boolean))].sort();
@@ -40,13 +40,18 @@ export function VenuePicker({ venues, layouts, selected, onToggle, busy }) {
         .sort((a, b) => a === 'G' ? -1 : b === 'G' ? 1 : a.localeCompare(b, 'vi', { numeric: true }));
     const [building, setBuilding] = useState(startingBuilding);
     const [floor, setFloor] = useState(selectedRoom?.floor || sortFloors(venues.filter((venue) => venue.building === startingBuilding))[0] || '');
-    const [view, setView] = useState(buildings.length ? 'map' : 'list');
+    const [view, setView] = useState(initialView ?? (buildings.length ? 'map' : 'list'));
+    const [query, setQuery] = useState('');
     const [zoomed, setZoomed] = useState(false);
     const inBuilding = venues.filter((venue) => venue.building === building);
     const floors = sortFloors(inBuilding);
     const campusImage = layouts.find((layout) => !layout.building && !layout.floor)?.imageUrl;
     const floorImage = layouts.find((layout) => layout.building === building && layout.floor === floor && floor)?.imageUrl;
     const roomsOnFloor = inBuilding.filter((venue) => venue.floor === floor);
+    const normalizeSearch = (value) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
+    const searchTerm = normalizeSearch(query.trim());
+    const visibleVenues = searchable && searchTerm ? venues.filter((venue) =>
+        normalizeSearch([venue.name, venue.code, venue.building, venue.floor].join(' ')).includes(searchTerm)) : venues;
     const areas = floorImage ? inBuilding.map((venue) => ({
         ...venue, planArea: venue.floor === floor ? venue.planArea : venue.planAreasByFloor?.[floor],
     })).filter((venue) => venue.planArea) : [];
@@ -130,14 +135,19 @@ export function VenuePicker({ venues, layouts, selected, onToggle, busy }) {
                     {building && !areas.length && !pins.length && <p>Tầng này chưa có phòng được gắn trên sơ đồ.</p>}
                 </>
             )}
-            {view === 'list' && <div className="booking-venues" role="group" aria-label="Địa điểm có thể yêu cầu">
-                {venues.map((venue) => (
-                        <button type="button" key={venue.id} aria-pressed={selected.includes(venue.id)} onClick={() => onToggle(venue.id)}>
+            {view === 'list' && <>
+                {searchable && venues.length > 0 && <input className="booking-venue-search" type="search" aria-label="Tìm phòng"
+                    placeholder="Tìm theo tên phòng, mã phòng hoặc tòa nhà" value={query} onChange={(event) => setQuery(event.target.value)} />}
+                {venues.length > 0 && visibleVenues.length === 0 && <p role="status">Không tìm thấy phòng phù hợp.</p>}
+                {visibleVenues.length > 0 && <div className="booking-venues" role="group" aria-label="Địa điểm có thể yêu cầu">
+                    {visibleVenues.map((venue) => (
+                        <button type="button" key={venue.id} aria-pressed={selected.includes(venue.id)} disabled={busy} onClick={() => onToggle(venue.id)}>
                             <strong>{venue.name}</strong>
                             <small>{[venue.code, venue.venueType, venue.building, venue.floor && `Tầng ${venue.floor}`, venue.capacity > 0 && `${venue.capacity} chỗ`].filter(Boolean).join(' · ')}</small>
                         </button>
                     ))}
-            </div>}
+                </div>}
+            </>}
             {selectedRooms.length > 0 && (
                 <div className="booking-selected-rooms" role="group" aria-label="Phòng đã chọn">
                     {selectedRooms.map((room) => (

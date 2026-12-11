@@ -6,17 +6,6 @@ import { attendanceError } from '../../../services/activity-sessions';
 
 const shareOrigin = import.meta.env.VITE_CLUBHUB_APP_URL;
 
-function currentLocation() {
-    return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) return reject(new Error('Trình duyệt không hỗ trợ vị trí.'));
-        navigator.geolocation.getCurrentPosition(
-            ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude, accuracyMeters: coords.accuracy }),
-            () => reject(new Error('Không lấy được vị trí hiện tại. Kiểm tra quyền vị trí và thử lại.')),
-            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-        );
-    });
-}
-
 export function PersonalAttendanceCode({ api, activityId, session, sessionsPath, onVerified }) {
     const [card, setCard] = useState(null);
     const [error, setError] = useState('');
@@ -69,19 +58,17 @@ export function PersonalAttendanceCode({ api, activityId, session, sessionsPath,
         setError('');
         setBusy(true);
         try {
-            const location = session.attendanceWindow?.requiresLocation ? await currentLocation() : null;
-            if (controller.signal.aborted) return;
             const requestedAt = Date.now();
             const value = await api.request(
-                `/api/activities/${encodeURIComponent(activityId)}/sessions/${session.id}/personal-attendance-code`,
-                { method: 'POST', body: JSON.stringify({ location }), signal: controller.signal },
+                `/api/activities/${encodeURIComponent(activityId)}/sessions/${session.id}/self-attendance-code`,
+                { method: 'POST', signal: controller.signal },
             );
             const ttl = Date.parse(value?.expiresAt) - Date.parse(value?.serverTime);
             if (value?.sessionId !== session.id || !isAttendanceCode(value.challenge) || !(ttl > 0 && ttl <= 300000)) {
                 throw new Error('Máy chủ chưa cấp mã điểm danh hợp lệ.');
             }
             const expiresAt = requestedAt + ttl;
-            const link = checkInShareLink(activityId, value.challenge, shareOrigin);
+            const link = checkInShareLink(activityId, value.challenge, shareOrigin, 'self');
             const { default: qr } = await import('qrcode');
             const image = await qr.toDataURL(link, { width: 420, margin: 4, errorCorrectionLevel: 'M' });
             if (controller.signal.aborted) return;
@@ -99,12 +86,12 @@ export function PersonalAttendanceCode({ api, activityId, session, sessionsPath,
             <strong>Mã điểm danh cá nhân</strong>
             {card ? (
                 <>
-                    <p>Đưa mã cho ban tổ chức quét. Mỗi mã dùng được một lần.</p>
+                    <p>Mở mục Quét QR trên app bằng cùng tài khoản để xác nhận điểm danh.</p>
                     <div className="v2-attendance-qr-frame">
                         <img width="420" height="420" className="v2-attendance-qr" src={card.image} alt="Mã QR điểm danh cá nhân" />
                     </div>
                     <p>Hết hạn lúc {new Date(card.expiresAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
-                    <details><summary>Hiện liên kết cho ban tổ chức</summary>
+                    <details><summary>Hiện liên kết điểm danh cá nhân</summary>
                         <input aria-label="Liên kết điểm danh cá nhân" readOnly value={card.link} onFocus={(event) => event.target.select()} />
                     </details>
                 </>

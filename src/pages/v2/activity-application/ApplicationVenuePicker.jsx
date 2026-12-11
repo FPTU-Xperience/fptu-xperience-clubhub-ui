@@ -22,6 +22,17 @@ export default function ApplicationVenuePicker({ api, clubId, selected, onChange
         onChange(ids, names.join(' · '));
     };
 
+    const locations = catalog?.attendanceLocations;
+    const byBuilding = new Map(Object.entries(locations ?? {}).map(([building, point]) =>
+        [building.toLocaleLowerCase('vi'), point]));
+    const points = selected.map((id) => {
+        const room = catalog?.venues.find((venue) => venue.id === id);
+        return room && (byBuilding.get((room.building ?? '').toLocaleLowerCase('vi')) ?? byBuilding.get(''));
+    });
+    const point = points[0];
+    const hasSharedPoint = point && points.every((item) =>
+        item?.latitude === point.latitude && item.longitude === point.longitude);
+
     return (
         <div className="booking-workspace">
             {error && <div className="booking-callout" role="alert">
@@ -31,15 +42,24 @@ export default function ApplicationVenuePicker({ api, clubId, selected, onChange
             {!catalog && !error && <p role="status">Đang tải sơ đồ…</p>}
             {catalog && <>
                 <VenuePicker venues={catalog.venues} layouts={catalog.layouts} selected={selected}
-                    onToggle={toggle} busy={busy} />
+                    onToggle={toggle} busy={busy} initialView="list" searchable />
                 {selected.filter((id) => !catalog.venues.some((room) => room.id === id)).map((id) => (
                     <button key={id} type="button" className="v2-button" onClick={() => toggle(id)}>
                         Bỏ chọn phòng #{id} đã ngừng nhận booking
                     </button>
                 ))}
             </>}
+            {locations && selected.length > 0 && (
+                <p className="v2-report-editor-hint" role="status">
+                    {hasSharedPoint
+                        ? `Tọa độ điểm danh mặc định: ${point.latitude.toFixed(6)}, ${point.longitude.toFixed(6)} · Bán kính ${catalog.attendanceRadiusMeters} m.`
+                        : points.every(Boolean)
+                            ? 'Các phòng đã chọn thuộc nhiều cơ sở. Chọn tọa độ khi tạo phiên điểm danh.'
+                            : 'Một số phòng chưa có tọa độ mặc định. Có thể thiết lập tọa độ khi tạo phiên điểm danh.'}
+                </p>
+            )}
             <p className="v2-report-editor-hint">
-                Phòng được đề xuất trong hồ sơ. Yêu cầu đặt phòng sẽ vào hàng chờ CTSV khi tạo phiên trực tiếp trùng lịch trong đơn đã duyệt.
+                Đây là phòng đề xuất. Yêu cầu đặt phòng được gửi khi tạo phiên phù hợp sau khi đơn được duyệt.
             </p>
         </div>
     );

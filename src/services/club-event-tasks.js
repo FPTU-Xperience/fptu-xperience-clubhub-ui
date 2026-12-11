@@ -6,7 +6,7 @@ async function allPages(read, key) {
     for (let page = 1; page <= 100; page++) {
         const value = await read(page);
         if (Array.isArray(value)) {
-            if (page !== 1) throw new Error('Nguồn sự kiện đã đổi định dạng phân trang.');
+            if (page !== 1) throw new Error('Định dạng danh sách hoạt động hoặc đợt tuyển mộ đã thay đổi.');
             rows.push(...value);
             total = rows.length;
             break;
@@ -21,14 +21,14 @@ async function allPages(read, key) {
             value.totalPages < 0 ||
             (total != null && count !== total)
         )
-            throw new Error('Chưa tải được danh sách sự kiện/tuyển dụng đầy đủ.');
+            throw new Error('Chưa tải đủ danh sách hoạt động và đợt tuyển mộ.');
         total = count;
         rows.push(...value.items);
         if (page >= value.totalPages) break;
-        if (page === 100) throw new Error('Danh sách sự kiện quá lớn để đối chiếu trong một lượt.');
+        if (page === 100) throw new Error('Danh sách hoạt động hoặc đợt tuyển mộ quá lớn để tải trong một lượt.');
     }
     if (rows.length !== total || new Set(rows.map(key)).size !== rows.length)
-        throw new Error('Danh sách sự kiện/tuyển dụng đã thay đổi. Tải lại để đối chiếu.');
+        throw new Error('Danh sách hoạt động hoặc đợt tuyển mộ đã thay đổi. Vui lòng tải lại.');
     return rows;
 }
 
@@ -61,7 +61,7 @@ export async function loadClubEventTasks(api, clubId, actorId, filters = {}, man
         ) ||
         activities.some((row) => !row.id || String(row.clubId) !== String(clubId))
     )
-        throw new Error('Nhiệm vụ chưa khớp CLB đang mở.');
+        throw new Error('Dữ liệu hoạt động hoặc tuyển mộ không thuộc CLB đang mở.');
     const cards = recruitment
         .filter((row) => row.canView === true || row.visibility === 'PUBLIC' || manager)
         .map((row) => ({ ...row, key: `recruitment:${row.id}`, kind: 'recruitment' }));
@@ -111,7 +111,7 @@ export async function loadClubEventTasks(api, clubId, actorId, filters = {}, man
                                     ?.name ||
                                 staffing.actions.find((action) => String(action.id) === String(row.actionRuleId))
                                     ?.title ||
-                                'Phân công sự kiện',
+                                'Phân công hoạt động',
                         })),
                     });
                 } catch (issue) {

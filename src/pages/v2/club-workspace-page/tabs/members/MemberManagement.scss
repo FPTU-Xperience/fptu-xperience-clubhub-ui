@@ -32,9 +32,6 @@
         &[aria-checked='true'] > span { background: #14804a; justify-content: flex-end; }
         &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     }
-    > .v2-member-switch {
-        margin: 0;
-    }
     > section {
         min-width: 0;
     }
@@ -132,7 +129,6 @@
         margin: 0 0 16px;
         font-size: 18px;
     }
-    .v2-member-switch,
     .v2-member-actions,
     .v2-member-pagination,
     .v2-member-filters {
@@ -143,25 +139,6 @@
     }
     .v2-member-switch {
         margin-bottom: 0;
-        gap: 6px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid #dfe7f1;
-    }
-    .v2-member-switch .v2-button {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        border-color: transparent;
-        padding: 9px 14px;
-        color: #637895;
-        background: transparent;
-        font-size: 13px;
-        font-weight: 600;
-    }
-    .v2-member-switch [aria-pressed='true'] {
-        background: #fff1e6;
-        border-color: transparent;
-        color: #c85412;
     }
     .v2-member-filters {
         margin-bottom: 18px;
