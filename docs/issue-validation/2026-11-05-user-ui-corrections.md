@@ -123,4 +123,4 @@ The paragraph button converts selected H1–H4 blocks individually and preserves
 
 Contest settings and standings are managed in activity detail. The public club page and club edit preview omit the contest tab and summary.
 
-Club public and workspace views list activities in the Hoạt động tab. A banner above the tabs appears only when an eligible contest exists. Activity detail shows contest settings or standings in Tổng quan.
+Club public and workspace views list activities in the Hoạt động tab. A banner above the tabs appears only when an eligible contest exists. Activity workspace shows contest settings in Tổng quan. Public activity detail shows a BXH tab for enabled contests, with registered participants and the contest timeline. The finalization milestone uses the recorded scoring lock time.

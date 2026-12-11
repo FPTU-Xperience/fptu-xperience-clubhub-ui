@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import './ActivityContest.css';
 
 const labels = {
@@ -36,6 +36,41 @@ export function useActivityContest(api, activityId, identity = '') {
         };
     }, [api, activityId, identity, attempt]);
     return { ...result, retry: () => retry((value) => value + 1) };
+}
+
+const contestTime = new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'Asia/Ho_Chi_Minh',
+});
+
+export function ContestTimeline({ activity, finalizedAt }) {
+    const heading = useId();
+    const milestones = [
+        ['Mở đăng ký', activity.registrationOpensAt],
+        ['Đóng đăng ký', activity.registrationClosesAt],
+        ['Bắt đầu giải đấu', activity.startTime],
+        ['Kết thúc giải đấu', activity.endTime],
+        ['Tổng kết và chốt điểm', finalizedAt, 'Chưa chốt điểm'],
+    ];
+    return (
+        <section className="activity-contest activity-contest-timeline" aria-labelledby={heading}>
+            <h2 id={heading}>Mốc thời gian giải đấu</h2>
+            <dl>
+                {milestones.map(([label, value, emptyLabel]) => {
+                    const date = new Date(value || '');
+                    return (
+                        <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>{Number.isFinite(date.getTime())
+                                ? <time dateTime={date.toISOString()}>{contestTime.format(date)}</time>
+                                : emptyLabel || 'Chưa công bố'}</dd>
+                        </div>
+                    );
+                })}
+            </dl>
+        </section>
+    );
 }
 
 export function ContestStandingsTable({ standings, busy, onScore }) {
@@ -155,7 +190,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
             {(issue || catalogError) && <p role="alert">{issue || catalogError}</p>}
             {notice && <p role="status">{notice}</p>}
             {rewardsOnly && !data.canManage && <p>Bạn không có quyền chỉnh sửa quà của hoạt động này.</p>}
-            {rewardsOnly && !data.enabled && <p>Bật giải đấu trong tab Giải đấu để chọn quà theo thứ hạng.</p>}
+            {rewardsOnly && !data.enabled && <p>Bật giải đấu ở Tổng quan hoạt động để chọn quà theo thứ hạng.</p>}
             {settings && data.canManage && (!rewardsOnly || data.enabled) && (
                 <form
                     onSubmit={(event) => {
