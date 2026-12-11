@@ -26,7 +26,10 @@ const mapsFixture = `
             setZoom() {}
             fitBounds(bounds) { state.bounds = bounds; }
             addListener(name, callback) {
-                if (name === 'tilesloaded') queueMicrotask(callback);
+                if (name === 'tilesloaded') {
+                    if (window.__attendanceMapStall) state.lateTiles = callback;
+                    else queueMicrotask(callback);
+                }
                 if (name === 'click') {
                     state.pick = () => callback({ latLng: { lat: () => 15.97, lng: () => 108.27 } });
                 }
@@ -377,6 +380,31 @@ try {
                 assert.equal(await longitude.inputValue(), '108.27');
             }
             await page.getByRole('button', { name: 'Ẩn bản đồ', exact: true }).click();
+            if (!liveMaps) {
+                await page.clock.install();
+                await page.evaluate(() => { window.__attendanceMapStall = true; });
+                await page.getByRole('button', { name: 'Chọn trên bản đồ', exact: true }).click();
+                await map.waitFor();
+                await page.waitForFunction(() => typeof window.__attendanceMap.lateTiles === 'function');
+                const picker = page.getByRole('region', { name: 'Chọn tọa độ trên Google Maps' });
+                await picker.getByRole('status').getByText('Đang tải Google Maps…').waitFor();
+                await page.clock.fastForward(13_000);
+                await picker.getByRole('alert').filter({ hasText: 'mất quá nhiều thời gian' }).waitFor();
+                await map.waitFor({ state: 'hidden' });
+                await page.evaluate(() => window.__attendanceMap.lateTiles());
+                assert.equal(await picker.getByRole('alert').isVisible(), true);
+                await page.getByLabel('Vị trí campus', { exact: true }).selectOption('hcm');
+                assert.equal(await latitude.inputValue(), '10.8411276');
+                await page.evaluate(() => { window.__attendanceMapStall = false; });
+                await picker.getByRole('button', { name: 'Thử tải lại bản đồ' }).click();
+                await picker.getByText('Bán kính điểm danh 120 m').waitFor();
+                await page.evaluate(() => window.gm_authFailure());
+                await picker.getByRole('alert').filter({ hasText: 'từ chối quyền truy cập' }).waitFor();
+                await page.locator('.v2-attendance-location').screenshot({
+                    path: 'TestResults/attendance/google-maps-access-denied.png',
+                });
+                await page.getByRole('button', { name: 'Ẩn bản đồ', exact: true }).click();
+            }
             await page.getByLabel('Bán kính (m)', { exact: true }).fill('75');
             console.log(`Google Maps attendance validated using ${liveMaps ? 'the live SDK' : 'the SDK fixture'}.`);
         }

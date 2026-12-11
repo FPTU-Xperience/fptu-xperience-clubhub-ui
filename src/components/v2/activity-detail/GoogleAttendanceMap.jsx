@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
 let loaderConfigured = false;
+const MAP_LOAD_TIMEOUT_MS = 12_000;
+const MAP_FAILURE_MESSAGES = {
+    timeout: 'Google Maps mất quá nhiều thời gian để tải.',
+    denied: 'Google Maps từ chối quyền truy cập.',
+    error: 'Không tải được Google Maps.',
+};
 
 async function loadMaps(apiKey) {
     const { importLibrary, setOptions } = await import('@googlemaps/js-api-loader');
@@ -32,6 +38,7 @@ export default function GoogleAttendanceMap({ apiKey, center, coordinates, radiu
     const selection = useRef(null);
     const pick = useRef(onPick);
     const [status, setStatus] = useState('loading');
+    const [attempt, setAttempt] = useState(0);
     const { latitude, longitude } = coordinates ?? {};
     const { latitude: centerLatitude, longitude: centerLongitude } = center ?? {};
 
@@ -61,14 +68,29 @@ export default function GoogleAttendanceMap({ apiKey, center, coordinates, radiu
         let failed = false;
         let clickListener;
         let tilesListener;
+        const timeout = window.setTimeout(() => showError('timeout'), MAP_LOAD_TIMEOUT_MS);
 
-        function showError() {
+        function releaseMap() {
+            clickListener?.remove();
+            tilesListener?.remove();
+            clickListener = undefined;
+            tilesListener = undefined;
+            instance.current?.marker.setMap(null);
+            instance.current?.geofence.setMap(null);
+            instance.current = null;
+            canvas.replaceChildren();
+        }
+
+        function showError(nextStatus) {
+            if (!alive || failed) return;
             failed = true;
-            if (alive) setStatus('error');
+            window.clearTimeout(timeout);
+            releaseMap();
+            setStatus(nextStatus);
         }
 
         function handleAuthFailure() {
-            showError();
+            showError('denied');
             previousAuthFailure?.();
         }
 
@@ -88,6 +110,7 @@ export default function GoogleAttendanceMap({ apiKey, center, coordinates, radiu
                     mapTypeControl: false,
                     streetViewControl: false,
                 });
+                if (failed) return;
                 const marker = new Circle({
                     clickable: false,
                     fillColor: '#c2410c',
@@ -105,44 +128,55 @@ export default function GoogleAttendanceMap({ apiKey, center, coordinates, radiu
                 });
                 instance.current = { map, marker, geofence };
                 tilesListener = map.addListener('tilesloaded', () => {
-                    tilesListener.remove();
-                    if (alive && !failed) setStatus('ready');
+                    if (!alive || failed) return;
+                    window.clearTimeout(timeout);
+                    tilesListener?.remove();
+                    tilesListener = undefined;
+                    setStatus('ready');
                 });
                 updateMap(instance.current, selection.current);
                 clickListener = map.addListener('click', ({ latLng }) => {
                     if (latLng) pick.current({ latitude: latLng.lat(), longitude: latLng.lng() });
                 });
             })
-            .catch(showError);
+            .catch(() => showError('error'));
 
         return () => {
             alive = false;
-            clickListener?.remove();
-            tilesListener?.remove();
-            instance.current?.marker.setMap(null);
-            instance.current?.geofence.setMap(null);
-            instance.current = null;
-            canvas.replaceChildren();
+            window.clearTimeout(timeout);
+            releaseMap();
             if (window.gm_authFailure === handleAuthFailure) window.gm_authFailure = previousAuthFailure;
         };
-    }, [apiKey]);
+    }, [apiKey, attempt]);
 
-    const unavailable = !apiKey || status === 'error';
+    const failure = !apiKey ? MAP_FAILURE_MESSAGES.error : MAP_FAILURE_MESSAGES[status];
 
     return (
         <section className="v2-attendance-google-map" aria-label="Chọn tọa độ trên Google Maps">
-            {unavailable ? (
-                <p className="v2-attendance-google-map__status" role="alert">
-                    Không tải được Google Maps. Bạn có thể chọn campus hoặc nhập tọa độ.
-                </p>
-            ) : (
-                status === 'loading' && (
-                    <p className="v2-attendance-google-map__status" role="status">
-                        Đang tải Google Maps…
+            {failure ? (
+                <div className="v2-attendance-google-map__failure">
+                    <p className="v2-attendance-google-map__status" role="alert">
+                        {failure} Chọn campus hoặc bấm Mở Google Maps để lấy tọa độ.
                     </p>
-                )
+                    {apiKey && status !== 'denied' && (
+                        <button
+                            className="v2-button"
+                            type="button"
+                            onClick={() => {
+                                setStatus('loading');
+                                setAttempt((value) => value + 1);
+                            }}
+                        >
+                            Thử tải lại bản đồ
+                        </button>
+                    )}
+                </div>
+            ) : status === 'loading' && (
+                <p className="v2-attendance-google-map__status" role="status">
+                    Đang tải Google Maps…
+                </p>
             )}
-            <div className="v2-attendance-google-map__canvas" ref={canvasRef} hidden={unavailable} />
+            <div className="v2-attendance-google-map__canvas" ref={canvasRef} hidden={Boolean(failure)} />
             {status === 'ready' && coordinates && Number.isFinite(radiusMeters) && radiusMeters > 0 && (
                 <p>Bán kính điểm danh {radiusMeters} m</p>
             )}
