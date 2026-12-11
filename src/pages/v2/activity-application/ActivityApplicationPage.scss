@@ -1,7 +1,17 @@
-.v2-activity-application {
-    .v2-report-editor-steps {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+.v2-report-editor.v2-activity-application .v2-report-editor-steps {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: clamp(2px, 1vw, 8px);
+
+    button {
+        min-width: 0;
+        padding-inline: min(10px, 8%);
+        overflow-wrap: anywhere;
     }
+}
+
+.v2-activity-application {
     .v2-report-editor-card[hidden] {
         display: none;
     }
@@ -72,6 +82,43 @@
         padding: 0;
         accent-color: #ea580c;
     }
+    .v2-fixed-action-plan {
+        display: grid;
+        gap: 16px;
+        min-width: 0;
+
+        .v2-report-editor-card-heading { margin: 0; }
+        .v2-action-plan-card { min-width: 0; overflow-wrap: anywhere; }
+
+        .v2-action-plan-option {
+            align-self: end;
+            align-items: center;
+            min-height: 46px;
+            margin: 0;
+            font-size: 14px;
+
+            input {
+                appearance: none;
+                margin: 0;
+                border: 1px solid #94a3b8;
+                border-radius: 4px;
+                cursor: inherit;
+
+                &:checked {
+                    border-color: #ea580c;
+                    background: #ea580c
+                        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='m4 9 3 3 7-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+                        center / 18px 18px no-repeat;
+                }
+
+                &:disabled { opacity: 0.55; }
+
+                @media (forced-colors: active) {
+                    appearance: auto;
+                }
+            }
+        }
+    }
     .v2-application-venue {
         min-width: 0;
         margin: 18px 0;
@@ -88,6 +135,30 @@
         > .v2-report-editor-field { margin-bottom: 0; }
         .booking-workspace { min-width: 0; }
         .booking-venue-search { width: 100%; min-width: 0; }
+    }
+
+    .v2-application-map-picker {
+        display: grid;
+        gap: 10px;
+
+        > p { margin: 0; }
+    }
+
+    .v2-activity-location-map {
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+
+        > button { justify-self: start; }
+    }
+
+    .v2-activity-location-map-canvas {
+        height: clamp(260px, 45vw, 420px);
+        overflow: hidden;
+        border-radius: 10px;
+        background: #f1f5f9;
+
+        .maplibregl-canvas-container.maplibregl-interactive { cursor: crosshair; }
     }
 
     .v2-application-venue-modes {
@@ -177,12 +248,14 @@
         line-height: 1.7;
     }
 }
-@media (max-width: 900px) {
-    .v2-activity-application .v2-report-editor-steps {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
 @media (max-width: 600px) {
+    .v2-report-editor.v2-activity-application .v2-report-editor-steps button {
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 4px;
+        text-align: center;
+    }
+
     .v2-activity-application {
         .v2-application-approval-path {
             flex-direction: column;
@@ -204,8 +277,7 @@
 }
 .v2-action-plan-list {
     display: grid;
-    gap: 10px;
-    padding: 4px 8px 4px 2px;
+    gap: 12px;
 
     > .v2-action-plan-card { margin-block: 0; }
 }
@@ -242,12 +314,6 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px;
-}
-
-.v2-application-tags fieldset {
-    border: 0;
-    border-radius: 12px;
-    background: var(--v2-surface-soft, #f4f7fb);
 }
 
 .v2-application-field-error { color: var(--v2-danger, #b91c1c); }

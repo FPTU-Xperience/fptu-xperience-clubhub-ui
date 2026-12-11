@@ -3,27 +3,29 @@ import { useEditorialContent } from '../../../components/v2/common/EditorialCont
 import { saveDescriptionFiles, useDescriptionDraft } from '../../../components/v2/common/description-attachments';
 import { clearEditorialDraft, writeEditorialDraft } from '../../../components/v2/common/editorial-draft-storage';
 import RichDescriptionField from '../../../components/v2/common/RichDescriptionField';
-import { DiscoveryTagFields } from '../../../components/v2/DiscoveryTagFields';
+import { DiscoveryTagDraftSection } from '../../../components/v2/DiscoveryTagFields';
 import { ACTIVITY_TYPES, tagDraft } from '../../../services/discovery-tags';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, MapPin, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import PageState from '../../../components/v2/PageState';
-import WorkspacePolicyStatus from '../../../components/v2/activity-detail/WorkspacePolicyStatus';
 import {
     ACTION_ROLES,
     ACTIVITY_SCALES,
     STAFFING_KINDS,
     actionEstimate,
     applicationEstimate,
+    applicationLocationName,
     applicationPayload,
     applicationPermission,
     formatXp,
     newAction,
     newApplication,
+    newApplicationObjective,
     prepareActivityPlan,
     isAutomaticActivityPlan,
     newFixedApplication,
+    readApplicationObjectives,
     upgradeActivityDraft,
     recruitmentCapacity,
     staffingAction,
@@ -37,6 +39,7 @@ import {
 } from '../../../services/activity-application-contract.js';
 import FixedActionPlan, { FixedRecruitment } from './FixedActionPlan';
 import ApplicationVenuePicker from './ApplicationVenuePicker';
+import ApplicationMapPicker from './ApplicationMapPicker';
 import FundingPlanFields from './FundingPlanFields';
 import { applicationStatusLabels } from './application-inbox.js';
 import { applicationDraftKey, readApplicationDraft, writeApplicationDraft } from './application-local-draft.js';
@@ -46,15 +49,15 @@ import { activitySemesterCode, isActivityApplicationSemester, workspaceSemesterF
 const standardSteps = ['Thông tin hoạt động', 'Nhân sự & điểm trải nghiệm', 'Kiểm tra & gửi duyệt'];
 const ValidationContext = createContext(null);
 const applicationErrors = {
-    INVALID_ACTION: 'Kiểm tra tên phần việc, XP mỗi người và số người dự kiến ở bước Phần việc & dự toán XP.',
-    INVALID_APPLICATION: 'Kiểm tra thông tin hoạt động và số lượng phần việc trước khi gửi lại.',
+    INVALID_ACTION: 'Kiểm tra tên hành động, XP mỗi người và số người dự kiến ở bước Hành động & dự toán XP.',
+    INVALID_APPLICATION: 'Kiểm tra thông tin hoạt động và số lượng hành động trước khi gửi lại.',
     INVALID_SCHEDULE: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
     OUTSIDE_SEMESTER: 'Lịch dự kiến phải nằm trong học kỳ hiện tại.',
     APPLICATION_SCHEDULE_EXPIRED: 'Thời gian bắt đầu đã qua. Cập nhật lịch dự kiến trước khi gửi.',
-    INVALID_STAFFING: 'Kiểm tra số lượng và phần việc của các thành viên đã phân công.',
-    INVALID_POSITION: 'Kiểm tra các phần việc tuyển bổ sung và số chỗ còn trống.',
+    INVALID_STAFFING: 'Kiểm tra số lượng và hành động của các thành viên đã phân công.',
+    INVALID_POSITION: 'Kiểm tra các hành động tuyển bổ sung và số chỗ còn trống.',
 };
-const fixedSteps = ['Thông tin hoạt động', 'Phần việc & dự toán XP', 'Phân công nhân sự', 'Kiểm tra & gửi duyệt'];
+const fixedSteps = ['Thông tin hoạt động', 'Hành động & dự toán XP', 'Phân công nhân sự', 'Kiểm tra & gửi duyệt'];
 function Field({ label, value, onChange, options, multiline, ...props }) {
     const id = useId();
     const issue = useContext(ValidationContext);
@@ -117,6 +120,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         ),
     );
     const draft = useMemo(() => prepareActivityPlan(formDraft), [formDraft]);
+    const objectives = draft.fixedActionXp ? readApplicationObjectives(draft) : [];
     const steps = draft.fixedActionXp ? fixedSteps : standardSteps;
     const staffingStage = draft.fixedActionXp ? 2 : 1;
     const reviewStage = steps.length - 1;
@@ -207,10 +211,11 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     String(value.clubId) !== String(workspace?.clubId || context?.clubId)
                 )
                     throw new Error('Hồ sơ không hợp lệ hoặc không thuộc CLB này.');
+                const { objectiveDetails, ...application } = value;
                 const restored = {
                     ...newApplication(value.clubId, value.period),
-                    ...value,
-                    objectives: value.objectives?.length ? value.objectives : [value.objective || ''],
+                    ...application,
+                    objectives: readApplicationObjectives({ ...application, objectiveDetails }),
                     fundingEnabled: value.rawBudget != null,
                     staffing: value.staffing ?? [],
                     activityType: value.activityType ?? '',
@@ -282,9 +287,16 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
             field?.removeAttribute('aria-describedby');
         };
     }, [validationIssue]);
+    const validateStep = (step) => {
+        const issue = applicationValidationIssue(draft, step, Date.now(), true, staffingRoster ?? [], semester);
+        if (issue?.stage === 0 && issue.field !== 'location') return issue;
+        if (draft.fixedActionXp && !draft.venueIds?.length && !draft.mapPoint)
+            return { stage: 0, field: 'location', message: useCampusMap ? 'Chọn ít nhất một phòng campus.' : 'Ghim địa điểm trên bản đồ.' };
+        return issue;
+    };
     const navigateStep = (next) => {
         if (next > stage) {
-            const issue = applicationValidationIssue(draft, next === reviewStage ? 2 : next - 1, Date.now(), true, staffingRoster ?? [], semester);
+            const issue = validateStep(next === reviewStage ? 2 : next - 1);
             if (issue) {
                 setError(issue.message);
                 setValidationIssue(issue);
@@ -302,6 +314,11 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         setValidationIssue(null);
     };
     const change = (key, value) => updateDraft((current) => ({ ...current, [key]: value }));
+    const changeObjective = (index, field, value) => updateDraft((current) => ({
+        ...current,
+        objectives: readApplicationObjectives(current).map((item, position) =>
+            position === index ? { ...item, [field]: value } : item),
+    }));
     const changeAction = (id, key, value) =>
         updateDraft((current) => ({
             ...current,
@@ -311,11 +328,12 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const addStaffing = (assignmentKind, value) => {
         if (!value) return;
         const member = staffingRoster?.find((row) => row.userId === Number(value) && row.assignmentKind === assignmentKind);
-        if (!member) return;
+        if (!member || draft.staffing.some((row) => row.userId === member.userId)) return;
         change('staffing', [...draft.staffing, { ...member, actionClientId: staffingAction(draft.actions, assignmentKind) }]);
+        setStaffingSearch((current) => ({ ...current, [assignmentKind]: '' }));
     };
     const changeVenues = (venueIds, names) => {
-        setDraft((current) => ({ ...current, venueIds, location: names }));
+        setDraft((current) => ({ ...current, venueIds, location: names, mapPoint: null }));
         setError('');
         setValidationIssue(null);
     };
@@ -326,7 +344,8 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         const savingDetailsOnly = !submit && draft.automaticFunding && draft.fundingEnabled
             && !draft.fundingAttributes?.tier && receipt?.rawBudget == null;
         const content = savingDetailsOnly ? { ...draft, fundingEnabled: false } : draft;
-        const validation = !submit && draft.fixedActionXp ? null : applicationValidationIssue(content, 3, Date.now(), submit, staffingRoster ?? [], semester, !submit);
+        const validation = submit ? validateStep() : draft.fixedActionXp ? null
+            : applicationValidationIssue(content, 3, Date.now(), false, staffingRoster ?? [], semester, true);
         if (validation) {
             setError(validation.message);
             setValidationIssue(validation);
@@ -486,7 +505,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 </span>
                 <ArrowRight size={18} />
                 <span>
-                    <strong>Triển khai hoạt động</strong>Ghi nhận lượt tham gia và phần việc
+                    <strong>Triển khai hoạt động</strong>Ghi nhận lượt tham gia và hành động
                 </span>
                 <ArrowRight size={18} />
                 <span>
@@ -551,18 +570,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     )}
                     {toast && <div className="v2-application-toast" role="status">{toast}</div>}
                     <ValidationContext.Provider value={validationIssue}>
-                    {receipt && (
-                        <p className="v2-report-editor-notice" role="status">
-                            Hồ sơ #{receipt.id} đã lưu. {!draft.fixedActionXp && draft.fundingEnabled && receipt.rawBudget == null ? 'Chưa lưu dự toán. Chọn mức công sức và hoàn tất kế hoạch trước khi gửi duyệt.' : 'Dự toán Xperience Point:'}{' '}
-                            {applicationXpLabel(receipt)}.{' '}
-                            <Link to={`${location.pathname}?${resumeQuery}`}>Mở lại bản đã lưu</Link>
-                        </p>
-                    )}
                     <fieldset disabled={busy || Boolean(receipt && !canUpdate)} className="v2-application-fields">
-                        <WorkspacePolicyStatus api={api} clubId={draft.clubId} semesterId={draft.period} />
-                        <p className="v2-report-editor-notice">
-                            Điểm đề xuất chỉ để tham khảo, chưa phải Xperience Point được ghi nhận.
-                        </p>
                         <section hidden={stage !== 0} data-step="0" className="v2-report-editor-card">
                             <h2>Thông tin hoạt động</h2>
                             <Field
@@ -585,7 +593,6 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 onChange={(value) => change('isInternal', value === 'true')} />
                             <h3>Lịch dự kiến</h3>
                             <div className="v2-report-editor-grid">
-                                <div><strong>Học kỳ</strong><p>{semester?.name || semester?.code || draft.period}</p></div>
                                 <Field
                                     label="Thời gian bắt đầu *"
                                     type="datetime-local"
@@ -602,18 +609,16 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 />
                             </div>
                             <p className="v2-report-editor-hint">Thời gian theo giờ Việt Nam (UTC+7).</p>
-                            <div className="v2-application-tags">
-                            <DiscoveryTagFields customOnly automaticTags={[...new Set([activityTypeLabel, hostName].filter(Boolean))]}
+                            <DiscoveryTagDraftSection automaticTags={[activityTypeLabel, hostName]}
                                 draft={draft.discoveryTagDraft ?? tagDraft()}
                                 onChange={(value) => change('discoveryTagDraft', value)}
                             />
-                            </div>
                             <fieldset className="v2-application-venue">
                                 <legend>Địa điểm dự kiến <span aria-hidden="true">*</span></legend>
                                 <div className="v2-application-venue-modes" role="group" aria-label="Cách khai địa điểm">
-                                    {[[false, 'Nhập địa điểm', MapPin], [true, 'Chọn phòng campus', Building2]].map(([campus, label, Icon]) => (
+                                    {[[false, draft.fixedActionXp ? 'Ghim trên bản đồ' : 'Nhập địa điểm', MapPin], [true, 'Chọn phòng campus', Building2]].map(([campus, label, Icon]) => (
                                         <button key={label} type="button" aria-pressed={campus === useCampusMap}
-                                            name={campus && useCampusMap ? 'location' : undefined}
+                                            name={campus === useCampusMap && (campus || (draft.fixedActionXp && !draft.mapPoint)) ? 'location' : undefined}
                                             onClick={() => {
                                                 if (campus === useCampusMap) return;
                                                 setUseCampusMap(campus);
@@ -623,15 +628,25 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         </button>
                                     ))}
                                 </div>
+                                {validationIssue?.field === 'location' && (useCampusMap || (draft.fixedActionXp && !draft.mapPoint))
+                                    && <small className="v2-application-field-error">{validationIssue.message}</small>}
                                 {useCampusMap ? (
-                                    <>
-                                        {validationIssue?.field === 'location' && <small className="v2-application-field-error">{validationIssue.message}</small>}
-                                        <ApplicationVenuePicker api={api} clubId={draft.clubId} selected={draft.venueIds ?? []}
-                                            onChange={changeVenues} busy={busy || Boolean(receipt && !canUpdate)} />
-                                    </>
-                                ) : (
+                                    <ApplicationVenuePicker api={api} clubId={draft.clubId} selected={draft.venueIds ?? []}
+                                        onChange={changeVenues} busy={busy || Boolean(receipt && !canUpdate)} />
+                                ) : draft.fixedActionXp ? (<>
+                                    <ApplicationMapPicker point={draft.mapPoint} disabled={busy || Boolean(receipt && !canUpdate)}
+                                        onSelect={(point, name) => updateDraft((current) => ({
+                                            ...current,
+                                            mapPoint: point,
+                                            venueIds: [],
+                                            location: current.mapPoint?.latitude === point.latitude && current.mapPoint?.longitude === point.longitude
+                                                ? applicationLocationName(current) || name : name,
+                                        }))} />
+                                    {draft.mapPoint && <Field label="Tên địa điểm hoặc địa chỉ *" name="location" maxLength={200}
+                                        value={applicationLocationName(draft)} onChange={(value) => change('location', value)} />}
+                                </>) : (
                                     <Field label="Tên địa điểm hoặc địa chỉ" name="location" value={draft.location} maxLength={200}
-                                        placeholder="Ví dụ: Hội trường A, tầng 2" onChange={(v) => change('location', v)} />
+                                        onChange={(value) => change('location', value)} />
                                 )}
                             </fieldset>
                             <RichDescriptionField id="activity-application-description" name="description" label="Nội dung hoạt động *"
@@ -640,14 +655,19 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 onChange={(value) => change('description', value)} />
                             {draft.fixedActionXp ? <div className="v2-proposed-objectives">
                                 <h3>Mục tiêu</h3>
-                                {draft.objectives.map((text, index) => <div className="v2-action-plan-card" key={index}>
-                                    <Field label={`Mục tiêu ${index + 1}`} name={`objective-${index}`} maxLength={2000} multiline value={text}
-                                        onChange={(value) => change('objectives', draft.objectives.map((item, position) => position === index ? value : item))} />
-                                    <button type="button" className="v2-button" disabled={draft.objectives.length === 1}
-                                        onClick={() => change('objectives', draft.objectives.filter((_, position) => position !== index))}>Xóa mục tiêu</button>
+                                {objectives.map(({ title, description }, index) => <div className="v2-action-plan-card"
+                                    key={index} role="group" aria-label={`Mục tiêu ${index + 1}`}>
+                                    <Field label="Tiêu đề" name={`objective-title-${index}`} maxLength={120}
+                                        placeholder={`Mục tiêu ${index + 1}`} value={title}
+                                        onChange={(value) => changeObjective(index, 'title', value)} />
+                                    <Field label="Nội dung mục tiêu" name={`objective-description-${index}`}
+                                        maxLength={2000} multiline value={description}
+                                        onChange={(value) => changeObjective(index, 'description', value)} />
+                                    <button type="button" className="v2-button" disabled={objectives.length === 1}
+                                        onClick={() => change('objectives', objectives.filter((_, position) => position !== index))}>Xóa mục tiêu</button>
                                 </div>)}
-                                <button type="button" className="v2-button" disabled={draft.objectives.length >= 20}
-                                    onClick={() => change('objectives', [...draft.objectives, ''])}><Plus size={16} /> Thêm mục tiêu</button>
+                                <button type="button" className="v2-button" disabled={objectives.length >= 20}
+                                    onClick={() => change('objectives', [...objectives, newApplicationObjective()])}><Plus size={16} /> Thêm mục tiêu</button>
                             </div> : <Field label="Mục tiêu *" name="objective" value={draft.objective} maxLength={2000}
                                 multiline onChange={(value) => change('objective', value)} />}
                         </section>
@@ -674,10 +694,10 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         change('actions', [...draft.actions, newAction()]);
                                     }}
                                 >
-                                    <Plus size={16} /> Thêm phần việc
+                                    <Plus size={16} /> Thêm hành động
                                 </button>
                             </div>
-                            <p className="v2-report-editor-hint">Nhập số người theo từng vai trò, không tính một người hai lần cho cùng phần việc. {draft.fundingEnabled && 'Dự toán giả định hoàn thành đầy đủ và chưa có thưởng kết quả.'}</p>
+                            <p className="v2-report-editor-hint">Nhập số người theo từng vai trò, không tính một người hai lần cho cùng hành động. {draft.fundingEnabled && 'Dự toán giả định hoàn thành đầy đủ và chưa có thưởng kết quả.'}</p>
                             <button type="button" className="v2-button" onClick={() => setAdvanced(value => !value)} aria-expanded={advanced}>
                                 {advanced ? 'Ẩn thiết lập chi tiết' : 'Thiết lập chi tiết'}
                             </button>
@@ -687,7 +707,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     <article className="v2-application-action" key={action.clientId}>
                                         <div className="v2-report-editor-card-heading">
                                             <h3>
-                                                {action.name || 'Phần việc chưa đặt tên'}
+                                                {action.name || 'Hành động chưa đặt tên'}
                                             </h3>
                                             <button
                                                 type="button"
@@ -708,7 +728,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         </div>
                                         <div className="v2-report-editor-grid">
                                             {(advanced || !action.name) && <Field
-                                                label="Tên phần việc"
+                                                label="Tên hành động"
                                                 value={action.name}
                                                 maxLength={120}
                                                 onChange={(v) => changeAction(action.clientId, 'name', v)}
@@ -728,7 +748,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                                 onChange={(v) => changeAction(action.clientId, 'contributionRole', v)}
                                             />}
                                             {!draft.automaticFunding && <Field
-                                                label={`Quy mô action ${index + 1}`}
+                                                label={`Quy mô hành động ${index + 1}`}
                                                 value={action.scaleSource === 'ACTIVITY' ? 'ACTIVITY' : action.scale}
                                                 options={[['ACTIVITY', 'Kế thừa quy mô hoạt động'], ...ACTIVITY_SCALES]}
                                                 onChange={(v) => {
@@ -757,11 +777,11 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                                 />
                                             ))}
                                             {(advanced || !draft.automaticFunding) && <Field
-                                                label="Cách xác minh phần việc"
+                                                label="Cách xác minh hành động"
                                                 value={action.verificationMethod}
                                                 options={[
                                                     ['ATTENDANCE', 'Điểm danh / check-in'],
-                                                    ['WORK_REVIEW', 'Nghiệm thu phần việc'],
+                                                    ['WORK_REVIEW', 'Nghiệm thu hành động'],
                                                 ]}
                                                 onChange={(v) => changeAction(action.clientId, 'verificationMethod', v)}
                                             />}
@@ -786,7 +806,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     onChange={(event) => change('independentActionsConfirmed', event.target.checked)}
                                 />
                                 <span>
-                                    Tôi xác nhận các phần việc độc lập. Chủ trì / hỗ trợ không tính lại
+                                    Tôi xác nhận các hành động độc lập. Chủ trì / hỗ trợ không tính lại
                                     phần tham dự đã bao gồm trong điểm nền.
                                 </span>
                             </label>
@@ -800,42 +820,55 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 Thêm Staff ở bước dự toán
                             </button>}
                             <div className={draft.fixedActionXp ? 'v2-application-staffing-grid' : undefined}>
-                            {STAFFING_KINDS.filter(([kind]) => !draft.fixedActionXp || draft.includeStaff || kind !== 'STAFF').map(([kind, label, memberRole]) => (
-                                <div key={kind} className={draft.fixedActionXp ? 'v2-action-plan-card' : undefined}>
-                                    {draft.fixedActionXp && <><h3>{label} · {draft.staffing.filter((row) => row.assignmentKind === kind).length}/{draft.actions.find((action) => action.clientId === staffingAction(draft.actions, kind))?.expectedPeople || 0}</h3>
-                                        <Field label="Tìm thành viên" value={staffingSearch[kind] || ''}
-                                            onChange={(value) => setStaffingSearch((current) => ({ ...current, [kind]: value }))} /></>}
-                                    <Field
-                                        label={`${label} · ${memberRole} *`}
-                                        name={`staffing-${kind}`}
-                                        value=""
-                                        disabled={!staffingRoster}
-                                        onChange={(value) => addStaffing(kind, value)}
-                                        options={[
-                                            ['', 'Chọn thành viên'],
-                                            ...(staffingRoster ?? [])
-                                                .filter((row) => row.assignmentKind === kind && !draft.staffing.some((item) => item.userId === row.userId)
-                                                    && (!draft.fixedActionXp || row.displayName?.toLocaleLowerCase('vi').includes((staffingSearch[kind] || '').trim().toLocaleLowerCase('vi'))))
-                                                .map((row) => [row.userId, row.displayName]),
-                                        ]}
-                                    />
-                                    {draft.staffing.filter((row) => row.assignmentKind === kind).map((row) => (
-                                        <div key={row.userId} className={draft.fixedActionXp ? 'v2-application-assignment' : undefined}>
-                                            {draft.fixedActionXp ? <span>{row.displayName || `#${row.userId}`}</span> : <Field
-                                                label={`Phần việc của ${row.displayName || staffingRoster?.find((member) => member.userId === row.userId)?.displayName || `thành viên #${row.userId}`}`}
-                                                name={`staffing-action-${kind}`}
-                                                value={row.actionClientId}
-                                                onChange={(value) => change('staffing', draft.staffing.map((item) =>
-                                                    item.userId === row.userId ? { ...item, actionClientId: value } : item))}
-                                                options={[[ '', 'Chọn phần việc' ], ...draft.actions.map((item) => [item.clientId, item.name])]}
-                                            />}
-                                            <button type="button" className="v2-button" onClick={() => change('staffing', draft.staffing.filter((item) => item.userId !== row.userId))}>
-                                                {draft.fixedActionXp ? 'Bỏ phân công' : `Bỏ phân công ${row.displayName || `#${row.userId}`}`}
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            ))}
+                            {STAFFING_KINDS.filter(([kind]) => !draft.fixedActionXp || draft.includeStaff || kind !== 'STAFF').map(([kind, label, memberRole]) => {
+                                const assigned = draft.staffing.filter((row) => row.assignmentKind === kind);
+                                const actionId = staffingAction(draft.actions, kind);
+                                const capacity = Number(draft.actions.find((action) => action.clientId === actionId)?.expectedPeople) || 0;
+                                const filled = draft.fixedActionXp && capacity > 0 && assigned.length >= capacity;
+                                const eligible = (staffingRoster ?? []).filter((row) => row.assignmentKind === kind);
+                                const available = eligible.filter((row) => !draft.staffing.some((item) => item.userId === row.userId));
+                                const search = draft.fixedActionXp ? (staffingSearch[kind] || '').trim().toLocaleLowerCase('vi') : '';
+                                const choices = available.filter((row) => !search || row.displayName?.toLocaleLowerCase('vi').includes(search));
+                                let status;
+                                if (filled) status = `Đã đủ số lượng ${label}. Bỏ phân công hiện tại để chọn người khác.`;
+                                else if (staffingRoster && eligible.length === 0) status = `CLB chưa có thành viên đủ điều kiện làm ${label}.`;
+                                else if (staffingRoster && available.length === 0) status = `Các thành viên đủ điều kiện làm ${label} đều đã được phân công.`;
+                                else if (staffingRoster && choices.length === 0 && search) status = 'Không tìm thấy thành viên khớp với từ khóa.';
+
+                                return (
+                                    <div key={kind} className={draft.fixedActionXp ? 'v2-action-plan-card' : undefined}>
+                                        {draft.fixedActionXp && <h3>{label} · {assigned.length}/{capacity}</h3>}
+                                        {draft.fixedActionXp && !filled && available.length > 0 && (
+                                            <Field label="Tìm thành viên" value={staffingSearch[kind] || ''}
+                                                onChange={(value) => setStaffingSearch((current) => ({ ...current, [kind]: value }))} />
+                                        )}
+                                        {!filled && <Field
+                                            label={`${label} · ${memberRole} *`}
+                                            name={`staffing-${kind}`}
+                                            value=""
+                                            disabled={choices.length === 0}
+                                            onChange={(value) => addStaffing(kind, value)}
+                                            options={[[ '', 'Chọn thành viên' ], ...choices.map((row) => [row.userId, row.displayName])]}
+                                        />}
+                                        {status && <small role="status">{status}</small>}
+                                        {assigned.map((row) => (
+                                            <div key={row.userId} className={draft.fixedActionXp ? 'v2-application-assignment' : undefined}>
+                                                {draft.fixedActionXp ? <span>{row.displayName || `#${row.userId}`}</span> : <Field
+                                                    label={`Hành động của ${row.displayName || staffingRoster?.find((member) => member.userId === row.userId)?.displayName || `thành viên #${row.userId}`}`}
+                                                    name={`staffing-action-${kind}`}
+                                                    value={row.actionClientId}
+                                                    onChange={(value) => change('staffing', draft.staffing.map((item) =>
+                                                        item.userId === row.userId ? { ...item, actionClientId: value } : item))}
+                                                    options={[[ '', 'Chọn hành động' ], ...draft.actions.map((item) => [item.clientId, item.name])]}
+                                                />}
+                                                <button type="button" className="v2-button" onClick={() => change('staffing', draft.staffing.filter((item) => item.userId !== row.userId))}>
+                                                    {draft.fixedActionXp ? 'Bỏ phân công' : `Bỏ phân công ${row.displayName || `#${row.userId}`}`}
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            })}
                             </div>
                             {draft.fixedActionXp ? <FixedRecruitment draft={draft} Field={Field} update={updateDraft} /> : <>
                             <h2>Tuyển bổ sung (tùy chọn)</h2>
@@ -886,7 +919,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                             onChange={(v) => changeRecruitment('eligibility', v)}
                                         />
                                     </div>
-                                    <h3>Phần việc cần tuyển thêm</h3>
+                                    <h3>Hành động cần tuyển thêm</h3>
                                     {draft.actions.map((action) => (
                                         <label className="v2-application-check" key={action.clientId}>
                                             <input
@@ -904,7 +937,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                                 }
                                             />
                                             <span>
-                                                {action.name || 'Action chưa có tên'} · {Math.max(0, recruitmentCapacity(draft, action))} vị trí còn trống
+                                                {action.name || 'Hành động chưa có tên'} · {Math.max(0, recruitmentCapacity(draft, action))} vị trí còn trống
                                             </span>
                                         </label>
                                     ))}
@@ -940,7 +973,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 </div>
                                 <div>
                                     <dt>{draft.venueIds?.length ? 'Phòng đề xuất' : 'Địa điểm'}</dt>
-                                    <dd>{draft.location || 'Chưa nhập'}</dd>
+                                    <dd>{applicationLocationName(draft) || 'Chưa nhập'}</dd>
                                 </div>
                                 <div>
                                     <dt>Phân công nội bộ</dt>
@@ -953,7 +986,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     <dt>Tuyển bổ sung</dt>
                                     <dd>
                                         {draft.recruitment.enabled
-                                            ? `${draft.recruitment.actionIds.length} vị trí theo action`
+                                            ? `${draft.recruitment.actionIds.length} vị trí theo hành động`
                                             : 'Không tạo nhiệm vụ'}
                                     </dd>
                                 </div>
@@ -962,7 +995,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 <table>
                                     <thead>
                                         <tr>
-                                            <th>Phần việc</th>
+                                            <th>Hành động</th>
                                             <th>{draft.fixedActionXp ? 'XP mỗi người' : 'Xperience Point/lượt'}</th>
                                             <th>Người</th>
                                             {!draft.fixedActionXp && <th>Lượt/người</th>}
@@ -1012,7 +1045,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                             </strong>
                         </div>
                         <p>
-                            {draft.actions.length} phần việc · Xperience Point được duyệt và Xperience Point chính thức sẽ
+                            {draft.actions.length} hành động · Xperience Point được duyệt và Xperience Point chính thức sẽ
                             có sau quyết định CTSV.
                         </p>
                     </aside>}

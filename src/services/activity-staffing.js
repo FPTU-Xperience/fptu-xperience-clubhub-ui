@@ -80,7 +80,7 @@ export function recruitmentPayload(draft, actions) {
 const reviewMessages = {
     INVALID_REVIEW: 'Nhập lý do trước khi từ chối đơn đăng ký.',
     POSITION_FULL: 'Vị trí này đã đủ người.',
-    ACTION_FULL: 'Phần việc này đã đủ người theo kế hoạch.',
+    ACTION_FULL: 'Hành động này đã đủ người theo kế hoạch.',
     POSITION_UNAVAILABLE: 'Vị trí này không còn mở.',
     RECRUITMENT_CLOSED: 'Đợt tuyển mộ đã ngừng nhận đơn.',
 };

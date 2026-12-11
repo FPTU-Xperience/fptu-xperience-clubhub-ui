@@ -24,6 +24,10 @@ export const EFFORT_TIERS = [
 ];
 export const formatXp = (value) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 }).format(value);
 export const activityTimeUtc = (value) => new Date(`${value}:00+07:00`).toISOString();
+export function applicationLocationName(draft) {
+    const location = draft.location?.trim() ?? '';
+    return draft.mapPoint && /^(?:Google Maps|Tọa độ) · -?\d+(?:\.\d+)?, -?\d+(?:\.\d+)?$/.test(location) ? '' : location;
+}
 export const newAction = (values = {}) => ({
     clientId: crypto.randomUUID(),
     name: '',
@@ -80,9 +84,18 @@ export const STAFFING_KINDS = [
     ['HOST', 'Host', 'Chủ nhiệm, Phó chủ nhiệm, Thư ký hoặc thành viên Event', 'Leader'],
     ['STAFF', 'Staff', 'thành viên thường', 'Organizer'],
 ];
+export const newApplicationObjective = (description = '') => ({ title: '', description });
+
+export function readApplicationObjectives({ objective, objectives, objectiveDetails }) {
+    const items = objectiveDetails?.length ? objectiveDetails : objectives;
+    return items?.length
+        ? items.map((item) => typeof item === 'string' ? newApplicationObjective(item) : item)
+        : [newApplicationObjective(objective || '')];
+}
+
 export function newFixedApplication(clubId, period) {
     return {
-        ...newApplication(clubId, period), fixedActionXp: true, includeStaff: false, objectives: [''],
+        ...newApplication(clubId, period), fixedActionXp: true, includeStaff: false, objectives: [newApplicationObjective()],
         independentActionsConfirmed: true,
         actions: [
             newAction({ name: 'Check-in', verificationMethod: 'ATTENDANCE', expectedPeople: 100, maxAwardCount: 100 }),
@@ -97,8 +110,17 @@ export function staffingRange(attendees, role) {
     return { suggested, min: Math.ceil(suggested * 0.5), max: Math.floor(suggested * 1.5) };
 }
 
+export const isCustomFixedAction = (action) =>
+    action.verificationMethod !== 'ATTENDANCE' && !['Leader', 'Organizer'].includes(action.contributionRole);
+
+export function hasActionPeopleLimit(action, attendees) {
+    return isCustomFixedAction(action)
+        && (action.hasPeopleLimit ?? (attendees != null && Number(action.expectedPeople) !== Number(attendees)));
+}
+
 export function changePlannedAttendees(actions, previous, value) {
     return actions.map((action) => {
+        if (hasActionPeopleLimit(action, previous)) return { ...action, hasPeopleLimit: true };
         if (!['Leader', 'Organizer'].includes(action.contributionRole)) return { ...action, expectedPeople: value };
         const before = staffingRange(previous, action.contributionRole);
         const after = staffingRange(value, action.contributionRole);
@@ -135,7 +157,7 @@ export function upgradeActivityDraft(draft) {
     const actionIds = draft.recruitment.actionIds.filter((id) => id !== attendeeAction.clientId && actions.some((action) => action.clientId === id));
     return {
         ...draft, fixedActionXp: true, includeStaff: Boolean(staffAction), independentActionsConfirmed: true,
-        objectives: draft.objective ? [draft.objective] : [''], actions,
+        objectives: [newApplicationObjective(draft.objective)], actions,
         staffing: draft.staffing.filter((row) => row.assignmentKind === 'HOST' || staffAction).map((row) => ({
             ...row, actionClientId: row.assignmentKind === 'HOST' ? hostAction.clientId : staffAction.clientId,
         })),
@@ -163,7 +185,7 @@ function staffingIssue(draft, candidates) {
         if (candidates && !candidates.some((member) => member.userId === row.userId && member.assignmentKind === row.assignmentKind))
             return { message: 'Thành viên đã chọn không còn đủ điều kiện. Vui lòng chọn lại.', field: `staffing-${row.assignmentKind}` };
         const action = draft.actions.find((item) => item.clientId === row.actionClientId);
-        if (!action) return { message: 'Chọn action cho từng người được phân công.', field: `staffing-action-${row.assignmentKind}` };
+        if (!action) return { message: 'Chọn hành động cho từng người được phân công.', field: `staffing-action-${row.assignmentKind}` };
         if (rows.filter((item) => item.actionClientId === action.clientId).length > Number(action.expectedPeople))
             return { message: `Số người phân công cho ${action.name} vượt số người dự kiến.`, field: `staffing-action-${row.assignmentKind}` };
     }
@@ -250,12 +272,14 @@ function activityInfoIssue(draft, now, requireComplete = false, semester, partia
         return { message: 'CLB không hợp lệ.' };
     for (const [field, label, limit] of infoFields) {
         if (field === 'objective' && draft.fixedActionXp) {
-            if (requireComplete && !draft.objectives?.some((value) => value.trim()))
-                return { field: 'objective-0', message: 'Nhập ít nhất một mục tiêu.' };
+            if (requireComplete && !readApplicationObjectives(draft).some(({ title, description }) => title.trim() || description.trim()))
+                return { field: 'objective-title-0', message: 'Nhập ít nhất một mục tiêu.' };
             continue;
         }
         if (field === 'location' && draft.venueIds?.length) continue;
-        const value = draft[field].trim();
+        const value = field === 'location' ? applicationLocationName(draft) : draft[field].trim();
+        if (field === 'location' && draft.mapPoint && requireComplete && !value)
+            return { field, message: 'Nhập tên địa điểm hoặc địa chỉ của vị trí đã ghim.' };
         if (!value && (!partial || field === 'period') && (field !== 'objective' || requireComplete))
             return { field, message: `Vui lòng nhập ${label}.` };
         if (value.length > limit)
@@ -284,12 +308,12 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
     const issue = activityInfoIssue(draft, now, false, undefined, partial);
     if (issue) return issue.message;
     if (throughStage === 0) return '';
-    if (!draft.actions.length || draft.actions.length > 100) return 'Hồ sơ cần từ 1 đến 100 action.';
+    if (!draft.actions.length || draft.actions.length > 100) return 'Hồ sơ cần từ 1 đến 100 hành động.';
     if (new Set(draft.actions.map((action) => action.clientId)).size !== draft.actions.length)
-        return 'Mã action bị trùng.';
+        return 'Mã hành động bị trùng.';
     for (const action of draft.actions) {
-        if (!partial && !action.name.trim()) return 'Nhập tên cho tất cả phần việc.';
-        if (action.name.trim().length > 200) return 'Tên action tối đa 200 ký tự.';
+        if (!partial && !action.name.trim()) return 'Nhập tên cho tất cả hành động.';
+        if (action.name.trim().length > 200) return 'Tên hành động tối đa 200 ký tự.';
         const basePoints = Number(action.basePoints);
         if (!Number.isFinite(basePoints) || basePoints <= 0)
             return `Điểm nền của ${action.name} phải lớn hơn 0.`;
@@ -299,7 +323,7 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
             !['ACTIVITY', 'OVERRIDE'].includes(action.scaleSource) ||
             !Number.isFinite(actionEstimate(action, draft.scale, draft.fixedActionXp).rawXp)
         )
-            return 'Vai trò hoặc quy mô action không hợp lệ.';
+            return 'Vai trò hoặc quy mô hành động không hợp lệ.';
         const limits = { expectedPeople: 100000, expectedOccurrencesPerPerson: 1000, maxAwardsPerPerson: 1000, maxAwardCount: 1000000 };
         for (const [field, limit] of Object.entries(limits)) {
             if (draft.fixedActionXp && field !== 'expectedPeople') continue;
@@ -313,7 +337,7 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
             action.completionMode !== 'FULL_ONLY' ||
             action.stackingRule !== 'ADDITIVE'
         )
-            return 'Chính sách action không được hỗ trợ trong hồ sơ này.';
+            return 'Chính sách hành động không được hỗ trợ trong hồ sơ này.';
     }
     if (
         !Number.isFinite(applicationEstimate(draft).rawXp) ||
@@ -321,14 +345,14 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
     )
         return 'Tổng Xperience Point vượt giới hạn tính toán. Vui lòng giảm số lượng hoặc điểm nền.';
     if (!partial && !draft.independentActionsConfirmed)
-        return 'Xác nhận các action đại diện phần việc độc lập để tránh cộng trùng Xperience Point.';
+        return 'Xác nhận các hành động độc lập để tránh cộng trùng Xperience Point.';
     if (throughStage === 1) return '';
     if (draft.recruitment.enabled) {
         if (
             !draft.recruitment.actionIds.length ||
             draft.recruitment.actionIds.some((id) => !draft.actions.some((action) => action.clientId === id))
         )
-            return 'Chọn ít nhất một action cần tuyển nhân sự.';
+            return 'Chọn ít nhất một hành động cần tuyển nhân sự.';
         if (
             !['PUBLIC', 'PRIVATE'].includes(draft.recruitment.visibility) ||
             !['SCHOOL_STUDENTS', 'CLUB_MEMBERS'].includes(draft.recruitment.eligibility)
@@ -337,7 +361,7 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
         if (draft.recruitment.visibility === 'PRIVATE' && draft.recruitment.eligibility !== 'CLUB_MEMBERS')
             return 'Tuyển riêng tư chỉ dành cho thành viên CLB.';
         if (draft.actions.some((action) => draft.recruitment.actionIds.includes(action.clientId) && recruitmentCapacity(draft, action) <= 0))
-            return 'Chọn action còn vị trí trống để tuyển bổ sung.';
+            return 'Chọn hành động còn vị trí trống để tuyển bổ sung.';
     }
     return '';
 }
@@ -348,13 +372,14 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
     if (draft.fixedActionXp && throughStage >= 1) {
         const attendees = draft.actions.find((action) => action.verificationMethod === 'ATTENDANCE')?.expectedPeople;
         for (const [index, action] of draft.actions.entries()) {
-            if (!action.name.trim()) return { stage: 1, field: `action-name-${index}`, message: 'Nhập tên phần việc.' };
+            if (!action.name.trim()) return { stage: 1, field: `action-name-${index}`, message: 'Nhập tên hành động.' };
             const points = Number(action.basePoints);
             if (!Number.isFinite(points) || points <= 0 || points > 100000 || Number(points.toFixed(4)) !== points)
                 return { stage: 1, field: `action-xp-${index}`, message: 'XP mỗi người phải lớn hơn 0, tối đa 100.000 và có tối đa 4 số thập phân.' };
             const count = Number(action.expectedPeople);
             if (!Number.isInteger(count) || count < 1 || count > 100000)
-                return { stage: 1, field: 'expectedPeople', message: 'Số người dự kiến phải là số nguyên từ 1 đến 100.000.' };
+                return { stage: 1, field: hasActionPeopleLimit(action, attendees) ? `action-count-${index}` : 'expectedPeople',
+                    message: 'Số người dự kiến phải là số nguyên từ 1 đến 100.000.' };
             if (['Leader', 'Organizer'].includes(action.contributionRole)) {
                 const { min, max } = staffingRange(attendees, action.contributionRole);
                 if (count < min || count > max)
@@ -386,6 +411,10 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
 export function applicationPayload(draft, { allowIncomplete = false } = {}) {
     const toUtc = (value) => !value || allowIncomplete && !Number.isFinite(Date.parse(`${value}:00+07:00`))
         ? null : activityTimeUtc(value);
+    const objectives = draft.fixedActionXp ? readApplicationObjectives(draft)
+        .map(({ title, description }) => ({ title: title.trim(), description: description.trim() }))
+        .filter(({ title, description }) => title || description) : [];
+    const attendees = draft.actions.find((action) => action.verificationMethod === 'ATTENDANCE')?.expectedPeople;
     return {
         clubId: Number(draft.clubId),
         period: draft.period.trim(),
@@ -393,9 +422,15 @@ export function applicationPayload(draft, { allowIncomplete = false } = {}) {
         activityType: draft.activityType,
         description: draft.description.trim(),
         objective: draft.objective.trim(),
-        ...(draft.fixedActionXp && { fixedActionXp: true, includeStaff: draft.includeStaff, objectives: draft.objectives.map((text) => text.trim()).filter(Boolean) }),
-        location: draft.venueIds?.length ? '' : draft.location.trim(),
+        ...(draft.fixedActionXp && {
+            fixedActionXp: true,
+            includeStaff: draft.includeStaff,
+            objectives: objectives.map(({ title, description }) => [title, description].filter(Boolean).join(' · ')),
+            ...(objectives.some(({ title }) => title) && { objectiveDetails: objectives }),
+        }),
+        location: draft.venueIds?.length ? '' : applicationLocationName(draft),
         ...(draft.venueIds?.length && { venueIds: draft.venueIds }),
+        ...(draft.mapPoint && { mapPoint: draft.mapPoint }),
         startTimeUtc: toUtc(draft.startTime),
         endTimeUtc: toUtc(draft.endTime),
         scale: draft.scale,
@@ -414,6 +449,7 @@ export function applicationPayload(draft, { allowIncomplete = false } = {}) {
             scaleSource: action.scaleSource,
             scale: action.scaleSource === 'ACTIVITY' ? null : action.scale,
             expectedPeople: Number(action.expectedPeople),
+            ...(draft.fixedActionXp && hasActionPeopleLimit(action, attendees) && { hasPeopleLimit: true }),
             expectedOccurrencesPerPerson: draft.fixedActionXp ? 1 : Number(action.expectedOccurrencesPerPerson),
             maxAwardsPerPerson: draft.fixedActionXp ? 1 : Number(action.maxAwardsPerPerson),
             maxAwardCount: Number(draft.fixedActionXp ? action.expectedPeople : action.maxAwardCount),

@@ -69,7 +69,7 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
             <header>
                 <div>
                     <h1>Phân công và Tuyển mộ</h1>
-                    <p>Theo dõi phần việc được giao và các đợt tuyển mộ của CLB trong học kỳ đã chọn.</p>
+                    <p>Theo dõi hành động được giao và các đợt tuyển mộ của CLB trong học kỳ đã chọn.</p>
                 </div>
                 <button type="button" className="v2-button" onClick={() => setRetry((value) => value + 1)}>
                     Tải lại dữ liệu

@@ -1,6 +1,9 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
-import { actionEstimate, changePlannedAttendees, formatXp, newAction, recruitmentCapacity, staffingRange } from './activity-application-data';
+import {
+    actionEstimate, changePlannedAttendees, formatXp, hasActionPeopleLimit, isCustomFixedAction,
+    newAction, recruitmentCapacity, staffingRange,
+} from './activity-application-data';
 
 const defaultRole = { Leader: 'HOST', Organizer: 'STAFF' };
 
@@ -26,7 +29,7 @@ export function setRecruiting(draft, clientId, enabled) {
 }
 
 export function IncludeStaff({ checked, update }) {
-    return <label className="v2-application-check">
+    return <label className="v2-application-check v2-action-plan-option">
         <input type="checkbox" checked={checked} onChange={(event) => {
             const included = event.target.checked;
             update((draft) => changeStaffIncluded(draft, included));
@@ -48,7 +51,10 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
         const cards = Array.from(list.children).slice(0, 5);
         const measure = () => {
             const totalHeight = cards.reduce((sum, card) => sum + card.getBoundingClientRect().height, 0);
-            if (totalHeight > 0) list.style.setProperty('--action-list-height', `${totalHeight + 48}px`);
+            const rowGap = Number.parseFloat(window.getComputedStyle(list).rowGap);
+            if (totalHeight > 0) {
+                list.style.setProperty('--action-list-height', `${totalHeight + rowGap * (cards.length - 1)}px`);
+            }
         };
         measure();
         if (typeof ResizeObserver === 'undefined') return;
@@ -56,12 +62,12 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
         cards.forEach((card) => observer.observe(card));
         return () => observer.disconnect();
     }, [actionCount, scrollable]);
-    return <>
+    return <div className="v2-fixed-action-plan">
         <div className="v2-report-editor-card-heading">
-            <h2>Phần việc &amp; dự toán XP</h2>
+            <h2>Hành động &amp; dự toán XP</h2>
             <button type="button" className="v2-button" disabled={draft.actions.length >= 100}
                 onClick={() => update((current) => ({ ...current, actions: [...current.actions, newAction({ contributionRole: 'Contributor', expectedPeople: attendees })] }))}>
-                <Plus size={16} /> Thêm phần việc
+                <Plus size={16} /> Thêm hành động
             </button>
         </div>
         <div className="v2-report-editor-grid">
@@ -70,15 +76,16 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
             <IncludeStaff checked={draft.includeStaff} update={update} />
         </div>
         <div ref={listRef} className={`v2-action-plan-list${scrollable ? ' v2-action-plan-list--scrollable' : ''}`}
-            role="region" aria-label="Danh sách phần việc" tabIndex={scrollable ? 0 : undefined}>
+            role="region" aria-label="Danh sách hành động" tabIndex={scrollable ? 0 : undefined}>
             {draft.actions.map((action, index) => {
                 const role = defaultRole[action.contributionRole];
-                const custom = !role && action.verificationMethod !== 'ATTENDANCE';
+                const custom = isCustomFixedAction(action);
+                const hasLimit = hasActionPeopleLimit(action, attendees);
                 const range = role ? staffingRange(attendees, action.contributionRole) : null;
                 return <article className="v2-action-plan-card" key={action.clientId}>
                     <div className="v2-report-editor-card-heading">
-                        <h3>{action.name || 'Phần việc mới'}</h3>
-                        {custom && <button type="button" className="v2-button" aria-label={`Xóa ${action.name || 'phần việc mới'}`}
+                        <h3>{action.name || 'Hành động mới'}</h3>
+                        {custom && <button type="button" className="v2-button" aria-label={`Xóa ${action.name || 'hành động mới'}`}
                             onClick={() => update((current) => ({ ...setRecruiting(current, action.clientId, false),
                                 actions: current.actions.filter((item) => item.clientId !== action.clientId),
                                 staffing: current.staffing.filter((row) => row.actionClientId !== action.clientId) }))}>
@@ -86,26 +93,42 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
                         </button>}
                     </div>
                     <div className="v2-report-editor-grid">
-                        {custom && <Field label="Tên phần việc" name={`action-name-${index}`} maxLength={120} value={action.name}
+                        {custom && <Field label="Tên hành động" name={`action-name-${index}`} maxLength={120} value={action.name}
                             onChange={(value) => changeAction(action.clientId, 'name', value)} />}
                         <Field label="XP mỗi người" name={`action-xp-${index}`} type="number" min="0.0001" max="100000" step="0.0001"
                             value={action.basePoints} onChange={(value) => changeAction(action.clientId, 'basePoints', value)} />
                         {range && <Field label="Số người dự kiến" name={`action-count-${index}`} type="number" min={range.min} max={range.max}
                             value={action.expectedPeople} onChange={(value) => changeAction(action.clientId, 'expectedPeople', value)} />}
                     </div>
+                    {custom && <div className="v2-report-editor-grid">
+                        <label className="v2-application-check v2-action-plan-option">
+                            <input type="checkbox" checked={hasLimit} onChange={(event) => {
+                                const hasPeopleLimit = event.target.checked;
+                                update((current) => ({
+                                    ...current,
+                                    actions: current.actions.map((item) => item.clientId === action.clientId
+                                        ? { ...item, hasPeopleLimit, expectedPeople: hasPeopleLimit ? item.expectedPeople : attendees }
+                                        : item),
+                                }));
+                            }} /> Có giới hạn
+                        </label>
+                        {hasLimit && <Field label="Số người dự kiến" name={`action-count-${index}`} type="number"
+                            min="1" max="100000" step="1" value={action.expectedPeople}
+                            onChange={(value) => changeAction(action.clientId, 'expectedPeople', value)} />}
+                    </div>}
                     {custom && <label className="v2-application-check"><input type="checkbox"
                         checked={draft.recruitment.actionIds.includes(action.clientId)}
                         onChange={(event) => {
                             const enabled = event.target.checked;
                             update((current) => setRecruiting(current, action.clientId, enabled));
-                        }} /> Cho phép tuyển thêm người cho phần việc này</label>}
+                        }} /> Cho phép tuyển thêm người cho hành động này</label>}
                     <small>{range ? `Gợi ý ${range.suggested} người (${range.min}–${range.max}) · ` : ''}
                         {formatXp(action.basePoints || 0)} XP × {action.expectedPeople || 0} người</small>
                     <strong>{formatXp(actionEstimate(action, draft.scale, true).rawXp)} XP dự kiến</strong>
                 </article>;
             })}
         </div>
-    </>;
+    </div>;
 }
 
 export function FixedRecruitment({ draft, update, Field }) {

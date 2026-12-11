@@ -20,19 +20,19 @@ import OrganizerAttendanceCode from './OrganizerAttendanceCode';
 import { SharedAttendanceCode } from './AttendanceQr';
 import './ActivitySessions.scss';
 
-function SessionForm({ activity, session, campusCode, busy, error, onSave }) {
+function SessionForm({ activity, session, campusCode, activityGeofence, busy, error, onSave }) {
     const policy = session?.attendancePolicy;
     const [draft, setDraft] = useState(() => ({
         startAt: localSessionDate(session?.startTime || activity.startTime),
         endAt: localSessionDate(session?.endTime || activity.endTime),
         opensAt: localSessionDate(policy?.opensAt),
         closesAt: localSessionDate(policy?.closesAt),
-        location: session?.location || activity.location || '',
+        location: (activityGeofence && session?.mode === 'ONSITE' ? activity.location : session?.location) || activity.location || '',
         mode: session?.mode || '',
         manualConfirmationEnabled: policy?.manualConfirmationEnabled === true,
-        latitude: policy?.geofence?.latitude ?? '',
-        longitude: policy?.geofence?.longitude ?? '',
-        radiusMeters: policy?.geofence?.radiusMeters ?? '',
+        latitude: activityGeofence?.latitude ?? policy?.geofence?.latitude ?? '',
+        longitude: activityGeofence?.longitude ?? policy?.geofence?.longitude ?? '',
+        radiusMeters: activityGeofence?.radiusMeters ?? policy?.geofence?.radiusMeters ?? '',
     }));
     const change = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
     const pickCoordinates = useCallback(({ latitude, longitude }) => {
@@ -73,6 +73,7 @@ function SessionForm({ activity, session, campusCode, busy, error, onSave }) {
                     <input
                         required
                         maxLength={200}
+                        readOnly={draft.mode === 'ONSITE' && Boolean(activityGeofence)}
                         value={draft.location}
                         onChange={(event) => change('location', event.target.value)}
                     />
@@ -90,7 +91,10 @@ function SessionForm({ activity, session, campusCode, busy, error, onSave }) {
                         <option value="ONSITE">Trực tiếp</option>
                     </select>
                 </label>
-                {draft.mode === 'ONSITE' && (
+                {draft.mode === 'ONSITE' && activityGeofence && (
+                    <p>Điểm danh trong phạm vi {activityGeofence.radiusMeters} m quanh vị trí đã ghim trong đơn.</p>
+                )}
+                {draft.mode === 'ONSITE' && !activityGeofence && (
                     <>
                         <AttendanceLocationPicker
                             latitude={draft.latitude}
@@ -607,6 +611,7 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                     <SessionForm
                         activity={activity}
                         campusCode={activity.organizerCampusCode ?? activity.campusCode ?? user?.campusCode}
+                        activityGeofence={data.activityGeofence}
                         session={editing.id ? editing : null}
                         busy={busy}
                         error={error}

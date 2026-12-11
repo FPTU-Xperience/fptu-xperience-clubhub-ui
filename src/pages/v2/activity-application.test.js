@@ -14,6 +14,8 @@ import {
     isAutomaticActivityPlan,
     newAction,
     newFixedApplication,
+    readApplicationObjectives,
+    hasActionPeopleLimit,
     staffingRange,
     upgradeActivityDraft,
     validateApplication,
@@ -109,10 +111,57 @@ test('an editable standard draft keeps existing references and objectives in the
     previous.staffing = [{ userId: 10, assignmentKind: 'HOST', actionClientId: previous.actions[2].clientId }];
     const upgraded = upgradeActivityDraft(previous);
     assert.equal(upgraded.fixedActionXp, true);
-    assert.deepEqual(upgraded.objectives, [previous.objective]);
+    assert.deepEqual(upgraded.objectives, [{ title: '', description: previous.objective }]);
     assert.equal(upgraded.staffing[0].actionClientId, previous.actions[2].clientId);
     assert.equal(applicationPayload(upgraded).actions.find((action) => action.clientId === previous.actions[2].clientId).maxAwardsPerPerson, 1);
     assert.equal(previous.fixedActionXp, undefined);
+});
+
+test('custom action limits survive attendance changes and draft round-trips', () => {
+    const data = newFixedApplication(7, 'FA26');
+    data.actions.push(
+        newAction({ contributionRole: 'Contributor', expectedPeople: 100, hasPeopleLimit: true }),
+        newAction({ contributionRole: 'Contributor', expectedPeople: 40 }),
+        newAction({ contributionRole: 'Contributor', expectedPeople: 100 }),
+    );
+    const saved = applicationPayload(data);
+    assert.equal(saved.actions[2].hasPeopleLimit, true);
+    assert.equal(saved.actions[3].hasPeopleLimit, true);
+    assert.equal(saved.actions[4].hasPeopleLimit, undefined);
+    const restored = changePlannedAttendees(saved.actions, 100, 200);
+    assert.deepEqual(restored.map(({ expectedPeople }) => expectedPeople), [200, 1, 100, 40, 200]);
+    assert.equal(hasActionPeopleLimit(restored[2], 100), true);
+    assert.equal(applicationPayload({ ...data, actions: restored }).actions[3].maxAwardCount, 40);
+    assert.equal(applicationEstimate({ ...data, actions: restored }).actions[3].rawXp, 2000);
+});
+
+test('custom objective titles and descriptions round-trip while old objective text stays editable', () => {
+    const data = {
+        ...draft(),
+        fixedActionXp: true,
+        objectives: [{ title: '  Prototyping  ', description: 'Build a prototype.\nTest it with members.' }, 'Present the result'],
+    };
+    const saved = applicationPayload(data);
+    assert.deepEqual(saved.objectives, ['Prototyping · Build a prototype.\nTest it with members.', 'Present the result']);
+    assert.deepEqual(readApplicationObjectives(saved), [
+        { title: 'Prototyping', description: 'Build a prototype.\nTest it with members.' },
+        { title: '', description: 'Present the result' },
+    ]);
+    assert.deepEqual(readApplicationObjectives({ objectives: ['Present the result'] }), [
+        { title: '', description: 'Present the result' },
+    ]);
+});
+
+test('pinned locations keep a readable name while coordinates stay available for attendance', () => {
+    const mapPoint = { latitude: 10.841438, longitude: 106.809944 };
+    const data = { ...newFixedApplication(7, 'FA26'), ...draft(), fixedActionXp: true, mapPoint,
+        objectives: ['Workshop'], location: 'Tọa độ · 10.841438, 106.809944' };
+    assert.equal(applicationValidationIssue(data, 0, now, true).field, 'location');
+    assert.equal(applicationPayload(data).location, '');
+    const named = { ...data, location: '  FPTU Campus TP.HCM  ' };
+    assert.equal(applicationValidationIssue(named, 0, now, true), null);
+    assert.equal(applicationPayload(named).location, 'FPTU Campus TP.HCM');
+    assert.deepEqual(applicationPayload(named).mapPoint, mapPoint);
 });
 
 test('an incomplete draft survives leaving the editor without passing submission validation', () => {

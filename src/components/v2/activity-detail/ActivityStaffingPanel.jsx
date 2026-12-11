@@ -208,7 +208,7 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
                     ))}
                     <p>
                         Đợt tuyển mộ này cũng hiển thị trong mục Phân công và Tuyển mộ của CLB. Người được chọn vẫn
-                        cần hoàn thành phần việc để được xét ghi nhận Xperience Point.
+                        cần hoàn thành hành động để được xét ghi nhận Xperience Point.
                     </p>
                     {error && <p role="alert">{error}</p>}
                     <footer>
@@ -355,7 +355,7 @@ export default function ActivityStaffingPanel({
                     <h2>{mode === 'assignments' ? 'Phân công hoạt động' : 'Tuyển mộ nhân sự'}</h2>
                     <p>
                         {mode === 'assignments'
-                            ? 'Xem vai trò Host, Staff và phần việc của từng người.'
+                            ? 'Xem vai trò Host, Staff và hành động của từng người.'
                             : 'Xem các vị trí cần tuyển và theo dõi đơn ứng tuyển.'}
                     </p>
                 </div>

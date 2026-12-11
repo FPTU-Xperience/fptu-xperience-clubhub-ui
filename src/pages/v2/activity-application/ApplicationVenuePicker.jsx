@@ -22,6 +22,17 @@ export default function ApplicationVenuePicker({ api, clubId, selected, onChange
         onChange(ids, names.join(' · '));
     };
 
+    const locations = catalog?.attendanceLocations;
+    const byBuilding = new Map(Object.entries(locations ?? {}).map(([building, point]) =>
+        [building.toLocaleLowerCase('vi'), point]));
+    const points = selected.map((id) => {
+        const room = catalog?.venues.find((venue) => venue.id === id);
+        return room && (byBuilding.get((room.building ?? '').toLocaleLowerCase('vi')) ?? byBuilding.get(''));
+    });
+    const point = points[0];
+    const hasSharedPoint = point && points.every((item) =>
+        item?.latitude === point.latitude && item.longitude === point.longitude);
+
     return (
         <div className="booking-workspace">
             {error && <div className="booking-callout" role="alert">
@@ -38,6 +49,15 @@ export default function ApplicationVenuePicker({ api, clubId, selected, onChange
                     </button>
                 ))}
             </>}
+            {locations && selected.length > 0 && (
+                <p className="v2-report-editor-hint" role="status">
+                    {hasSharedPoint
+                        ? `Tọa độ điểm danh mặc định: ${point.latitude.toFixed(6)}, ${point.longitude.toFixed(6)} · Bán kính ${catalog.attendanceRadiusMeters} m.`
+                        : points.every(Boolean)
+                            ? 'Các phòng đã chọn thuộc nhiều cơ sở. Chọn tọa độ khi tạo phiên điểm danh.'
+                            : 'Một số phòng chưa có tọa độ mặc định. Có thể thiết lập tọa độ khi tạo phiên điểm danh.'}
+                </p>
+            )}
             <p className="v2-report-editor-hint">
                 Đây là phòng đề xuất. Yêu cầu đặt phòng được gửi khi tạo phiên phù hợp sau khi đơn được duyệt.
             </p>
