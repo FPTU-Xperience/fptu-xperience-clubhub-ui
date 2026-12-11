@@ -9,6 +9,7 @@ import { STUDY_DAYS } from '../../../pages/v2/study-schedule-data';
 import DetailTabBar from '../common/DetailTabBar';
 import { EditorialBody, EditorialEditor, useEditorialContent } from '../common/EditorialContent';
 import ClubPublicActivities from './ClubPublicActivities';
+import ClubPublicContests from './ClubPublicContests';
 import './ClubPublicContent.scss';
 
 const TABS = [
@@ -193,25 +194,13 @@ function PlansPanel({ club }) {
     );
 }
 
-function Overview({ club, activities, select, editorial, tagEditor }) {
-    const hasPlans = Boolean(club.majorEvents?.trim());
+function Overview({ club, select, editorial, tagEditor }) {
     return (
         <div className="club-public-stack club-public-overview">
             <div className="club-public-overview-lead">
                 <AboutPanel club={club} overview onOpen={() => select('about')} editorial={editorial} tagEditor={tagEditor} />
                 <SchedulePanel club={club} onOpen={() => select('activities')} />
             </div>
-            {(activities || hasPlans) && (
-                <div className="club-public-summary-grid">
-                    {activities && (
-                        <Panel title="Hoạt động nổi bật" icon={CalendarDays}>
-                            <ClubPublicActivities result={activities} clubId={club.id} compact />
-                            <DetailButton onClick={() => select('activities')}>Xem lịch và hoạt động</DetailButton>
-                        </Panel>
-                    )}
-                    {hasPlans && <PlansPanel club={club} />}
-                </div>
-            )}
             <div className="club-public-summary-grid">
                 <Panel title="Tham gia CLB" icon={UserPlus}>
                     <RecruitmentStatus club={club} />
@@ -265,7 +254,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
     };
 
     const panels = {
-        overview: <Overview club={club} activities={activities} select={focusTab} editorial={editorial} tagEditor={tagEditor} />,
+        overview: <Overview club={club} select={focusTab} editorial={editorial} tagEditor={tagEditor} />,
         about: (
             <div className="club-public-columns">
                 <AboutPanel club={club} editorial={editorial}
@@ -302,6 +291,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
 
     return (
         <div className="club-public-content">
+            <ClubPublicContests key={`${sessionKey}:${club.id}`} api={api} clubId={club.id} sessionKey={sessionKey} />
             <DetailTabBar listRef={exposureRef} role="tablist" aria-label="Nội dung trang CLB">
                 {tabItems.map(({ id, label, icon: Icon }) => (
                     <button

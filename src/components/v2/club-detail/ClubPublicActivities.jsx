@@ -8,9 +8,9 @@ const displayDate = new Intl.DateTimeFormat('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit',
 });
 
-export default function ClubPublicActivities({ result, clubId, compact = false }) {
+export default function ClubPublicActivities({ result, clubId }) {
     const [limit, setLimit] = useState(PAGE_SIZE);
-    const items = result.data.filter((activity) => activity.clubId === clubId && activity.isInternal !== true);
+    const items = result.data.filter((activity) => String(activity.clubId) === String(clubId) && activity.isInternal !== true);
 
     if (result.status === 'empty' || (result.status === 'populated' && !items.length)) {
         return <p className="club-public-empty">Chưa có hoạt động công khai đang hoặc sắp diễn ra.</p>;
@@ -29,7 +29,7 @@ export default function ClubPublicActivities({ result, clubId, compact = false }
     return (
         <>
             <ul className="club-public-events">
-                {items.slice(0, compact ? 2 : limit).map((activity) => {
+                {items.slice(0, limit).map((activity) => {
                     const start = new Date(activity.startTime || '');
                     return (
                         <li key={activity.id}>
@@ -53,7 +53,7 @@ export default function ClubPublicActivities({ result, clubId, compact = false }
                     );
                 })}
             </ul>
-            {!compact && items.length > limit && (
+            {items.length > limit && (
                 <button type="button" className="club-public-detail-link" onClick={() => setLimit(limit + PAGE_SIZE)}>
                     Xem thêm hoạt động
                 </button>

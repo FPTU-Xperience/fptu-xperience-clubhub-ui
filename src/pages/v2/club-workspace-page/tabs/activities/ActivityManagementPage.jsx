@@ -41,7 +41,6 @@ const tabs = [
     ['attendance', 'Điểm danh'],
     ['rewards', 'Phần thưởng'],
     ['recap', 'Recap'],
-    ['contest', 'Giải đấu'],
 ];
 const localDateTime = (value) => {
     const date = new Date(value || '');
@@ -359,7 +358,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         preview={Boolean(coverUrl || coreDraft)}
                         tabs={tabs.filter(([key]) =>
                             (key !== 'attendance' || manager) && (key !== 'recap' || activity.status === 'COMPLETED') &&
-                            (key !== 'contest' || canContent || contest.data?.enabled) && (key !== 'recruitment' || showRecruitment) && (key !== 'rewards' || canContent)
+                            (key !== 'recruitment' || showRecruitment) && (key !== 'rewards' || canContent)
                         )}
                         tab={tab}
                         onTabChange={(next) => {
@@ -431,8 +430,12 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             ? { ...editorial, descriptionFiles: [...descriptionDraft.pending, ...editorial.descriptionFiles] } : editorial}
                             tagEditor={tagEditor}
                             onEdit={editorial.data?.canEdit ? () => setEditingContent(true) : undefined} />}
-                        {tab === 'contest' && (canContent || contest.data?.enabled) && <ActivityContest api={api}
-                            activityId={activity.id} clubId={activity.clubId} contest={contest} settings={canContent} showPrizeEditor={false} />}
+                        {tab === 'overview' && (canContent || contest.data?.enabled) && (
+                            <section className="v2-activity-contest-overview" aria-label="Giải đấu">
+                                <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId}
+                                    contest={contest} settings={canContent} showPrizeEditor={false} />
+                            </section>
+                        )}
                         {tab === 'rewards' && canContent && <ActivityRewardSettings key={activity.id} api={api}
                             activity={activity} sessionKey={sessionKey} contest={contest} certificates={manager} />}
                         {tab === 'recap' && (
