@@ -67,7 +67,7 @@ try {
         ['/src/components/v2/experience/VerificationQueue.jsx', { api }, 'Hàng chờ xác minh'],
         ['/src/components/v2/activity-detail/ActivitySessionsPanel.jsx', { api, activity: { id: 7, version: 'v1' }, onChanged() {} }, 'Buổi hoạt động'],
         ['/src/components/v2/activity-detail/StudentActivityActions.jsx', { api, activity: { id: 7, canRegister: true }, onChanged() {} }, 'Đăng ký tham gia'],
-        ['/src/pages/v2/club-workspace-page/tabs/ClubExperiencePanel.jsx', { clubId: 7 }, 'Kế hoạch'],
+        ['/src/pages/v2/club-workspace-page/tabs/ClubXpTotal.jsx', { clubId: 7, semesterCode: 'FALL2026' }, 'tổng XP đã xác minh'],
     ];
     const beforeRender = requests.length;
     for (const [file, props, expected] of components) {

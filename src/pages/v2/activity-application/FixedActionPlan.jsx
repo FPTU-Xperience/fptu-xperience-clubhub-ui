@@ -110,7 +110,7 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
                                         ? { ...item, hasPeopleLimit, expectedPeople: hasPeopleLimit ? item.expectedPeople : attendees }
                                         : item),
                                 }));
-                            }} /> Có giới hạn
+                            }} /> Giới hạn số người được tính XP
                         </label>
                         {hasLimit && <Field label="Số người dự kiến" name={`action-count-${index}`} type="number"
                             min="1" max="100000" step="1" value={action.expectedPeople}

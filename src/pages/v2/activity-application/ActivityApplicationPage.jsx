@@ -1031,7 +1031,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 thông tin.
                             </p>
                             <p className="v2-report-editor-hint">{draft.fixedActionXp
-                                ? 'Quỹ đề xuất bằng tổng XP dự kiến. Sau khi CTSV duyệt báo cáo kết thúc, mức đã duyệt chỉ được cấp cho người hoàn thành và được xác minh.'
+                                ? 'XP lúc lập hồ sơ là mức kiến nghị. CTSV quyết toán sau tổng kết và có thể giảm XP theo tỷ lệ nếu tổng kiến nghị vượt quỹ đã duyệt.'
                                 : draft.fundingEnabled
                                     ? 'Quỹ điểm đề xuất được gửi cùng hồ sơ. CTSV kiểm tra quỹ và quyết định cấp điểm chính thức sau tổng kết.'
                                     : 'Hồ sơ không đề xuất quỹ điểm cho hoạt động.'}</p>

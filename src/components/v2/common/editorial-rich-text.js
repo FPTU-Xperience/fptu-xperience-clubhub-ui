@@ -1,6 +1,7 @@
 import { documentLink, editorialTokens } from './editorial-content-data.js';
 
 const prefix = 'clubhub-rich-text:v1\n';
+const storedPrefix = /^clubhub-rich-text:v1\r?\n/;
 export const headingTags = ['h1', 'h2', 'h3', 'h4'];
 export const editorialListTags = { disc: 'ul', circle: 'ul', square: 'ul', decimal: 'ol', 'lower-alpha': 'ol', 'lower-roman': 'ol' };
 const tags = new Set(['p', 'div', 'br', 'strong', 'em', ...headingTags, 'ul', 'ol', 'li', 'a', 'section']);
@@ -13,7 +14,8 @@ function cleanFolderName(name) {
 }
 
 export function readRichText(value) {
-    if (!value?.startsWith(prefix)) return null;
+    const marker = typeof value === 'string' && value.match(storedPrefix)?.[0];
+    if (!marker) return null;
     function clean(nodes, depth = 0) {
         if (!Array.isArray(nodes) || depth > 30) return [];
         return nodes.flatMap((node) => {
@@ -34,7 +36,7 @@ export function readRichText(value) {
             return [{ tag: node.tag, children, ...(listStyle ? { listStyle } : {}) }];
         });
     }
-    try { return clean(JSON.parse(value.slice(prefix.length))); }
+    try { return clean(JSON.parse(value.slice(marker.length))); }
     catch { return []; }
 }
 

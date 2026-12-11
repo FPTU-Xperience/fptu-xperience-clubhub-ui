@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import defaultApi from '../../../services/api';
 import { ExternalLink, FileText, Film, Image, Link2 } from 'lucide-react';
+import { EditorialGallery, editorialGalleryItems } from '../common/EditorialContent';
 import V2Modal from '../common/modal/V2Modal';
 import { resourceSize, youtubeEmbedUrl } from './activity-resources-data';
 import './ActivityResources.scss';
 
-export default function ActivityResources({ resources, kind, api = defaultApi, showEmpty = true }) {
+export default function ActivityResources({ resources, kind, api = defaultApi, editorial, description }) {
     const [selected, setSelected] = useState(null);
     const [fileUrl, setFileUrl] = useState('');
     const [error, setError] = useState('');
@@ -29,10 +30,12 @@ export default function ActivityResources({ resources, kind, api = defaultApi, s
     const rows = resources.filter((resource) =>
         kind === 'MEDIA' ? ['MEDIA', 'EMBED'].includes(resource.kind) : resource.kind === 'DOCUMENT',
     );
+    const attachments = editorial ? editorialGalleryItems(editorial, description).filter((file) => file.kind === kind) : [];
     const embedded = selected && youtubeEmbedUrl(selected.url);
     return (
         <>
             {error && <p role="alert">{error}</p>}
+            <EditorialGallery api={editorial?.api} files={attachments} kind={kind} />
             {rows.length ? (
                 <div className={`v2-activity-resource-grid${kind === 'DOCUMENT' ? ' is-documents' : ''}`}>
                     {rows.map((resource) => {
@@ -67,7 +70,7 @@ export default function ActivityResources({ resources, kind, api = defaultApi, s
                                     </div>
                                 )}
                                 <div className="v2-activity-resource-copy">
-                                    <h3>{resource.title}</h3>
+                                    {resource.kind !== 'MEDIA' && <h3>{resource.title}</h3>}
                                     <p>
                                         {resource.kind === 'EMBED'
                                             ? new URL(resource.url).hostname
@@ -120,7 +123,7 @@ export default function ActivityResources({ resources, kind, api = defaultApi, s
                         );
                     })}
                 </div>
-            ) : showEmpty && (
+            ) : !attachments.length && (
                 <div className="v2-activity-resource-empty">
                     <div>{kind === 'DOCUMENT' ? <FileText size={28} /> : <Image size={28} />}</div>
                     <h3>{kind === 'DOCUMENT' ? 'Chưa có tài liệu' : 'Chưa có media'}</h3>

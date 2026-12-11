@@ -9,7 +9,7 @@ import { useClubDirectory } from '../discover-data';
 import PageState from '../../../components/v2/PageState';
 import ActivityProfileLayout, { ActivityOverview } from '../../../components/v2/activity-detail/ActivityProfileLayout';
 import ActivityResources from '../../../components/v2/activity-detail/ActivityResources';
-import { EditorialGallery, editorialGalleryItems, useEditorialContent } from '../../../components/v2/common/EditorialContent';
+import { useEditorialContent } from '../../../components/v2/common/EditorialContent';
 import ActivityAttendance from '../../../components/v2/activity-detail/ActivityAttendance';
 import { publicActivityResources } from '../../../components/v2/activity-detail/activity-resources-data';
 import '../../../components/v2/activity-card/ActivityCard.scss';
@@ -57,7 +57,6 @@ export function PublicActivityProfile({
     const contestSection = useRef(null);
     const contest = useActivityContest(api, activity.id, sessionKey);
     const editorial = useEditorialContent(api, 'activity', activity.id, sessionKey);
-    const gallery = editorialGalleryItems(editorial, activity.description);
     const [localTab, setLocalTab] = useState('overview');
     const [attendanceRevision, setAttendanceRevision] = useState(0);
     const [registrationChange, setRegistrationChange] = useState(null);
@@ -174,14 +173,14 @@ export function PublicActivityProfile({
                     {tab === 'recap' && (showRecap ? <ActivityRecap api={api} activityId={activity.id} />
                         : <PageState status="empty" title="Tổng kết chưa mở" description="Có thể xem tổng kết khi hoạt động đã hoàn thành." />)}
                     {['documents', 'media'].includes(tab) && (
-                        <EditorialGallery editorial={editorial} description={activity.description} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'} showEmpty={false} />
-                    )}
-                    {tab === 'documents' && <ActivityResources resources={resources} kind="DOCUMENT"
-                        showEmpty={!gallery.some((file) => file.kind === 'DOCUMENT')} />}
-                    {tab === 'media' && <ActivityResources resources={resources} kind="MEDIA"
-                        showEmpty={!gallery.some((file) => file.kind === 'MEDIA')} />}
-                    {['media', 'documents'].includes(tab) && activity.resourceAvailability !== 'AVAILABLE' && (
-                        <p role="status">Chưa tải được nguồn tài nguyên hoặc bạn chưa có quyền xem.</p>
+                        <section className="v2-activity-profile-panel" aria-labelledby="activity-resources-title">
+                            <h2 id="activity-resources-title">{tab === 'documents' ? 'Tài liệu hoạt động' : 'Thư viện media'}</h2>
+                            <ActivityResources resources={resources} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'}
+                                editorial={editorial} description={activity.description} />
+                            {activity.resourceAvailability !== 'AVAILABLE' && (
+                                <p role="status">Chưa tải được nguồn tài nguyên hoặc bạn chưa có quyền xem.</p>
+                            )}
+                        </section>
                     )}
                     {['assignments', 'recruitment'].includes(tab) && (
                         <ActivityStaffingPanel

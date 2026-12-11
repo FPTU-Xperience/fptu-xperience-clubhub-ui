@@ -882,6 +882,10 @@
     cursor: pointer;
 }
 
+.v2-workspace-xp-summary {
+    margin-bottom: 16px;
+}
+
 .v2-workspace-data-note {
     margin: 0 0 16px;
     color: #637895;
@@ -986,9 +990,6 @@
     font-size: 12px;
 }
 
-.v2-workspace-finance-transactions {
-    margin-top: 20px;
-}
 @media (max-width: 768px) {
     .v2-production-workspace {
         grid-template-columns: minmax(0, 1fr);

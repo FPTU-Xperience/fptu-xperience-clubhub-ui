@@ -7,7 +7,7 @@ import {
     validateActivityMediaLink,
 } from '../../../../../components/v2/activity-detail/activity-resources-data';
 
-export default function ActivityResourceEditor({ kind, resources, drafts, onAdd, onRemove, onSave, canSave, busy, capabilities }) {
+export default function ActivityResourceEditor({ kind, resources, editorial, description, drafts, onAdd, onRemove, onSave, canSave, busy, capabilities }) {
     const canManage = capabilities?.canManage === true;
     const canUpload = canManage && capabilities?.canUpload === true && capabilities.supportedKinds?.includes(kind);
     const canLink = canManage && capabilities.supportedKinds?.includes('EMBED');
@@ -60,10 +60,10 @@ export default function ActivityResourceEditor({ kind, resources, drafts, onAdd,
         setError('');
     };
     return (
-        <section>
+        <section className="v2-activity-profile-panel" aria-labelledby="activity-resources-title">
             <div className="v2-activity-resource-toolbar">
                 <div>
-                    <h2>{kind === 'DOCUMENT' ? 'Tài liệu hoạt động' : 'Thư viện media'}</h2>
+                    <h2 id="activity-resources-title">{kind === 'DOCUMENT' ? 'Tài liệu hoạt động' : 'Thư viện media'}</h2>
                     <p>
                         {kind === 'DOCUMENT'
                             ? 'PDF, Word, Excel · tối đa 20 MB/tệp'
@@ -105,7 +105,7 @@ export default function ActivityResourceEditor({ kind, resources, drafts, onAdd,
                     {error}
                 </p>
             )}
-            <ActivityResources resources={[...resources, ...drafts]} kind={kind} />
+            <ActivityResources resources={[...resources, ...drafts]} kind={kind} editorial={editorial} description={description} />
             {!!visibleDrafts.length && (
                 <>
                     <div className="v2-activity-resource-editor-list">

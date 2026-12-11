@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import './ActivityClosingReport.scss';
 
 const date = (value) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+const xp = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 });
 
 export default function ActivityClosingReport({ api, activityId }) {
     const path = `/api/activities/${activityId}/closing-report`;
@@ -66,6 +67,12 @@ export default function ActivityClosingReport({ api, activityId }) {
                 <>
                     <p>Hạn nộp {date(data.deadlineUtc)}{data.isOverdue ? ' · Đã qua hạn' : ''}</p>
                     <p>{data.totals.registrations} đăng ký · {data.totals.verifiedParticipants} người đã xác minh điểm danh · {data.totals.verifiedCompletions} lượt hoàn thành nhiệm vụ</p>
+                    {data.report?.status !== 'APPROVED' && data.xpProposal && (
+                        <p className="v2-closing-xp-proposal" data-shortfall={data.xpProposal.shortfall > 0}>
+                            XP kiến nghị <strong>{xp.format(data.xpProposal.proposed)}</strong> · Dự toán đã duyệt {xp.format(data.xpProposal.budget)}
+                            {data.xpProposal.shortfall > 0 && <> · <strong>Vượt {xp.format(data.xpProposal.shortfall)} XP.</strong> CTSV sẽ quyết định phần chênh lệch khi quyết toán.</>}
+                        </p>
+                    )}
                     {data.report && (
                         <>
                             <p><strong>{data.report.status === 'APPROVED' ? 'Đã duyệt' : data.report.status === 'RETURNED' ? 'CTSV yêu cầu chỉnh sửa' : data.isOverdue ? 'Nộp quá hạn, không thể duyệt' : 'Chờ CTSV duyệt'}</strong></p>

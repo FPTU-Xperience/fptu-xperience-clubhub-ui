@@ -55,8 +55,11 @@ export function AttachmentPreview({ api, file, imageAlt = file.name }) {
         : <img className="editorial-image" src={previewUrl} alt={imageAlt} />;
 }
 
-function Attachment({ api, file, preview = false, blockImages = false, insideLink = false }) {
+function Attachment({ api, file, preview = false, blockImages = false, insideLink = false, hideImageName = false, label = file.name }) {
     const [error, setError] = useState('');
+    const showPreview = preview && file.kind === 'MEDIA';
+    const imageOnly = hideImageName && showPreview && file.mimeType.startsWith('image/');
+    const thumbnail = showPreview && <AttachmentPreview api={api} file={file} />;
     const download = async () => {
         try {
             setError('');
@@ -78,10 +81,19 @@ function Attachment({ api, file, preview = false, blockImages = false, insideLin
             {error && <span role="alert">{error}</span>}
         </span>;
     }
+    if (insideLink) return <span className="editorial-attachment">{thumbnail}{!imageOnly && label}</span>;
     return <span className="editorial-attachment">
-        {preview && file.kind === 'MEDIA' && <AttachmentPreview api={api} file={file} />}
-        {file.url?.startsWith('https:') ? <a href={file.url} target="_blank" rel="noopener noreferrer">{file.name}</a>
-            : <button type="button" className="v2-button" onClick={download}>{file.name}</button>}
+        {!imageOnly && thumbnail}
+        {file.url?.startsWith('https:') ? (
+            <a href={file.url} target="_blank" rel="noopener noreferrer" aria-label={imageOnly ? `Mở ảnh ${file.name}` : undefined}>
+                {imageOnly ? thumbnail : label}
+            </a>
+        ) : (
+            <button type="button" className={imageOnly ? 'editorial-image-action' : 'v2-button'}
+                aria-label={imageOnly ? `Tải ảnh ${file.name}` : undefined} onClick={download}>
+                {imageOnly ? thumbnail : label}
+            </button>
+        )}
         {error && <span role="alert">{error}</span>}
     </span>;
 }
@@ -91,7 +103,7 @@ function Inline({ value, files, api, blockImages }) {
         if (Emphasis) return <Emphasis key={index}>{text}</Emphasis>;
         if (!target) return text;
         const file = target.startsWith('attachment:') && files.find((item) => item.id === target.slice(11));
-        if (file) return <Attachment key={index} api={api} file={file} preview={image} blockImages={blockImages} />;
+        if (file) return <Attachment key={index} api={api} file={file} preview={image} blockImages={blockImages} hideImageName />;
         const url = !image && documentLink(target);
         return url ? <a key={index} href={url} target="_blank" rel="noopener noreferrer">{text}</a> : text;
     });
@@ -126,7 +138,7 @@ function RichBody({ nodes, editorial, blockImages }) {
         if (typeof node === 'string') return node;
         if (node.file) {
             const file = editorial?.files.find((item) => item.id === node.file);
-            return file && <Attachment key={key} api={editorial.api} file={file} preview blockImages={blockImages} insideLink={insideLink} />;
+            return file && <Attachment key={key} api={editorial.api} file={file} preview blockImages={blockImages} insideLink={insideLink} hideImageName />;
         }
         const children = () => node.children.map((child, index) => render(child, index, insideLink || node.tag === 'a'));
         if (node.tag === 'section') return <section key={key} className="editorial-folder" aria-label={node.name}>
@@ -151,11 +163,12 @@ export function editorialGalleryItems(editorial, description) {
     return [...new Map([...editorial.gallery, ...(nodes ? richLinks(nodes) : [])].map((item) => [item.id, item])).values()];
 }
 
-export function EditorialGallery({ editorial, description, kind, showEmpty = true }) {
-    const files = editorialGalleryItems(editorial, description).filter((file) => file.kind === kind);
-    if (!files.length) return showEmpty ? <p>{kind === 'MEDIA' ? 'Chưa có media.' : 'Chưa có tài liệu.'}</p> : null;
+export function EditorialGallery({ api, files, kind }) {
+    if (!files.length) return null;
+    const media = kind === 'MEDIA';
     return <ul className="editorial-gallery">{files.map((file) => <li key={file.id}>
-        <Attachment api={editorial.api} file={file} preview={kind === 'MEDIA'} />
+        <Attachment api={api} file={file} preview={media} hideImageName={media}
+            label={media && file.mimeType.startsWith('video/') ? (file.publicUrl ? 'Mở video' : 'Tải video') : file.name} />
     </li>)}</ul>;
 }
 
@@ -364,7 +377,7 @@ export function EditorialEditor({ editorial, fallback = '', onClose }) {
                         const file = files.find((item) => item.id === host.dataset.editorialFile);
                         return file && createPortal(<span className="editorial-attachment">
                             {file.kind === 'MEDIA' && <AttachmentPreview api={editorial.api} file={file} />}
-                            <span>{file.name}</span>
+                            {!file.mimeType.startsWith('image/') && <span>{file.name}</span>}
                         </span>, host, `${file.id}:${index}`);
                     })}
                     <div className="editorial-link-fields">

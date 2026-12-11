@@ -1,7 +1,7 @@
 import { useWorkspaceSemester } from '../WorkspaceSemesterContext';
 import ActivitiesTab from './ActivitiesTab';
 import ClubPageTab from './ClubPageTab';
-import FinanceTab from './FinanceTab';
+import PointFundTab from './PointFundTab';
 import GiftsTab from './GiftsTab';
 import MembersTab from './MembersTab';
 import PointsTab from './PointsTab';
@@ -17,7 +17,7 @@ const views = {
     'Kho quà': GiftsTab,
     'Báo cáo': ReportsTab,
     'Trải nghiệm tự khai': StudentDeclarationsTab,
-    'Tài chính': FinanceTab,
+    'Quỹ điểm': PointFundTab,
     'Trang CLB': ClubPageTab,
 };
 

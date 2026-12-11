@@ -36,7 +36,7 @@ export const workspaceSections = [
     ['gifts', 'Kho quà', Gift],
     ['student-declarations', 'Trải nghiệm tự khai', FileCheck2, 'declarations'],
     ['reports', 'Báo cáo', FileText],
-    ['finance', 'Tài chính', Wallet, 'manager'],
+    ['finance', 'Quỹ điểm', Wallet, 'manager'],
     ['club-page', 'Trang CLB', Home, 'manager'],
 ];
 

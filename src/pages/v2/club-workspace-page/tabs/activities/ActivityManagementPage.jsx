@@ -29,7 +29,7 @@ import ActivityContest, { ContestTimeline, useActivityContest } from '../../../.
 import { saveDescriptionFiles, useDescriptionDraft } from '../../../../../components/v2/common/description-attachments';
 import RichDescriptionField from '../../../../../components/v2/common/RichDescriptionField';
 import { DiscoveryTagEditor } from '../../../../../components/v2/DiscoveryTagFields';
-import { EditorialEditor, EditorialGallery, useEditorialContent } from '../../../../../components/v2/common/EditorialContent';
+import { EditorialEditor, useEditorialContent } from '../../../../../components/v2/common/EditorialContent';
 import './ActivityEditing.scss';
 
 const tabs = [
@@ -448,11 +448,12 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         )}
                         {['documents', 'media'].includes(tab) && (
                             <>
-                                <EditorialGallery editorial={editorial} description={activity.description} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'} showEmpty={false} />
                                 <ActivityResourceEditor
                                     key={tab}
                                     kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'}
                                     resources={activity.resources}
+                                    editorial={editorial}
+                                    description={activity.description}
                                     drafts={drafts}
                                     onAdd={addDrafts}
                                     onRemove={removeDraft}
@@ -474,7 +475,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         )}
                         {manager && activity.usesCampusOperations && tab === 'assignments' && (
                             <CampusActivityOperations key={`campus-duties-${activity.id}`}
-                                api={api} activityId={activity.id} mode="assignments" />
+                                api={api} activityId={activity.id} mode="assignments" onActivityChanged={result.retry} />
                         )}
                         {(tab === 'recruitment' || (tab === 'assignments' && (!manager || !activity.usesCampusOperations || staffing.data))) && (
                             <ActivityStaffingPanel
