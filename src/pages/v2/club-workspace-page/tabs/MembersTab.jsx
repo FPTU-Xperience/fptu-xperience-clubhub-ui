@@ -31,6 +31,7 @@ export default function MembersTab({ manager = false, dashboard, workspace, read
                 clubId={clubId}
                 dashboard={dashboard}
                 readOnly={readOnly}
+                canSetRecruitment={!readOnly && access?.isManager === true}
                 recruitmentOnly={!manager && recruit}
             />
         );
@@ -95,11 +96,6 @@ export default function MembersTab({ manager = false, dashboard, workspace, read
                                 </p>
                             )}
                         </section>
-                    )}
-                    {manager && summary?.isRecruiting != null && (
-                        <p className="v2-workspace-data-note">
-                            Trạng thái tuyển thành viên: {summary.isRecruiting ? 'Đang mở' : 'Đang đóng'}.
-                        </p>
                     )}
                 </div>
             )}

@@ -17,6 +17,7 @@ import {
 } from '../../../services/activity-sessions';
 import { formatAttendanceStatus } from '../../../locales/vi';
 import OrganizerAttendanceCode from './OrganizerAttendanceCode';
+import { SharedAttendanceCode } from './AttendanceQr';
 import './ActivitySessions.scss';
 
 function SessionForm({ activity, session, campusCode, busy, error, onSave }) {
@@ -385,7 +386,8 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
         [booking, setBooking] = useState(null),
         [decision, setDecision] = useState(null),
         [selected, setSelected] = useState(null),
-        [qrSession, setQrSession] = useState(null);
+        [qrSession, setQrSession] = useState(null),
+        [sharedQrSession, setSharedQrSession] = useState(null);
     const generation = useRef(0),
         lock = useRef(false),
         keys = useRef(new Map());
@@ -400,6 +402,7 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
         setBooking(null);
         setDecision(null);
         setQrSession(null);
+        setSharedQrSession(null);
         setError('');
         setBusy(false);
         lock.current = false;
@@ -525,6 +528,15 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                                             Quét mã cá nhân phiên #{row.id}
                                         </button>
                                     )}
+                                    {row.capabilities?.canRedeemAttendanceCode === true && (
+                                        <button
+                                            className="v2-button v2-button--primary"
+                                            disabled={busy}
+                                            onClick={() => setSharedQrSession(row)}
+                                        >
+                                            Hiển thị QR cho người tham gia
+                                        </button>
+                                    )}
                                     {row.capabilities?.canClose === true && (
                                         <button
                                             className="v2-button"
@@ -557,6 +569,11 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                         <V2Modal title={`Quét mã điểm danh phiên #${qrSession.id}`} onClose={() => setQrSession(null)}>
                             <OrganizerAttendanceCode api={api} activityId={activity.id} sessionId={qrSession.id}
                                 onVerified={() => { setRosterRevision((value) => value + 1); onChanged?.(); }} />
+                        </V2Modal>
+                    )}
+                    {sharedQrSession && (
+                        <V2Modal title={`QR điểm danh phiên #${sharedQrSession.id}`} onClose={() => setSharedQrSession(null)}>
+                            <SharedAttendanceCode api={api} activityId={activity.id} session={sharedQrSession} />
                         </V2Modal>
                     )}
                     {chosen && (

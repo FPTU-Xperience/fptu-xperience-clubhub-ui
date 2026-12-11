@@ -118,6 +118,79 @@ export function PersonalAttendanceCode({ api, activityId, session, sessionsPath,
     );
 }
 
+/** QR dùng chung do ban tổ chức hiển thị; sinh viên tự quét và xác nhận trên mobile. */
+export function SharedAttendanceCode({ api, activityId, session }) {
+    const [card, setCard] = useState(null);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    const inFlight = useRef(null);
+    useEffect(() => () => inFlight.current?.abort(), []);
+
+    useEffect(() => {
+        if (!card) return;
+        const expiry = setTimeout(() => {
+            setCard(null);
+            setError('QR đã hết hạn. Tạo mã mới nếu phiên vẫn đang mở.');
+        }, Math.max(0, card.expiresAt - Date.now()));
+        return () => clearTimeout(expiry);
+    }, [card]);
+
+    const issue = async () => {
+        if (inFlight.current) return;
+        const controller = new AbortController();
+        inFlight.current = controller;
+        setBusy(true);
+        setError('');
+        try {
+            const requestedAt = Date.now();
+            const value = await api.request(
+                `/api/activities/${encodeURIComponent(activityId)}/sessions/${session.id}/shared-attendance-code`,
+                { method: 'POST', signal: controller.signal },
+            );
+            const ttl = Date.parse(value?.expiresAt) - Date.parse(value?.serverTime);
+            if (value?.activityId !== Number(activityId) || value?.sessionId !== session.id || !isAttendanceCode(value?.code)
+                || !(ttl > 0 && ttl <= 300000)) {
+                throw new Error('Máy chủ chưa cấp QR điểm danh hợp lệ.');
+            }
+            const link = checkInShareLink(activityId, value.code, shareOrigin);
+            const { default: qr } = await import('qrcode');
+            const image = await qr.toDataURL(link, { width: 420, margin: 4, errorCorrectionLevel: 'M' });
+            if (controller.signal.aborted) return;
+            const expiresAt = requestedAt + ttl;
+            if (expiresAt <= Date.now()) throw new Error('QR đã hết hạn. Hãy tạo mã mới.');
+            setCard({ image, link, expiresAt });
+        } catch (issue) {
+            if (!controller.signal.aborted) setError(attendanceError(issue));
+        } finally {
+            if (inFlight.current === controller) inFlight.current = null;
+            if (!controller.signal.aborted) setBusy(false);
+        }
+    };
+
+    return (
+        <div className="v2-personal-code">
+            <strong>QR điểm danh cho người tham gia</strong>
+            {card ? (
+                <>
+                    <p>Hiển thị QR này để người tham gia quét bằng ứng dụng ClubHub và tự xác nhận điểm danh.</p>
+                    <div className="v2-attendance-qr-frame">
+                        <img width="420" height="420" className="v2-attendance-qr" src={card.image} alt="QR điểm danh hoạt động" />
+                    </div>
+                    <p>Hết hạn lúc {new Date(card.expiresAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
+                    <details><summary>Hiện liên kết QR</summary>
+                        <input aria-label="Liên kết QR điểm danh hoạt động" readOnly value={card.link} onFocus={(event) => event.target.select()} />
+                    </details>
+                </>
+            ) : (
+                <button type="button" className="v2-button v2-button--primary" disabled={busy} onClick={issue}>
+                    <ScanLine size={17} aria-hidden="true" /> {busy ? 'Đang tạo QR…' : 'Tạo QR điểm danh'}
+                </button>
+            )}
+            {error && <p className="v2-check-in-feedback is-error" role="alert">{error}</p>}
+        </div>
+    );
+}
+
 
 export function AttendanceQrInput({ activityId, onCode }) {
     const [scanning, setScanning] = useState(false),
