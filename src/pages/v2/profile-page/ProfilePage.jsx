@@ -5,7 +5,7 @@ import {
     BookOpen,
     Camera,
     Eye,
-    Files,
+    BookOpenText,
     FolderOpen,
     GraduationCap,
     Image as ImageIcon,
@@ -29,16 +29,17 @@ import EditProfileModal from './EditProfileModal';
 import ProfileCoverModal from './ProfileCoverModal';
 import ProfileCoverArt from './ProfileCoverArt';
 import ProfileClubLogo from './ProfileClubLogo';
+import ProfileSettings from './ProfileSettings';
+import ProfileJourney from './ProfileJourney';
 import './ProfilePage.scss';
-import { Link, useSearchParams } from 'react-router-dom';
-import { useTheme } from '../../../context/ThemeContext';
+import { useSearchParams } from 'react-router-dom';
 import { useProfileExperience } from '../../../services/profile-experience.js';
 import { experienceIndexValues } from '../../../services/experience-index-values.js';
 
 const pillarLabels = ['Học tập', 'Nghiên cứu', 'Quốc tế', 'Thể thao & văn hóa', 'Cộng đồng', 'Khởi nghiệp'];
 const profileTabs = [
     { id: 'overview', label: 'Tổng quan', icon: LayoutGrid },
-    { id: 'evidence', label: 'Minh chứng', icon: Files },
+    { id: 'journey', label: 'Hành trình', icon: BookOpenText },
     { id: 'settings', label: 'Cài đặt', icon: Settings },
 ];
 
@@ -108,7 +109,8 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
     const { images, error: imageError, saveImage } = profileImages;
     const [shared, setShared] = useState(false);
     const [searchParams, setSearchParams] = useSearchParams();
-    const requestedTab = searchParams.get('tab');
+    const rawTab = searchParams.get('tab');
+    const requestedTab = rawTab === 'evidence' ? 'journey' : rawTab;
     const tab = profileTabs.find(({ id }) => id === requestedTab)?.id ?? 'overview';
     const selectTab = (nextTab) => {
         const next = new URLSearchParams(searchParams);
@@ -116,7 +118,6 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
         else next.set('tab', nextTab);
         setSearchParams(next, { replace: true });
     };
-    const { theme, toggleTheme } = useTheme();
     const [editing, setEditing] = useState(false);
     const [imageModal, setImageModal] = useState('');
     const [profileDraft, setProfileDraft] = useState(null);
@@ -459,67 +460,22 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                             </section>
                         </>
                     ) : tab === 'settings' ? (
-                        <section className="v2-profile-panel">
-                            <div className="v2-profile-section-heading">
-                                <div>
-                                    <span>CÀI ĐẶT TÀI KHOẢN</span>
-                                    <h2>Tùy chọn hiển thị & hồ sơ</h2>
-                                </div>
-                            </div>
-                            <div className="v2-profile-info">
-                                <div>
-                                    <strong>Giao diện hiển thị</strong>
-                                    <small>Chế độ hiện tại: {theme === 'dark' ? 'Nền tối' : 'Nền sáng'}</small>
-                                </div>
-                                <button type="button" className="v2-button" onClick={toggleTheme}>
-                                    {theme === 'dark' ? 'Chuyển nền sáng' : 'Chuyển nền tối'}
-                                </button>
-                            </div>
-                            <div className="v2-profile-info">
-                                <div>
-                                    <strong>Thông tin cá nhân & quyền riêng tư</strong>
-                                    <small>{user.email || 'Chưa cập nhật email'}</small>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="v2-button"
-                                    onClick={() => {
-                                        if (shared) setShared(false);
-                                        setEditing(true);
-                                        setNotice('');
-                                    }}
-                                >
-                                    Chỉnh sửa hồ sơ
-                                </button>
-                            </div>
-                            <div className="v2-profile-info">
-                                <div>
-                                    <strong>Tiện ích học tập & trải nghiệm</strong>
-                                    <small>Quản lý lịch học cá nhân và minh chứng trải nghiệm trên hệ thống</small>
-                                </div>
-                                <Link className="v2-button" to="/study-schedule">
-                                    Mở lịch học
-                                </Link>
-                            </div>
-                        </section>
+                        shared ? (
+                            <section className="v2-profile-panel">
+                                <p>Cài đặt chỉ hiển thị trong hồ sơ cá nhân.</p>
+                            </section>
+                        ) : (
+                            <ProfileSettings key={sessionKey} api={api} />
+                        )
                     ) : (
-                        <section className="v2-profile-panel">
-                            <div className="v2-profile-section-heading">
-                                <div>
-                                    <span>MINH CHỨNG</span>
-                                    <h2>Lịch sử đóng góp & hoạt động</h2>
-                                </div>
-                            </div>
-                            <p className="v2-profile-empty">
-                                {shared ? (
-                                    'Lịch sử riêng tư được ẩn trong bản chia sẻ.'
-                                ) : (
-                                    <Link to="/personal-experience">
-                                        Xem trải nghiệm và minh chứng cá nhân từ hệ thống
-                                    </Link>
-                                )}
-                            </p>
-                        </section>
+                        shared ? (
+                            <section className="v2-profile-panel">
+                                <h2>Hành trình sinh viên</h2>
+                                <p>Hành trình chỉ hiển thị trong hồ sơ cá nhân.</p>
+                            </section>
+                        ) : (
+                            <ProfileJourney key={sessionKey} api={api} userId={user.id} />
+                        )
                     )}
                 </div>
             </div>

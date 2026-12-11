@@ -5,6 +5,59 @@
     color: var(--v2-ink);
 }
 
+.v2-profile-journey {
+    .v2-profile-journey-year {
+        margin-top: 14px;
+        border: 1px solid var(--v2-line);
+        border-radius: 10px;
+    }
+
+    summary {
+        padding: 12px 14px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .v2-profile-journey-term {
+        padding: 12px 14px 16px;
+        border-top: 1px solid var(--v2-line);
+    }
+
+    h3 {
+        margin: 0 0 10px;
+        font-size: 13px;
+    }
+
+    ol {
+        display: grid;
+        gap: 13px;
+        margin: 0;
+        padding-left: 13px;
+        border-left: 2px solid var(--v2-line);
+        list-style: none;
+    }
+
+    li {
+        display: grid;
+        gap: 3px;
+        overflow-wrap: anywhere;
+    }
+
+    time, small {
+        color: var(--v2-muted);
+        font-size: 12px;
+    }
+
+    li a {
+        color: var(--theme-text);
+        font-size: 14px;
+        font-weight: 650;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+}
+
 :root[data-theme='dark'] .v2-profile-page {
     --v2-ink: var(--theme-text);
     --v2-muted: var(--theme-text-secondary);
