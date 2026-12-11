@@ -56,7 +56,7 @@ test('event tasks reject a foreign club and distinguish unavailable staffing fro
     const empty = { page: 1, totalItems: 0, totalPages: 0, items: [] };
     await assert.rejects(
         loadClubEventTasks({ getActivities: async () => [{ id: 1, clubId: 9 }], request: async () => empty }, 2, 20),
-        /khớp CLB/,
+        /không thuộc CLB đang mở/,
     );
     const result = await loadClubEventTasks(
         {

@@ -30,8 +30,9 @@ export default function ActivityCard({ activity: input, onOpen, variant = 'poste
     const timeLabel = hasDate ? date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
     const palette = [...String(activity.id)].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 3;
     const schedule = variant === 'schedule';
+    const unpublished = activity.isPublished === false || (activity.isPublished !== true && Boolean(activity.sourceApplicationId));
     return (
-        <article ref={interaction.ref} className={`v2-event-card is-${tone}${schedule ? ' v2-event-card--schedule' : ''}`}>
+        <article ref={interaction.ref} className={`v2-event-card is-${tone}${schedule ? ' v2-event-card--schedule' : ''}${unpublished ? ' is-unpublished' : ''}`}>
             {schedule ? (
                 <div className={`v2-event-date-tile is-${tone}`} aria-hidden="true">
                     <CalendarDays className="v2-event-date-tile-icon" size={18} strokeWidth={2} />

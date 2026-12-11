@@ -1,0 +1,23 @@
+.v2-closing-objectives {
+    display: grid;
+    gap: 8px;
+    border: 0;
+    padding: 0;
+    list-style: none;
+
+    > label,
+    > li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: #f3f5f8;
+        overflow-wrap: anywhere;
+    }
+
+    > label:has(input:checked),
+    > li[data-result='achieved'] { color: #166534; background: #dcfce7; }
+    > li[data-result='missed'] { color: #991b1b; background: #fee2e2; }
+    > li > strong { margin-inline-start: auto; }
+}

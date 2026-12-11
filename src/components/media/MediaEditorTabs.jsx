@@ -1,8 +1,11 @@
+import DetailTabBar from '../v2/common/DetailTabBar';
 import './MediaEditorTabs.scss';
 
-export default function MediaEditorTabs({ id, items, value, onChange, disabled, label }) {
+export default function MediaEditorTabs({ id, items, value, onChange, disabled, label, variant }) {
+    const TabBar = variant === 'workspace' ? DetailTabBar : 'div';
+    const className = variant === 'workspace' ? 'v2-workspace-view-tabs' : 'media-editor-tabs';
     return (
-        <div className="media-editor-tabs" role="tablist" aria-label={label}>
+        <TabBar className={className} role="tablist" aria-label={label}>
             {items.map(([key, title], index) => (
                 <button
                     key={key}
@@ -34,6 +37,6 @@ export default function MediaEditorTabs({ id, items, value, onChange, disabled, 
                     {title}
                 </button>
             ))}
-        </div>
+        </TabBar>
     );
 }
