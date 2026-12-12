@@ -85,8 +85,10 @@ try {
         const box = selector => el.querySelector(selector).getBoundingClientRect();
         const facts = box('.v2-activity-profile-quick-facts');
         const registration = box('.v2-activity-profile-registration');
+        const timeline = box('.activity-contest-timeline');
         const tabs = box('.v2-activity-profile-tabs');
-        return { before:registration.top-facts.bottom, after:tabs.top-registration.bottom };
+        return { before:registration.top-facts.bottom, after:timeline.top-registration.bottom,
+          afterTimeline:tabs.top-timeline.bottom };
       });
       for (const [side, gap] of Object.entries(spacing))
         assert.ok(gap >= 8 && gap <= 16, side + ' registration spacing must be compact: ' + gap);
