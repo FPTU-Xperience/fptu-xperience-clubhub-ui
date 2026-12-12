@@ -36,6 +36,8 @@ export function mapActivityDetailItem(raw = {}) {
         canCancelRegistration: raw.canCancelRegistration === true,
         registrationVersion: typeof raw.registrationVersion === 'string' ? raw.registrationVersion : null,
         isEligible: raw.isEligible === true,
+        registrationBlockers: Array.isArray(raw.registrationBlockers)
+            ? raw.registrationBlockers.filter(code => typeof code === 'string') : [],
         isInternal: typeof raw.isInternal === 'boolean' ? raw.isInternal : null,
         usesCampusOperations: raw.usesCampusOperations === true,
         version: typeof raw.version === 'string' ? raw.version : null,

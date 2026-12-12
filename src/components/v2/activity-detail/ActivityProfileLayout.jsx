@@ -8,6 +8,7 @@ import {
 import { DiscoveryTagSection } from '../DiscoveryTagFields';
 import DetailTabBar from '../common/DetailTabBar';
 import { EditorialBody } from '../common/EditorialContent';
+import { ActivityMilestones } from './ActivityContest';
 import './ActivityProfileLayout.scss';
 
 const statuses = {
@@ -33,6 +34,7 @@ const tabIcons = {
 };
 export default function ActivityProfileLayout({
     activity: input,
+    contest,
     tabs,
     tabBadges,
     tab,
@@ -97,6 +99,7 @@ export default function ActivityProfileLayout({
             </div>
             {registrationActions && <div className="v2-activity-profile-registration">{registrationActions}</div>}
             {beforeTabs}
+            <ActivityMilestones activity={activity} contest={contest} />
             <DetailTabBar as="nav" className="v2-activity-profile-tabs" aria-label="Nội dung hoạt động">
                 {tabs.map(([id, text]) => {
                     const Icon = tabIcons[id];

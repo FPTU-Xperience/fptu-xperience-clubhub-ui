@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
+import ContestSubmissions from './ContestSubmissions';
 import './ActivityContest.css';
 
 const labels = {
@@ -12,11 +13,12 @@ const empty = { attendancePoints: 0, verifiedActionPoints: 0, maxJudgePoints: 10
 const number = (value) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 }).format(value);
 
 export function useActivityContest(api, activityId, identity = '') {
-    const [result, setResult] = useState({ data: null, error: '' });
+    const [result, setResult] = useState(null);
     const [attempt, retry] = useState(0);
+    const current = result && result.api === api && result.activityId === activityId && result.identity === identity
+        ? result : null;
     useEffect(() => {
         let active = true;
-        setResult({ data: null, error: '' });
         if (!activityId) return;
         api.request(`/api/activities/${activityId}/contest`)
             .then((data) => {
@@ -25,45 +27,72 @@ export function useActivityContest(api, activityId, identity = '') {
                     typeof data?.version !== 'string' ||
                     (data.enabled && (!Array.isArray(data.standings) || !Array.isArray(data.prizes)))
                 )
-                    throw new Error('Phản hồi Contest không hợp lệ.');
-                if (active) setResult({ data, error: '' });
+                    throw new Error('Phản hồi về cuộc thi không hợp lệ.');
+                if (active) setResult({ api, activityId, identity, attempt, data, error: '' });
             })
             .catch((error) => {
-                if (active) setResult({ data: null, error: error.message });
+                if (active) setResult(previous => ({
+                    api, activityId, identity, attempt,
+                    data: previous && previous.api === api && previous.activityId === activityId && previous.identity === identity
+                        ? previous.data : null,
+                    error: error.message,
+                }));
             });
         return () => {
             active = false;
         };
     }, [api, activityId, identity, attempt]);
-    return { ...result, retry: () => retry((value) => value + 1) };
+    const refreshing = Boolean(activityId) && current?.attempt !== attempt;
+    return { data: current?.data, error: refreshing ? '' : current?.error, refreshing, retry: () => retry(value => value + 1) };
 }
 
-const contestTime = new Intl.DateTimeFormat('vi-VN', {
+const milestoneTime = new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'short',
     timeStyle: 'short',
     timeZone: 'Asia/Ho_Chi_Minh',
 });
 
-export function ContestTimeline({ activity, finalizedAt }) {
+export function ActivityMilestones({ activity, contest }) {
     const heading = useId();
+    const [now, setNow] = useState(Date.now);
+    const isContest = contest?.enabled === true;
+    const activityType = isContest ? 'cuộc thi' : 'hoạt động';
     const milestones = [
         ['Mở đăng ký', activity.registrationOpensAt],
         ['Đóng đăng ký', activity.registrationClosesAt],
-        ['Bắt đầu giải đấu', activity.startTime],
-        ['Kết thúc giải đấu', activity.endTime],
-        ['Tổng kết và chốt điểm', finalizedAt, 'Chưa chốt điểm'],
+        [`Bắt đầu ${activityType}`, activity.startTime],
+        [`Kết thúc ${activityType}`, activity.endTime],
     ];
+    if (isContest) milestones.push(['Tổng kết và chốt điểm', contest.finalizedAt, 'Chưa chốt điểm']);
+    const dates = milestones.map(([, value]) => new Date(value || ''));
+    let currentIndex = -1;
+    let currentTime = -Infinity;
+    let nextTime = Infinity;
+    for (const [index, date] of dates.entries()) {
+        const timestamp = date.getTime();
+        if (timestamp <= now && timestamp >= currentTime) {
+            currentIndex = index;
+            currentTime = timestamp;
+        }
+        if (timestamp > now) nextTime = Math.min(nextTime, timestamp);
+    }
+    useEffect(() => {
+        const delay = Math.max(0, Math.min(nextTime - Date.now(), 60_000));
+        const timer = setTimeout(() => setNow(Date.now()), delay);
+        return () => clearTimeout(timer);
+    }, [now, nextTime]);
+
     return (
         <section className="activity-contest activity-contest-timeline" aria-labelledby={heading}>
-            <h2 id={heading}>Mốc thời gian giải đấu</h2>
+            <h2 id={heading}>Mốc thời gian {activityType}</h2>
             <dl>
-                {milestones.map(([label, value, emptyLabel]) => {
-                    const date = new Date(value || '');
+                {milestones.map(([label, , emptyLabel], index) => {
+                    const date = dates[index];
                     return (
-                        <div key={label}>
+                        <div key={label} aria-current={index === currentIndex ? 'step' : undefined}>
                             <dt>{label}</dt>
                             <dd>{Number.isFinite(date.getTime())
-                                ? <time dateTime={date.toISOString()}>{contestTime.format(date)}</time>
+                                ? <time dateTime={date.toISOString()}>{milestoneTime.format(date)}</time>
                                 : emptyLabel || 'Chưa công bố'}</dd>
                         </div>
                     );
@@ -101,14 +130,15 @@ export function ContestStandingsTable({ standings, busy, onScore }) {
     );
 }
 
-export default function ActivityContest({ api, activityId, clubId, contest, settings = false, rewardsOnly = false, showPrizeEditor = true, onShowRewards, onChanged }) {
-    const { data, error, retry } = contest;
+export default function ActivityContest({ api, activityId, clubId, contest, settings = false, allowSubmissions = false, onShowRewards, onChanged }) {
+    const { data, error, refreshing, retry } = contest;
     const [form, setForm] = useState(empty);
     const [catalog, setCatalog] = useState([]);
     const [catalogError, setCatalogError] = useState('');
     const [issue, setIssue] = useState('');
     const [notice, setNotice] = useState('');
-    const [busy, setBusy] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const busy = saving || refreshing;
     const [selected, setSelected] = useState('');
     const lock = useRef(false),
         pending = useRef(null);
@@ -119,7 +149,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
         let active = true;
         setCatalog([]);
         setCatalogError('');
-        if (settings && showPrizeEditor && data?.canManage && clubId)
+        if (settings && data?.canManage && clubId)
             api.request(`/api/clubs/${clubId}/rewards?pageSize=100`)
                 .then((value) => {
                     if (!Array.isArray(value?.items)) throw new Error('Danh mục quà không hợp lệ.');
@@ -131,14 +161,14 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
         return () => {
             active = false;
         };
-    }, [api, clubId, settings, showPrizeEditor, data?.canManage]);
+    }, [api, clubId, settings, data?.canManage]);
     const save = async (method, suffix, body) => {
-        if (lock.current) return;
+        if (lock.current || refreshing) return;
         const text = JSON.stringify(body),
             fingerprint = `${method}:${suffix}:${text}`;
         if (pending.current?.fingerprint !== fingerprint) pending.current = { fingerprint, key: crypto.randomUUID() };
         lock.current = true;
-        setBusy(true);
+        setSaving(true);
         setIssue('');
         setNotice('');
         try {
@@ -148,40 +178,43 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                 headers: { 'Idempotency-Key': pending.current.key },
             });
             if (Number(saved?.activityId) !== Number(activityId) || !saved.version)
-                throw new Error('Chưa xác nhận được thay đổi Contest.');
+                throw new Error('Chưa xác nhận được thay đổi của cuộc thi.');
             pending.current = null;
             setNotice(
-                suffix
+                body.submissionId ? 'Đã lưu điểm bài thi.' : suffix
                     ? 'Đã lưu kết quả có minh chứng. Cập nhật cùng loại và mã action sẽ thay thế điểm cũ, giữ lịch sử.'
-                    : 'Đã lưu cài đặt Contest.',
+                    : 'Đã lưu cài đặt cuộc thi.',
             );
             retry();
             onChanged?.();
+            return true;
         } catch (error) {
             setIssue(error.message);
             if (error.status === 409) retry();
+            return false;
         } finally {
             lock.current = false;
-            setBusy(false);
+            setSaving(false);
         }
     };
     if (error)
         return (
             <section className="activity-contest">
-                <p role="alert">Không tải được Contest: {error}</p>
+                <p role="alert">Không tải được thông tin cuộc thi: {error}</p>
                 <button type="button" onClick={retry}>
                     Thử lại
                 </button>
             </section>
         );
-    if (!data) return settings ? <p role="status">Đang tải Contest…</p> : null;
-    if (!data.enabled) return rewardsOnly ? <p>Quà theo thứ hạng áp dụng cho hoạt động được khai báo là giải đấu khi tạo đơn.</p> : null;
+    if (!data) return settings ? <p role="status">Đang tải thông tin cuộc thi…</p> : null;
+    if (!data.enabled) return null;
+    const canReviewSubmissions = settings && data.canManage;
     return (
-        <section className="activity-contest" aria-label={settings ? 'Cài đặt Contest' : 'Bảng xếp hạng Contest'}>
+        <section className="activity-contest" aria-label={settings ? 'Cài đặt cuộc thi' : 'Bảng xếp hạng cuộc thi'}>
             <header>
                 <div>
-                    <h2>{rewardsOnly ? 'Quà của giải đấu' : settings ? 'Contest · Giải thi đấu' : 'Bảng xếp hạng'}</h2>
-                    {!rewardsOnly && <p>Điểm thi riêng cho hoạt động, không cộng vào XP hoặc trừ số dư ví.</p>}
+                    <h2>{settings ? 'Quản lý cuộc thi' : 'Bảng xếp hạng'}</h2>
+                    <p>Điểm thi riêng cho hoạt động, không cộng vào XP hoặc trừ số dư ví.</p>
                 </div>
                 <button type="button" disabled={busy} onClick={retry}>
                     Tải lại
@@ -189,7 +222,13 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
             </header>
             {(issue || catalogError) && <p role="alert">{issue || catalogError}</p>}
             {notice && <p role="status">{notice}</p>}
-            {rewardsOnly && !data.canManage && <p>Bạn không có quyền chỉnh sửa quà của hoạt động này.</p>}
+            {(canReviewSubmissions || allowSubmissions) && (data.submissionsAvailable === true ? (
+                <ContestSubmissions api={api} activityId={activityId} maxScore={data.maxJudgePoints} gradeBusy={busy}
+                    onGrade={canReviewSubmissions ? (entry, score, reason) => save('POST', '/scores', {
+                        expectedVersion: data.version, userId: entry.userId, submissionId: entry.id,
+                        kind: 'PRODUCT_REVIEW', score, reason,
+                    }) : undefined} />
+            ) : <p role="status">Tính năng nộp bài thi sẽ khả dụng khi máy chủ được cập nhật.</p>)}
             {settings && data.canManage && (
                 <form
                     onSubmit={(event) => {
@@ -209,9 +248,8 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                     }}
                 >
                     <fieldset disabled={busy || !data.canConfigure}>
-                        <legend>{rewardsOnly ? 'Quà trao tự động' : 'Thể lệ và quà tự động'}</legend>
-                        {!rewardsOnly && <>
-                        <p>Cấu hình sẽ khóa khi giải bắt đầu.</p>
+                        <legend>Thể lệ và quà tự động</legend>
+                        <p>Cấu hình sẽ khóa khi cuộc thi bắt đầu.</p>
                         <div className="activity-contest-grid">
                             {[
                                 ['maxJudgePoints', 'Điểm tối đa mỗi action chấm thi'],
@@ -236,8 +274,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                             Nên dùng kết quả vòng thi, quiz hoặc chấm sản phẩm làm điểm chính. Điểm danh/action
                             đã xác minh là điểm cộng tùy chọn; điểm phạt phải kèm lý do.
                         </p>
-                        </>}
-                        {showPrizeEditor && (Number(clubId) > 0 ? (
+                        {Number(clubId) > 0 ? (
                             <>
                                 <h3>Quà theo thứ hạng</h3>
                                 {!catalog.length && (
@@ -354,14 +391,13 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                                     Xem phần thưởng của hoạt động →
                                 </Link>
                             </section>
-                        ))}
-                        <button type="submit">{rewardsOnly ? 'Lưu phần thưởng' : 'Lưu giải đấu'}</button>
+                        )}
+                        <button type="submit">Lưu cài đặt cuộc thi</button>
                     </fieldset>
-                    {!data.canConfigure && <p>Thể lệ đã khóa vì giải bắt đầu, kết thúc hoặc đã chốt kết quả.</p>}
+                    {!data.canConfigure && <p>Thể lệ đã khóa vì cuộc thi đã bắt đầu, kết thúc hoặc chốt kết quả.</p>}
                 </form>
             )}
-            {data.enabled && !rewardsOnly && (
-                <>
+            <>
                     {!settings && onShowRewards && (
                         <button className="v2-button" type="button" onClick={onShowRewards}>Xem phần thưởng của hoạt động</button>
                     )}
@@ -370,12 +406,12 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                             ? 'Đã trao quà theo kết quả cuối cùng.'
                             : data.finalizedAt
                               ? 'Đã chốt kết quả · đang đồng bộ quà tự động.'
-                              : 'Kết quả tạm thời · tự chốt sau giờ kết thúc.'}
+                              : 'Kết quả tạm thời · tự chốt sau khi cuộc thi kết thúc và các bài thi đã được chấm.'}
                     </p>
                     {data.pendingVerifications > 0 && (
                         <p>Còn {data.pendingVerifications} action chờ xác minh trước khi chốt.</p>
                     )}
-                    {showPrizeEditor && !!data.prizes.length && (
+                    {data.prizes.length > 0 && (
                         <ul className="activity-contest-prizes">
                             {data.prizes.map((prize, i) => (
                                 <li key={i}>
@@ -470,8 +506,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                             </ul>
                         </details>
                     )}
-                </>
-            )}
+            </>
         </section>
     );
 }

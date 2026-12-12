@@ -58,9 +58,9 @@ export default function ActivityRewards({ api, activity, contest }) {
                 {clubPrizes.map((prize) => (
                     <article key={`${prize.rewardId}:${prize.fromRank}:${prize.toRank}`} className="campus-reward-card">
                         <div className="campus-reward-card-body">
-                            <h3>{prize.label || 'Quà Contest của CLB'}</h3>
+                            <h3>{prize.label || 'Quà cuộc thi của CLB'}</h3>
                             <div className="campus-reward-rule"><strong>{rankText(prize.fromRank, prize.toRank)}</strong></div>
-                            <p>Trao sau khi Contest chốt kết quả.</p>
+                            <p>Trao sau khi chốt kết quả cuộc thi.</p>
                         </div>
                     </article>
                 ))}

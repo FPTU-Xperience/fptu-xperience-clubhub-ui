@@ -4,11 +4,13 @@ import { FileText, Film, Image, Link2, Paperclip, Upload } from 'lucide-react';
 import V2Modal from './modal/V2Modal';
 import { droppedEditorialCaret, editorialDrop, editorAttachmentBlocks, insertEditorialBlocks } from './editorial-drop';
 import { documentLink, editorialDocumentLinks, editorialPath, editorialTokens } from './editorial-content-data';
-import { createEditorNode, editorNodes, readRichText, richLinks, writeRichText } from './editorial-rich-text';
+import { createEditorNode, editorNodes, readRichText, richLinks, richTextPlain, writeRichText } from './editorial-rich-text';
 import { clearEditorialDraft, readEditorialDraft, writeEditorialDraft } from './editorial-draft-storage';
 import { appendEditorialUploads, attachmentIds, editorialFileStatus, stageDescriptionFiles } from './description-attachments';
 import { applyEditorialList, applyEditorialParagraph, pasteRichText, RichTextToolbar } from './RichTextControls';
 import './EditorialContent.scss';
+
+const editorPlaceholder = 'Soạn mô tả hoặc dán ảnh, tệp và liên kết';
 
 export function useEditorialContent(api, scope, id, sessionKey) {
     const path = Number(id) > 0 && api ? editorialPath(scope, id) : null;
@@ -354,7 +356,8 @@ export function EditorialEditor({ editorial, fallback = '', onClose }) {
                     <RichTextToolbar editorRef={input} selectionRef={selection} onCommand={command} />
                     <div ref={input} className="editorial-rich-input editorial-body" role="textbox" aria-labelledby={fieldId} aria-multiline="true"
                         aria-disabled={busy || restoring} contentEditable={!busy && !restoring} tabIndex={busy || restoring ? -1 : 0}
-                        data-placeholder="Soạn mô tả hoặc dán ảnh, tệp và liên kết"
+                        aria-placeholder={editorPlaceholder}
+                        data-placeholder={!richTextPlain(body).trim() && attachmentIds(body).size === 0 ? editorPlaceholder : undefined}
                         onInput={() => { rememberSelection(); syncEditor(); }}
                         onBlur={rememberSelection} onMouseUp={rememberSelection} onKeyUp={rememberSelection}
                         onDragOver={(event) => event.preventDefault()}

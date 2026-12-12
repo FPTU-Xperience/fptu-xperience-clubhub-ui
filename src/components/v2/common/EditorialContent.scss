@@ -101,6 +101,7 @@
         font: inherit;
     }
     .editorial-rich-input {
+        position: relative;
         min-height: 200px;
         padding: 12px 14px;
         line-height: 1.65;
@@ -109,8 +110,10 @@
 
         > :is(p, h1, h2, h3, h4, ul, ol) { margin-block-end: 0; }
         &:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
-        &:is(:empty, :has(> br:only-child), :has(> p:only-child:empty))::before {
-            content: attr(data-placeholder);
+        &[data-placeholder]::before {
+            content: attr(data-placeholder) / '';
+            position: absolute;
+            inset: 12px 14px auto;
             color: #64748b;
             pointer-events: none;
         }

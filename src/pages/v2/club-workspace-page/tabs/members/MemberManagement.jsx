@@ -1,6 +1,7 @@
 import DetailTabBar from '../../../../../components/v2/common/DetailTabBar';
 import { useListQuery } from '../../../use-list-query';
 import { useWorkspaceSemester } from '../../WorkspaceSemesterContext';
+import ClubDisbandRequest from '../../ClubDisbandRequest';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../../../context/AuthContext';
 import V2Modal from '../../../../../components/v2/common/modal/V2Modal';
@@ -19,7 +20,7 @@ const dateLabel = (value) => (value ? new Date(value).toLocaleDateString('vi-VN'
 const statusLabel = { Approved: 'Đã duyệt', Pending: 'Chờ duyệt', Rejected: 'Đã từ chối' };
 const rows = (value) => (Array.isArray(value) ? value : value?.items || []);
 
-export default function MemberManagement({ clubId, dashboard, readOnly = false, recruitmentOnly = false, canSetRecruitment = false }) {
+export default function MemberManagement({ clubId, dashboard, readOnly = false, recruitmentOnly = false, canSetRecruitment = false, canRequestDisband = false }) {
     const [list, setList] = useListQuery({ tab: 'members', search: '', role: 'All', page: 1 });
     const { search, role, page } = list;
     const tab = readOnly && list.tab === 'applications'
@@ -293,13 +294,14 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                     </DetailTabBar>
                     {tab === 'governance' && (
                         <>
-                        <ClubGovernance
-                            key={`${user?.id}:${clubId}:${semester?.id}`}
-                            clubId={clubId}
-                            readOnly={readOnly}
-                            onChanged={refresh}
-                        />
-                        <ClubRolloverHistory key={`rollover-${user?.id}-${clubId}`} api={api} clubId={clubId} />
+                            <ClubGovernance
+                                key={`${user?.id}:${clubId}:${semester?.id}`}
+                                clubId={clubId}
+                                readOnly={readOnly}
+                                onChanged={refresh}
+                            />
+                            <ClubRolloverHistory key={`rollover-${user?.id}-${clubId}`} api={api} clubId={clubId} />
+                            {canRequestDisband && <ClubDisbandRequest api={api} clubId={clubId} />}
                         </>
                     )}
                     {notice && (

@@ -12,12 +12,12 @@ const kinds = { COLOR: 'Bộ màu', SHAPE: 'Badge ảnh bìa', FRAME: 'Khung ava
 const conditions = {
     ACTIVITY_ATTENDANCE: 'Điểm danh đã xác minh',
     QUEST_COMPLETED: 'Hoàn thành nhiệm vụ',
-    CONTEST_RANK: 'Đạt thứ hạng Contest',
+    CONTEST_RANK: 'Đạt thứ hạng trong cuộc thi',
 };
 const states = { DRAFT: 'Bản nháp', PUBLISHED: 'Đang áp dụng', RETIRED: 'Đã ngừng trao' };
 const conditionText = (row) =>
     row.condition === 'CONTEST_RANK'
-        ? `Đạt hạng ${row.fromRank}–${row.toRank} trong hoạt động #${row.activityId}. Tất cả sinh viên đồng hạng trong khoảng này đều được xét sau khi Contest chốt kết quả.`
+        ? `Đạt hạng ${row.fromRank}–${row.toRank} trong hoạt động #${row.activityId}. Tất cả sinh viên đồng hạng trong khoảng này đều được xét sau khi chốt kết quả cuộc thi.`
         : row.condition === 'ACTIVITY_ATTENDANCE'
           ? `Điểm danh đã xác minh tại hoạt động #${row.activityId}. Đăng ký hoạt động chưa đủ điều kiện nhận quà.`
           : 'Hoàn thành nhiệm vụ được liên kết. Hệ thống kiểm tra bằng chứng và tiến độ đã xác minh trước khi trao quà.';

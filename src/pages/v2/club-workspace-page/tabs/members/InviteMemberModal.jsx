@@ -141,7 +141,7 @@ export default function InviteMemberModal({ api, clubId, onClose, onInvited }) {
                         <input
                             autoComplete="off"
                             aria-label="Tìm sinh viên để mời"
-                            placeholder="Nhập tên hoặc mã sinh viên (ít nhất 2 ký tự)…"
+                            placeholder="Nhập tên, email hoặc mã sinh viên (ít nhất 2 ký tự)…"
                             value={search}
                             disabled={sending}
                             onChange={(event) => {

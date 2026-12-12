@@ -17,11 +17,6 @@ export default function ApplicationMapPicker({ point, onSelect, disabled }) {
                 <ActivityLocationMap point={point} radiusMeters={attendanceRadiusMeters}
                     onSelect={selectPoint} disabled={disabled} />
             </Suspense>
-            {point && (
-                <p role="status">
-                    Đã ghim {point.latitude.toFixed(6)}, {point.longitude.toFixed(6)} · Bán kính điểm danh {attendanceRadiusMeters} m
-                </p>
-            )}
         </div>
     );
 }

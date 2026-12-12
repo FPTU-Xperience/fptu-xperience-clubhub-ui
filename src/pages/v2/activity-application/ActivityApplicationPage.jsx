@@ -39,25 +39,28 @@ import {
 } from '../../../services/activity-application-contract.js';
 import FixedActionPlan, { FixedRecruitment } from './FixedActionPlan';
 import ApplicationVenuePicker from './ApplicationVenuePicker';
+import ApplicationDateTimePicker from './ApplicationDateTimePicker';
 import ApplicationMapPicker from './ApplicationMapPicker';
 import FundingPlanFields from './FundingPlanFields';
-import { applicationStatusLabels } from './application-inbox.js';
+import { applicationResumeUrl, applicationStatusLabels } from './application-inbox.js';
+import ActivityApplicationDetails from './ActivityApplicationDetails';
 import { applicationDraftKey, readApplicationDraft, writeApplicationDraft } from './application-local-draft.js';
 import { reportTemplateUrl } from '../report-detail-page/report-templates';
 import { activitySemesterCode, isActivityApplicationSemester, workspaceSemesterForPeriod, workspaceSemesterPath } from '../club-workspace-page/workspace-semester-data';
 
-const standardSteps = ['Thông tin hoạt động', 'Nhân sự & điểm trải nghiệm', 'Kiểm tra & gửi duyệt'];
+const standardSteps = ['Nhân sự & điểm trải nghiệm', 'Kiểm tra & gửi duyệt'];
 const ValidationContext = createContext(null);
 const applicationErrors = {
     INVALID_ACTION: 'Kiểm tra tên hành động, XP mỗi người và số người dự kiến ở bước Hành động & dự toán XP.',
     INVALID_APPLICATION: 'Kiểm tra thông tin hoạt động và số lượng hành động trước khi gửi lại.',
+    INVALID_JSON: 'Máy chủ không đọc được dữ liệu hồ sơ. Vui lòng kiểm tra phiên bản API trước khi thử lại.',
     INVALID_SCHEDULE: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
     OUTSIDE_SEMESTER: 'Lịch dự kiến phải nằm trong học kỳ hiện tại.',
     APPLICATION_SCHEDULE_EXPIRED: 'Thời gian bắt đầu đã qua. Cập nhật lịch dự kiến trước khi gửi.',
     INVALID_STAFFING: 'Kiểm tra số lượng và hành động của các thành viên đã phân công.',
     INVALID_POSITION: 'Kiểm tra các hành động tuyển bổ sung và số chỗ còn trống.',
 };
-const fixedSteps = ['Thông tin hoạt động', 'Hành động & dự toán XP', 'Phân công nhân sự', 'Kiểm tra & gửi duyệt'];
+const fixedSteps = ['Hành động & dự toán XP', 'Phân công nhân sự', 'Kiểm tra & gửi duyệt'];
 function Field({ label, value, onChange, options, multiline, ...props }) {
     const id = useId();
     const issue = useContext(ValidationContext);
@@ -82,10 +85,13 @@ function Field({ label, value, onChange, options, multiline, ...props }) {
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
                 />
+            ) : props.type === 'datetime-local' ? (
+                <ApplicationDateTimePicker id={id} name={props.name} label={label} value={value}
+                    onChange={onChange} invalid={Boolean(fieldError)} describedBy={fieldError ? `${id}-error` : undefined} />
             ) : (
                 <input id={id} {...props} value={value} onChange={(event) => onChange(event.target.value)} />
             )}
-            {fieldError && <small className="v2-application-field-error">{fieldError}</small>}
+            {fieldError && <small id={`${id}-error`} className="v2-application-field-error">{fieldError}</small>}
         </div>
     );
 }
@@ -120,8 +126,11 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         ),
     );
     const draft = useMemo(() => prepareActivityPlan(formDraft), [formDraft]);
+    const isContest = draft.isContest === true;
+    const eventNoun = isContest ? 'cuộc thi' : 'hoạt động';
+    const infoTitle = `Thông tin ${eventNoun}`;
     const objectives = draft.fixedActionXp ? readApplicationObjectives(draft) : [];
-    const steps = draft.fixedActionXp ? fixedSteps : standardSteps;
+    const steps = [infoTitle, ...(draft.fixedActionXp ? fixedSteps : standardSteps)];
     const staffingStage = draft.fixedActionXp ? 2 : 1;
     const reviewStage = steps.length - 1;
     const visibleStage = (validationStage) => !draft.fixedActionXp && validationStage >= 2 ? validationStage - 1 : validationStage;
@@ -138,6 +147,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(Boolean(requestedId));
     const [receipt, setReceipt] = useState(null);
+    const [submissionNotice, setSubmissionNotice] = useState(null);
     const sessionKey = user?.id || user?.email || 'anonymous';
     const attachmentScope = `clubhub-description:${sessionKey}:application:${draft.clubId}:${draft.period}`;
     const descriptionDraft = useDescriptionDraft(`${attachmentScope}:${requestedId || 'new'}`);
@@ -168,6 +178,9 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const total = applicationEstimate(draft);
     const submitted = receipt?.status === 'SUBMITTED';
     const decided = receipt?.status === 'APPROVED' || receipt?.status === 'REJECTED';
+    const viewDetails = submitted || decided;
+    const showSubmissionNotice = submitted && submissionNotice?.id === receipt.id
+        && submissionNotice.locationKey === location.key;
     const draftKey = applicationDraftKey(user?.id, draft.clubId, semester?.id, requestedId);
     const currentDraftKey = applicationDraftKey(user?.id, draft.clubId, semester?.id, receipt?.id || requestedId);
     const canKeepDraft = canEdit && !readOnly && !semesterBlocked && !semesterCatalog?.loading && !submitted && !decided;
@@ -206,6 +219,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 const value = await api.getActivityApplication(requestedId);
                 if (
                     !validReceipt(value) ||
+                    String(value.id) !== requestedId ||
                     !Object.hasOwn(applicationStatusLabels, value.status) ||
                     !Array.isArray(value.actions) ||
                     String(value.clubId) !== String(workspace?.clubId || context?.clubId)
@@ -411,6 +425,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
             }
             if (submit) {
                 const submittedId = value.id;
+                const firstSubmission = value.status === 'DRAFT' && (value.revision ?? 1) === 1;
                 value = await api.submitActivityApplication(
                     value.id,
                     { expectedVersion: value.version },
@@ -421,13 +436,16 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 if (mounted.current) {
                     writeApplicationDraft(currentDraftKey, null);
                     setReceipt(value);
+                    if (firstSubmission) setSubmissionNotice({ id: value.id, locationKey: location.key });
                 }
             }
         } catch (issue) {
+            const contestJsonError = issue.code === 'INVALID_JSON' && content.isContest === true
+                ? 'Máy chủ từ chối dữ liệu hồ sơ cuộc thi. Cần cập nhật API hỗ trợ khai báo cuộc thi trước khi gửi.' : '';
             if (mounted.current && !submit && keptLocally && !savingAttachments) {
-                setDraftMessage(issue.status === 409
+                setDraftMessage(contestJsonError || (issue.status === 409
                     ? 'Hồ sơ trên hệ thống đã thay đổi. Bản chỉnh sửa vẫn được lưu trên thiết bị này.'
-                    : '');
+                    : ''));
                 if (issue.status !== 409) setToast('Đã lưu bản nháp trên thiết bị này');
                 return;
             }
@@ -442,17 +460,20 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                         ? persistedId
                             ? `Hồ sơ #${persistedId} đã lưu nhưng chưa gửi được CTSV. Vui lòng thử lại.`
                             : 'Chưa thể lưu hoặc gửi hồ sơ. Vui lòng thử lại.'
-                        : applicationErrors[issue.code] || issue.message || 'Không thể lưu hồ sơ. Vui lòng thử lại.',
+                        : contestJsonError || applicationErrors[issue.code] || issue.message || 'Không thể lưu hồ sơ. Vui lòng thử lại.',
                 );
         } finally {
             lock.current = false;
             if (mounted.current) setBusy(false);
         }
     };
-    if (readOnly || !canEdit || (workspace && context && String(workspace.clubId) !== String(context.clubId)))
+    if (readOnly || (!requestedId && !canEdit) || (workspace && context && String(workspace.clubId) !== String(context.clubId)))
         return <PageState status="forbidden" />;
     if (semesterCatalog?.loading) return <PageState status="loading" title="Đang tải học kỳ…" />;
-    if (semesterBlocked) {
+    if (loading || (requestedId && !loadError && String(receipt?.id) !== requestedId)) return <PageState status="loading" />;
+    if (loadError) return <PageState status="error" description={loadError} onRetry={() => setRetry((n) => n + 1)} />;
+    if (!viewDetails && !canEdit) return <PageState status="forbidden" />;
+    if (semesterBlocked && !viewDetails) {
         const currentSemester = semesterCatalog.semesters.find(isActivityApplicationSemester);
         const archived = applicationSemester?.isCurrent === false;
         return (
@@ -475,8 +496,6 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
             </div>
         );
     }
-    if (loading) return <PageState status="loading" />;
-    if (loadError) return <PageState status="error" description={loadError} onRetry={() => setRetry((n) => n + 1)} />;
     return (
         <div className="v2-report-editor v2-activity-application">
             <Link className="v2-text-link v2-report-editor-back" to={backTo}>
@@ -484,8 +503,8 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
             </Link>
             <header className="v2-report-editor-heading">
                 <div>
-                    <span className="v2-report-editor-eyebrow">HỒ SƠ ĐỀ XUẤT HOẠT ĐỘNG</span>
-                    <h1>{receipt?.title || 'Tạo hoạt động'}</h1>
+                    <span className="v2-report-editor-eyebrow">{`Hồ sơ đề xuất ${eventNoun}`.toLocaleUpperCase('vi-VN')}</span>
+                    <h1>{receipt?.title || `Tạo ${eventNoun}`}</h1>
                     <p>
                         {workspace?.name || access?.clubName} · Duyệt kế hoạch và ngân sách Xperience Point trước khi
                         triển khai
@@ -493,6 +512,14 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 </div>
                 <span className="v2-application-badge">{applicationStatusLabels[receipt?.status || 'DRAFT']}</span>
             </header>
+            {!decided && !submitted && (
+                <button type="button" role="switch" className="v2-application-kind-toggle" aria-label="Cuộc thi"
+                    aria-checked={isContest} disabled={busy || readOnly || !canEdit || Boolean(receipt && !canUpdate)}
+                    onClick={() => change('isContest', !isContest)}>
+                    <span aria-hidden="true">Hoạt động</span>
+                    <span aria-hidden="true">Cuộc thi</span>
+                </button>
+            )}
             {receipt?.status === 'REVISION_REQUESTED' && (
                 <section className="v2-report-editor-card" role="status">
                     <h2>CTSV yêu cầu bổ sung</h2>
@@ -506,40 +533,38 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 </span>
                 <ArrowRight size={18} />
                 <span>
-                    <strong>Triển khai hoạt động</strong>Ghi nhận lượt tham gia và hành động
+                    <strong>Triển khai {eventNoun}</strong>Ghi nhận lượt tham gia và hành động
                 </span>
                 <ArrowRight size={18} />
                 <span>
                     <strong>2. CTSV duyệt tổng kết</strong>Sau đó mới ghi nhận Xperience Point chính thức
                 </span>
             </div>
-            {decided ? (
-                <section className="v2-report-editor-card" role="status">
-                    <h2>Hồ sơ #{receipt.id} · {applicationStatusLabels[receipt.status]}</h2>
-                    {receipt.status === 'REJECTED' && receipt.reviewReason && <p>{receipt.reviewReason}</p>}
-                    {receipt.status === 'APPROVED' && Number.isSafeInteger(receipt.activityId) && receipt.activityId > 0 && (
-                        <Link className="v2-button" to={base ? `${base}/activities/${receipt.activityId}` : `/activities/${receipt.activityId}`}>
-                            Mở hoạt động
-                        </Link>
-                    )}
-                </section>
-            ) : submitted ? (
+            {showSubmissionNotice ? (
                 <section className="v2-report-editor-card" role="status">
                     <CheckCircle2 size={32} />
                     <h2>Đã gửi hồ sơ #{receipt.id}</h2>
                     <p>
-                        Xperience Point theo server: <strong>{applicationXpLabel(receipt)}</strong>. Hoạt động và tuyển
+                        Xperience Point theo server: <strong>{applicationXpLabel(receipt)}</strong>. {isContest ? 'Cuộc thi' : 'Hoạt động'} và tuyển
                         nhân sự chỉ được triển khai sau khi CTSV duyệt kế hoạch.
                     </p>
                     {receipt.venueIds?.length > 0 && <p><strong>Phòng đề xuất</strong> · {receipt.location}</p>}
                     <p>
-                        Khi hoạt động kết thúc, báo cáo được sinh từ dữ liệu thực hiện; CTSV duyệt lần hai trước khi cấp
+                        Khi {eventNoun} kết thúc, báo cáo được sinh từ dữ liệu thực hiện; CTSV duyệt lần hai trước khi cấp
                         điểm.
                     </p>
-                    <Link to={backTo} className="v2-button">
-                        Về hoạt động CLB
-                    </Link>
+                    <div className="v2-report-editor-footer">
+                        <div>
+                            <Link className="v2-button v2-button--primary"
+                                to={applicationResumeUrl(location.pathname + location.search, receipt.id, semester?.id)}
+                                replace onClick={() => setSubmissionNotice(null)}>Xem hồ sơ</Link>
+                            <Link to={backTo} className="v2-button">Về hoạt động CLB</Link>
+                        </div>
+                    </div>
                 </section>
+            ) : viewDetails ? (
+                <ActivityApplicationDetails receipt={receipt} editorial={editorial} eventNoun={eventNoun}
+                    activityTypeLabel={activityTypeLabel} base={base} />
             ) : (
                 <form
                     ref={formRef}
@@ -550,7 +575,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                         else save(true);
                     }}
                 >
-                    <nav className="v2-report-editor-steps" aria-label="Các bước tạo hoạt động">
+                    <nav className="v2-report-editor-steps" aria-label={`Các bước tạo ${eventNoun}`}>
                         {steps.map((label, index) => (
                             <button
                                 type="button"
@@ -573,30 +598,25 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     <ValidationContext.Provider value={validationIssue}>
                     <fieldset disabled={busy || Boolean(receipt && !canUpdate)} className="v2-application-fields">
                         <section hidden={stage !== 0} data-step="0" className="v2-report-editor-card">
-                            <h2>Thông tin hoạt động</h2>
+                            <h2>{infoTitle}</h2>
                             <Field
-                                label="Tên hoạt động *"
+                                label={`Tên ${eventNoun} *`}
                                 name="title"
                                 value={draft.title}
                                 maxLength={200}
                                 onChange={(v) => change('title', v)}
-                                placeholder="Ví dụ: Workshop thiết kế sản phẩm"
+                                placeholder={isContest ? 'Ví dụ: Cuộc thi thiết kế sản phẩm' : 'Ví dụ: Workshop thiết kế sản phẩm'}
                             />
-                            <Field label="Loại hoạt động *" name="activityType" value={draft.activityType}
-                                options={[[ '', 'Chọn loại hoạt động' ], ...ACTIVITY_TYPES]} required
+                            <Field label={`Loại ${eventNoun} *`} name="activityType" value={draft.activityType}
+                                options={[[ '', `Chọn loại ${eventNoun}` ], ...ACTIVITY_TYPES]} required
                                 onChange={(value) => change('activityType', value)} />
-                            <Field label="Quy mô hoạt động" name="scale" value={draft.scale}
+                            <Field label={`Quy mô ${eventNoun}`} name="scale" value={draft.scale}
                                 options={ACTIVITY_SCALES.map(([key, label]) => [key, key === 'Club' ? 'Cấp CLB' : label])}
                                 onChange={(value) => change('scale', value)} />
                             <Field label="Ai có thể xem sau khi công bố?" name="isInternal"
                                 value={String(draft.isInternal !== false)}
                                 options={[[ 'true', 'Chỉ thành viên CLB' ], [ 'false', 'Người dùng cùng campus' ]]}
                                 onChange={(value) => change('isInternal', value === 'true')} />
-                            <label>
-                                <input type="checkbox" name="isContest" checked={draft.isContest === true}
-                                    onChange={(event) => change('isContest', event.target.checked)} />
-                                {' '}Đây là giải đấu
-                            </label>
                             <h3>Lịch dự kiến</h3>
                             <div className="v2-report-editor-grid">
                                 <Field
@@ -655,7 +675,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         onChange={(value) => change('location', value)} />
                                 )}
                             </fieldset>
-                            <RichDescriptionField id="activity-application-description" name="description" label="Nội dung hoạt động *"
+                            <RichDescriptionField id="activity-application-description" name="description" label={`Nội dung ${eventNoun} *`}
                                 value={draft.description} maxLength={2000} required disabled={busy || Boolean(receipt && !canUpdate)}
                                 draft={descriptionDraft} editorial={editorial}
                                 onChange={(value) => change('description', value)} />
@@ -687,7 +707,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         fundingEnabled: event.target.checked,
                                         automaticFunding: event.target.checked && !current.fundingEnabled ? true : current.automaticFunding,
                                     }))} />
-                                Đề xuất quỹ điểm trải nghiệm cho hoạt động
+                                Đề xuất quỹ điểm trải nghiệm cho {eventNoun}
                             </label>
                             <FundingPlanFields api={api} draft={draft} change={change} setDraft={setDraft} estimate={total} />
                             <div className="v2-report-editor-card-heading">
@@ -756,7 +776,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                             {!draft.automaticFunding && <Field
                                                 label={`Quy mô hành động ${index + 1}`}
                                                 value={action.scaleSource === 'ACTIVITY' ? 'ACTIVITY' : action.scale}
-                                                options={[['ACTIVITY', 'Kế thừa quy mô hoạt động'], ...ACTIVITY_SCALES]}
+                                                options={[['ACTIVITY', `Kế thừa quy mô ${eventNoun}`], ...ACTIVITY_SCALES]}
                                                 onChange={(v) => {
                                                     changeAction(
                                                         action.clientId,
@@ -887,7 +907,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 <span>Chuẩn bị nhiệm vụ tuyển nhân sự</span>
                             </label>
                             <p>
-                                Một nhiệm vụ dùng chung tại “Phân công và Tuyển mộ” và tab “Tuyển dụng” của hoạt động. Chỉ
+                                Một nhiệm vụ dùng chung tại “Phân công và Tuyển mộ” và tab “Tuyển dụng” của {eventNoun}. Chỉ
                                 mở sau khi kế hoạch được duyệt.
                             </p>
                             {draft.recruitment.enabled && (
@@ -951,7 +971,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                             )}
                             <p className="v2-report-editor-hint">
                                 Tham gia vị trí tạo phân công staff, chưa được tính là hoàn thành và chưa nhận Xperience
-                                Point. Vai trò hoạt động không cấp quyền quản trị CLB.
+                                Point. Vai trò trong {eventNoun} không cấp quyền quản trị CLB.
                             </p>
                             </>}
                         </section>
@@ -959,7 +979,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                             <h2>Kiểm tra hồ sơ trước khi gửi</h2>
                             <dl className="v2-report-editor-summary">
                                 <div>
-                                    <dt>Hoạt động</dt>
+                                    <dt>{isContest ? 'Cuộc thi' : 'Hoạt động'}</dt>
                                     <dd>{draft.title || 'Chưa nhập'}</dd>
                                 </div>
                                 <div>
@@ -970,10 +990,10 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt>Loại hoạt động · Trụ cột XP</dt>
+                                    <dt>Loại {eventNoun} · Trụ cột XP</dt>
                                     <dd>{activityTypeLabel || 'Chưa chọn'}</dd>
                                 </div>
-                                {draft.isContest && <div><dt>Hình thức</dt><dd>Giải đấu</dd></div>}
+                                {draft.isContest && <div><dt>Hình thức</dt><dd>Cuộc thi</dd></div>}
                                 <div>
                                     <dt>Quỹ điểm đề xuất</dt>
                                     <dd>{draft.fixedActionXp ? formatXp(total.rawXp) + ' XP dự kiến' : draft.fundingEnabled ? `${formatXp(draft.rawBudget)} điểm thô · ${draft.fundingAttributes?.tier}` : 'Không đề xuất quỹ điểm'}</dd>
@@ -1026,7 +1046,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 </table>
                             </div>
                             <p>
-                                CTSV duyệt kế hoạch{draft.fundingEnabled ? ' và quỹ điểm' : ''} trước khi hoạt động chạy. Báo cáo kết
+                                CTSV duyệt kế hoạch{draft.fundingEnabled ? ' và quỹ điểm' : ''} trước khi {eventNoun} bắt đầu. Báo cáo kết
                                 thúc sẽ lấy dữ liệu thực hiện để tính Xperience Point thực tế; người lập chỉ chỉnh phần
                                 thông tin.
                             </p>
@@ -1034,7 +1054,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 ? 'XP lúc lập hồ sơ là mức kiến nghị. CTSV quyết toán sau tổng kết và có thể giảm XP theo tỷ lệ nếu tổng kiến nghị vượt quỹ đã duyệt.'
                                 : draft.fundingEnabled
                                     ? 'Quỹ điểm đề xuất được gửi cùng hồ sơ. CTSV kiểm tra quỹ và quyết định cấp điểm chính thức sau tổng kết.'
-                                    : 'Hồ sơ không đề xuất quỹ điểm cho hoạt động.'}</p>
+                                    : `Hồ sơ không đề xuất quỹ điểm cho ${eventNoun}.`}</p>
                             {!draft.independentActionsConfirmed && (
                                 <button className="v2-button" type="button" onClick={() => setStage(1)}>
                                     Kiểm tra và xác nhận quy tắc cộng dồn

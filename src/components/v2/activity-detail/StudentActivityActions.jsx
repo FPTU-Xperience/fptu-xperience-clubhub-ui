@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import V2Modal from '../common/modal/V2Modal';
 import { useAuth } from '../../../context/AuthContext';
+import { registrationMessages, unavailableRegistrationMessage } from './activity-registration-feedback';
 import './StudentActivityActions.scss';
 
 export default function StudentActivityActions({ api, activity, onChanged, disabled = false, compact = false }) {
@@ -52,7 +53,9 @@ export default function StudentActivityActions({ api, activity, onChanged, disab
         } catch (error) {
             if (generation.current === ticket) {
                 setFailed(true);
-                setMessage(typeof error?.message === 'string' ? error.message : 'Không thể đăng ký.');
+                const blockers = error?.errors?.registrationBlockers;
+                const reasons = registrationMessages(activity, Array.isArray(blockers) ? blockers : [error?.code]);
+                setMessage(reasons.join(' ') || error?.message || 'Không thể đăng ký.');
             }
         } finally {
             if (generation.current === ticket) {
@@ -112,6 +115,8 @@ export default function StudentActivityActions({ api, activity, onChanged, disab
         }
     };
     if (!activity?.id) return null;
+    const unavailableReason = !registered && !activity.canRegister && !disabled
+        ? unavailableRegistrationMessage(activity) : '';
     return (
         <section
             className={`v2-student-activity-actions${compact ? ' v2-student-activity-actions--compact' : ''}`}
@@ -127,11 +132,7 @@ export default function StudentActivityActions({ api, activity, onChanged, disab
             </button>
             {message && !confirm ? (
                 <p role={failed ? 'alert' : 'status'}>{message}</p>
-            ) : (
-                !registered &&
-                !activity.canRegister &&
-                !disabled && <p role="status">Hiện chưa thể đăng ký hoạt động này.</p>
-            )}
+            ) : unavailableReason && <p role="status">{unavailableReason}</p>}
             {confirm && (
                 <V2Modal title="Xác nhận hủy đăng ký" onClose={() => !busy && setConfirm(false)}>
                     <p>
@@ -139,7 +140,7 @@ export default function StudentActivityActions({ api, activity, onChanged, disab
                     </p>
                     <p>
                         Bạn có thể hủy trước giờ bắt đầu hoặc khi hoạt động đang hoãn, nếu chưa có dữ liệu điểm danh.
-                        Đăng ký lại phụ thuộc điều kiện và số chỗ còn lại.
+                        Bạn có thể đăng ký lại nếu vẫn đáp ứng điều kiện đăng ký.
                     </p>
                     {message && <p role={failed ? 'alert' : 'status'}>{message}</p>}
                     <button className="v2-button" disabled={busy} onClick={() => setConfirm(false)}>
