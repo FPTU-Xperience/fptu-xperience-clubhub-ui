@@ -20,12 +20,12 @@ import ActivityRescheduleControl from './ActivityRescheduleControl';
 import ActivityRecap from '../../../../../components/v2/activity-detail/ActivityRecap';
 import ActivityClosingReport from '../../../../../components/v2/activity-detail/ActivityClosingReport';
 import ActivityFinalRoles from '../../../../../components/v2/activity-detail/ActivityFinalRoles';
-import ActivityRewardSettings from '../../../../../components/v2/activity-detail/ActivityRewardSettings';
+import CertificateDefinitions from '../../../../../components/v2/activity-detail/CertificateDefinitions';
 import CampusActivityOperations from '../../../../../components/v2/activity-detail/CampusActivityOperations';
 import ActivityStaffingPanel from '../../../../../components/v2/activity-detail/ActivityStaffingPanel';
 import useActivityStaffing from '../../../../../components/v2/activity-detail/useActivityStaffing';
 import { hasRecruitmentPositions } from '../../../../../services/activity-staffing';
-import ActivityContest, { ContestTimeline, useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
+import ActivityContest, { useActivityContest } from '../../../../../components/v2/activity-detail/ActivityContest';
 import { saveDescriptionFiles, useDescriptionDraft } from '../../../../../components/v2/common/description-attachments';
 import RichDescriptionField from '../../../../../components/v2/common/RichDescriptionField';
 import { DiscoveryTagEditor } from '../../../../../components/v2/DiscoveryTagFields';
@@ -40,6 +40,7 @@ const tabs = [
     ['recruitment', 'Tuyển dụng'],
     ['attendance', 'Điểm danh'],
     ['rewards', 'Phần thưởng'],
+    ['contest', 'Cuộc thi'],
     ['recap', 'Recap'],
 ];
 const localDateTime = (value) => {
@@ -72,6 +73,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     const canStaff = manager || clubCapability(scope, 'event.staff.assign');
     const specialist = canContent || canStaff;
     const contest = useActivityContest(api, specialist ? activityId : null, sessionKey);
+    const isContest = contest.data?.enabled === true;
     const location = useLocation();
     const [requestedTab, setTab] = useState('overview');
     const result = useActivityDetail(api, sessionKey, activityId, !specialist, specialist ? 0 : requestedTab);
@@ -80,7 +82,8 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     const [editingContent, setEditingContent] = useState(false);
     const staffing = useActivityStaffing(api, specialist && activity?.clubId ? activity.id : null, sessionKey, activity?.version);
     const showRecruitment = canStaff || hasRecruitmentPositions(staffing.data);
-    const tab = specialist && requestedTab === 'recruitment' && !showRecruitment ? 'assignments' : requestedTab;
+    const tab = specialist && requestedTab === 'recruitment' && !showRecruitment ? 'assignments'
+        : specialist && requestedTab === 'contest' && !isContest ? 'overview' : requestedTab;
     const [coreDraft, setCoreDraft] = useState(null);
     const descriptionDraft = useDescriptionDraft(`clubhub-description:${sessionKey}:activity:${activityId}`);
     const [editorDraft, setEditorDraft] = useState(null);
@@ -355,10 +358,12 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                 <div className="v2-activity-live-preview">
                     <ActivityProfileLayout
                         activity={displayed}
+                        contest={contest.data}
                         preview={Boolean(coverUrl || coreDraft)}
                         tabs={tabs.filter(([key]) =>
                             (key !== 'attendance' || manager) && (key !== 'recap' || activity.status === 'COMPLETED') &&
-                            (key !== 'recruitment' || showRecruitment) && (key !== 'rewards' || canContent)
+                            (key !== 'recruitment' || showRecruitment) && (key !== 'rewards' || manager) &&
+                            (key !== 'contest' || isContest)
                         )}
                         tab={tab}
                         onTabChange={(next) => {
@@ -430,15 +435,9 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             ? { ...editorial, descriptionFiles: [...descriptionDraft.pending, ...editorial.descriptionFiles] } : editorial}
                             tagEditor={tagEditor}
                             onEdit={editorial.data?.canEdit ? () => setEditingContent(true) : undefined} />}
-                        {tab === 'overview' && (contest.data?.enabled || (canContent && contest.error)) && (
-                            <section className="v2-activity-contest-overview" aria-label="Giải đấu">
-                                {contest.data?.enabled && <ContestTimeline activity={displayed} finalizedAt={contest.data.finalizedAt} />}
-                                <ActivityContest api={api} activityId={activity.id} clubId={activity.clubId}
-                                    contest={contest} settings={canContent} showPrizeEditor={false} />
-                            </section>
-                        )}
-                        {tab === 'rewards' && canContent && <ActivityRewardSettings key={activity.id} api={api}
-                            activity={activity} sessionKey={sessionKey} contest={contest} certificates={manager} />}
+                        {tab === 'contest' && <ActivityContest key={activity.id} api={api} activityId={activity.id}
+                            clubId={activity.clubId} contest={contest} settings={canContent} />}
+                        {tab === 'rewards' && manager && <CertificateDefinitions key={activity.id} api={api} activityId={activity.id} />}
                         {tab === 'recap' && (
                             <>
                                 <ActivityRecap key={activity.id} api={api} activityId={activity.id} />

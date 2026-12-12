@@ -13,7 +13,6 @@ import WorkspaceTabView from './tabs/WorkspaceTabView';
 import WorkspaceLeftRail, { getWorkspaceSections } from './WorkspaceLeftRail';
 import ActivityManagementPage from './tabs/activities/ActivityManagementPage';
 import WorkspaceHome from './WorkspaceHome';
-import ClubDisbandRequest from './ClubDisbandRequest';
 import ReportDetailPage from '../report-detail-page/ReportDetailPage';
 import ReportEditorPage from '../report-detail-page/ReportEditorPage';
 import { reportTemplateContext } from '../report-detail-page/report-templates';
@@ -179,18 +178,13 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                                 observation={observation}
                             />
                         ) : (
-                            <>
-                                <WorkspaceTabView
-                                    label={sectionLabel}
-                                    manager={manager}
-                                    readOnly={observation}
-                                    dashboard={dashboard}
-                                    workspace={result.workspace}
-                                />
-                                {activeSection && relativePath === 'members' && !observation && access?.isManager === true && (
-                                    <ClubDisbandRequest key={`${sessionKey}:${result.clubId}`} api={api} clubId={result.clubId} />
-                                )}
-                            </>
+                            <WorkspaceTabView
+                                label={sectionLabel}
+                                manager={manager}
+                                readOnly={observation}
+                                dashboard={dashboard}
+                                workspace={result.workspace}
+                            />
                         )}
                     </div>
                 </main>

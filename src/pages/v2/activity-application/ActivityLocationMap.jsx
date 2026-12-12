@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import circle from '@turf/circle';
 import { LngLat, Map, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { campusAttendanceLocations } from '../../../services/attendance-location';
 
+// The packaged worker is self-contained. A second bundling pass breaks tile decoding in production.
 setWorkerUrl(workerUrl);
 
 const mapStyle = 'https://tiles.openfreemap.org/styles/liberty';

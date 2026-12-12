@@ -55,15 +55,15 @@ export default function ClubPublicContests({ api, clubId, sessionKey }) {
             <div className="club-public-contests-header">
                 <h2 className="club-public-panel-title" id={heading}>
                     <span className="club-public-icon"><Trophy size={19} aria-hidden="true" /></span>
-                    Giải đấu
+                    Cuộc thi
                 </h2>
                 <Link className="club-public-contest-link" to={`/activities/${encodeURIComponent(activity.id)}#activity-contest`}>
-                    Xem giải đấu <ArrowUpRight size={15} aria-hidden="true" />
+                    Xem cuộc thi <ArrowUpRight size={15} aria-hidden="true" />
                 </Link>
             </div>
             <div className="club-public-contests-content">
                 <div className="club-public-contest-selection">
-                    {items.length > 1 ? <label>Chọn giải đấu
+                    {items.length > 1 ? <label>Chọn cuộc thi
                         <select value={activity.id} onChange={(event) => setSelection({ identity, id: event.target.value })}>
                             {items.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
                         </select>

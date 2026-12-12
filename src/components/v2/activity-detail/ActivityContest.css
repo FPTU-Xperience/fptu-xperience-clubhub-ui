@@ -48,3 +48,8 @@
 }
 .activity-contest-timeline dt { color: #475569; font-size: .875rem; }
 .activity-contest-timeline dd { margin: 4px 0 0; font-weight: 600; }
+.activity-contest-timeline dl > [aria-current='step'] { background: #fff0e1; }
+.activity-contest-timeline [aria-current='step'] :is(dt, dd) { color: #9a3412; }
+
+.activity-contest-submission-preview { margin: 16px 0; }
+.activity-contest-submission-preview img { display: block; max-width: 100%; max-height: 65vh; object-fit: contain; }

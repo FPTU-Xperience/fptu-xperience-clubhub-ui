@@ -19,6 +19,7 @@ export default function MembersTab({ manager = false, dashboard, workspace, read
     const clubId = workspace?.clubId;
     const { user, clubAccess } = useAuth();
     const access = clubAccess?.find((item) => String(item.clubId) === String(clubId));
+    const isClubOwner = !readOnly && access?.isManager === true;
     const recruit = !readOnly && clubCapability(access, 'club.members.recruit');
     const summary = dashboard.data;
     const count = summary?.memberCount;
@@ -31,7 +32,8 @@ export default function MembersTab({ manager = false, dashboard, workspace, read
                 clubId={clubId}
                 dashboard={dashboard}
                 readOnly={readOnly}
-                canSetRecruitment={!readOnly && access?.isManager === true}
+                canSetRecruitment={isClubOwner}
+                canRequestDisband={isClubOwner}
                 recruitmentOnly={!manager && recruit}
             />
         );

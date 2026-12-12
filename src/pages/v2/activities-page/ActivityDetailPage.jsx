@@ -23,7 +23,7 @@ import { SharedAttendanceCode } from '../../../components/v2/activity-detail/Att
 import StudentSessionSources from '../../../components/v2/activity-detail/StudentSessionSources';
 import { useAttendanceOpen } from '../../../components/v2/activity-detail/useAttendanceOpen';
 import ActivityRecap from '../../../components/v2/activity-detail/ActivityRecap';
-import ActivityContest, { ContestTimeline, useActivityContest } from '../../../components/v2/activity-detail/ActivityContest';
+import ActivityContest, { useActivityContest } from '../../../components/v2/activity-detail/ActivityContest';
 import ActivityRewards from '../../../components/v2/activity-detail/ActivityRewards';
 import { useDiscoveryInteraction } from '../../../services/discovery-interactions';
 import { useAuth } from '../../../context/AuthContext';
@@ -91,7 +91,7 @@ export function PublicActivityProfile({
     const tab = selectedTab === 'attendance' && !showAttendance ? 'overview'
         : selectedTab === 'recruitment' && !showRecruitment ? 'assignments'
         : selectedTab;
-    const showContest = tab === (workspaceRead ? 'overview' : 'contest') && !refreshing && contest.data?.enabled;
+    const showContest = tab === 'contest' && !refreshing && contest.data?.enabled;
     const currentTab = tab === 'contest' && !contest.data?.enabled ? 'overview' : tab;
     useEffect(() => {
         if (showContest && hash === '#activity-contest') contestSection.current?.scrollIntoView();
@@ -120,10 +120,11 @@ export function PublicActivityProfile({
         ([id]) =>
             (id !== 'attendance' || showAttendance) && (id !== 'recruitment' || showRecruitment),
     );
-    const availableTabs = !workspaceRead && contest.data?.enabled ? [...visibleTabs, ['contest', 'BXH']] : visibleTabs;
+    const availableTabs = contest.data?.enabled ? [...visibleTabs, ['contest', 'Cuộc thi']] : visibleTabs;
     return (
         <ActivityProfileLayout
             activity={activity}
+            contest={contest.data}
             identityRef={interaction.ref}
             tabs={showRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs}
             tabBadges={attendanceOpen ? { attendance: 'Đang mở' } : undefined}
@@ -160,12 +161,12 @@ export function PublicActivityProfile({
                     {tab === 'rewards' && <ActivityRewards key={`${sessionKey}:${activity.id}`} api={api} activity={activity} contest={contest} />}
                     {showContest && (
                         <div ref={contestSection} id="activity-contest">
-                            <ContestTimeline activity={activity} finalizedAt={contest.data.finalizedAt} />
                             <ActivityContest
                                 api={api}
                                 activityId={activity.id}
                                 clubId={activity.clubId}
                                 contest={contest}
+                                allowSubmissions={!observation}
                                 onShowRewards={() => setTab('rewards')}
                             />
                         </div>

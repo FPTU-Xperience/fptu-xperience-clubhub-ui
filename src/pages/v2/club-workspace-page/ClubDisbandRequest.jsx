@@ -65,7 +65,14 @@ export default function ClubDisbandRequest({ api, clubId }) {
     const status = String(request?.status || '').toUpperCase();
     return (
         <section className="v2-workspace-disband" aria-labelledby={titleId}>
-            <h2 id={titleId}>Yêu cầu giải thể CLB</h2>
+            <header>
+                <h2 id={titleId}>Yêu cầu giải thể CLB</h2>
+                {loadState === 'ready' && (!request || status === 'REJECTED') && (
+                    <button className="v2-button" type="button" onClick={() => { setError(''); setOpen(true); }}>
+                        Gửi yêu cầu giải thể
+                    </button>
+                )}
+            </header>
             {loadState === 'loading' && <p role="status">Đang tải trạng thái yêu cầu…</p>}
             {loadState === 'error' && (
                 <p role="status">Chưa tải được trạng thái yêu cầu. <button className="v2-button" type="button" onClick={refresh}>Thử lại</button></p>
@@ -75,11 +82,6 @@ export default function ClubDisbandRequest({ api, clubId }) {
                     {request && <p role="status">{statusLabels[status] || request.status}</p>}
                     {request?.reason && <p>{request.reason}</p>}
                     {request?.adminNote && <p>Phản hồi CTSV — {request.adminNote}</p>}
-                    {(!request || status === 'REJECTED') && (
-                        <button className="v2-button" type="button" onClick={() => { setError(''); setOpen(true); }}>
-                            Gửi yêu cầu giải thể
-                        </button>
-                    )}
                 </>
             )}
             {open && (

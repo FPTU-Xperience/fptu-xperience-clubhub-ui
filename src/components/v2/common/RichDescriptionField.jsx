@@ -9,6 +9,8 @@ import { attachmentIds, editorialFileStatus, stageDescriptionFiles } from './des
 import { createEditorNode, editorNodes, readRichText, richTextPlain, writeRichText } from './editorial-rich-text';
 import './EditorialContent.scss';
 
+const placeholder = 'Nhập mô tả, dán ảnh hoặc kéo thả tệp';
+
 export default function RichDescriptionField({ id, name, label, value, onChange, disabled, maxLength, required, draft, editorial }) {
     const labelId = useId();
     const counterId = useId();
@@ -124,7 +126,8 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
         <div ref={input} id={id} name={name} role="textbox" aria-labelledby={labelId} aria-describedby={counterId}
             aria-multiline="true" aria-required={required || undefined} aria-disabled={locked || undefined}
             aria-invalid={value.length > maxLength || undefined} contentEditable={!locked}
-            className="editorial-rich-input editorial-body" data-placeholder="Nhập mô tả, dán ảnh hoặc kéo thả tệp"
+            aria-placeholder={placeholder} className="editorial-rich-input editorial-body"
+            data-placeholder={!richTextPlain(value).trim() && attachmentIds(value).size === 0 ? placeholder : undefined}
             onInput={update} onBlur={remember} onMouseUp={remember} onKeyUp={remember}
             onDragOver={(event) => event.preventDefault()}
             onDrop={async (event) => {

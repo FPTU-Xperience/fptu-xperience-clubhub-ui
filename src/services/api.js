@@ -829,11 +829,12 @@ class ApiService {
         return this.parseResponse(response);
     }
 
-    async activityResourceBlob(path) {
-        if (!/^\/api\/activities\/(?:\d+\/resources|editorial\/(?:activity|club|application)\/\d+\/files)\/[a-f0-9-]{36}\/download$/i.test(path))
+    async activityResourceBlob(path, signal) {
+        if (!/^\/api\/activities\/(?:\d+\/(?:resources|contest\/submissions)|editorial\/(?:activity|club|application)\/\d+\/files)\/[a-f0-9-]{36}\/download$/i.test(path))
             throw new Error('Đường dẫn tài nguyên không hợp lệ.');
         const response = await session.authFetch(this.buildUrl(path), {
             headers: this.getToken() ? { Authorization: `Bearer ${this.getToken()}` } : {},
+            signal,
         });
         if (!response.ok) throw new Error(await this.getErrorMessage(response));
         return response.blob();
