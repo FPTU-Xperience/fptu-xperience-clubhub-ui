@@ -9,6 +9,9 @@ if (server) for (let attempt = 0; attempt < 60; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 500));
 }
 const browser = await chromium.launch();
+const now = Date.now();
+const startTime = new Date(now - 60 * 60 * 1000).toISOString();
+const endTime = new Date(now + 2 * 60 * 60 * 1000).toISOString();
 fs.mkdirSync('TestResults/deployed-registration', { recursive: true });
 try {
   for (const internal of [false, true]) for (const canRegister of [true, false]) for (const width of [1440, 1024, 390]) {
@@ -31,7 +34,7 @@ try {
       // Every API request is intercepted: no test identity or write reaches production.
       if (url.pathname === '/api/users/me') return ok({id:999999,fullName:'Isolated UI reviewer',email:'reviewer@example.test',roles:['CLUB_MEMBER'],isActive:true,isLocked:false,campusCode:'HAN'});
       if (url.pathname === '/api/users/me/profile') return ok({userId:999999,version:'test',profile:{interests:[]},personal:{},academic:{},editableFields:[],onboarding:{version:1,completedAt:'2026-01-01T00:00:00Z'}});
-      if (url.pathname === '/api/v2/activities/4') return ok({id:4,clubId:1,clubCode:'TEST',clubName:'Isolated Test Club',title:'Software Engineering Weekly Lab',description:'Isolated API fixture',status:'LIVE',isInternal:internal,isRegistered:submitted>0,canRegister:canRegister && submitted===0,isEligible:true,nextAction:canRegister?'REGISTER':'VIEW',startTime:'2026-09-15T05:30:00Z',endTime:'2026-12-15T08:30:00Z'});
+      if (url.pathname === '/api/v2/activities/4') return ok({id:4,clubId:1,clubCode:'TEST',clubName:'Isolated Test Club',title:'Software Engineering Weekly Lab',description:'Isolated API fixture',status:'LIVE',isInternal:internal,isRegistered:submitted>0,canRegister:canRegister && submitted===0,isEligible:true,nextAction:canRegister?'REGISTER':'VIEW',startTime,endTime});
       if (url.pathname === '/api/activities/4/resources') return ok({items:[],availability:'AVAILABLE',resourceCapabilities:{supportedKinds:[],canManage:false,canUpload:false}});
       if (url.pathname === '/api/clubs') return ok([{id:1,code:'TEST',name:'Isolated Test Club',campusCode:'HAN',isActive:true}]);
       if (url.pathname === '/api/clubs/me/access') return ok(internal ? [{clubId:1,isApprovedMember:true}] : []);
@@ -39,7 +42,7 @@ try {
       if (url.pathname === '/api/activities/4/participants' && request.method()==='POST') {
         submitted++; return ok({success:true});
       }
-      const schedule = {activityId:4,clubId:1,clubName:'Isolated Test Club',title:'Software Engineering Weekly Lab',activityStatus:'Scheduled',sessionId:null,startTime:'2026-09-15T05:30:00Z',endTime:'2026-12-15T08:30:00Z',location:'DE-301'};
+      const schedule = {activityId:4,clubId:1,clubName:'Isolated Test Club',title:'Software Engineering Weekly Lab',activityStatus:'Scheduled',sessionId:null,startTime,endTime,location:'DE-301'};
       if (url.pathname === '/api/users/me/activity-history') return ok({items:submitted ? [schedule] : [],page:1,totalPages:submitted ? 1 : 0});
       if (url.pathname === '/api/v2/activities/feed') return ok({items:[{...schedule,id:4,status:'LIVE',isInternal:internal,canRegister:true}],page:1,totalPages:1,scopeVersion:'test'});
       if (request.method()!=='GET') return route.abort();
