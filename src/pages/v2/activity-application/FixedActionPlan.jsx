@@ -70,6 +70,16 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
                 <Plus size={16} /> Thêm hành động
             </button>
         </div>
+        <label className="v2-xp-option">
+            <span><strong id="xp-option-name">Không chấm XP</strong>
+                <small id="xp-option-description">Vẫn phân công và điểm danh. Hoạt động không giữ quỹ hay cấp XP.</small>
+            </span>
+            <input type="checkbox" role="switch" aria-labelledby="xp-option-name" aria-describedby="xp-option-description" checked={Boolean(draft.withoutXp)} onChange={(event) => {
+                const withoutXp = event.target.checked;
+                update((current) => ({ ...current, withoutXp, actions: withoutXp ? current.actions : current.actions.map((action) =>
+                    Number(action.basePoints) > 0 ? action : { ...action, basePoints: action.contributionRole === 'Leader' ? 75 : 50 }) }));
+            }} />
+        </label>
         <div className="v2-report-editor-grid">
             <Field label="Số người tham dự dự kiến" name="expectedPeople" type="number" min="1" max="100000" value={attendees}
                 onChange={(value) => update((current) => ({ ...current, actions: changePlannedAttendees(current.actions, attendees, value) }))} />
@@ -92,14 +102,14 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
                             <Trash2 size={15} /> Xóa
                         </button>}
                     </div>
-                    <div className="v2-report-editor-grid">
+                    {draft.withoutXp && !custom && !range ? <small>Điểm danh cho {action.expectedPeople || 0} người dự kiến</small> : <div className="v2-report-editor-grid">
                         {custom && <Field label="Tên hành động" name={`action-name-${index}`} maxLength={120} value={action.name}
                             onChange={(value) => changeAction(action.clientId, 'name', value)} />}
-                        <Field label="XP mỗi người" name={`action-xp-${index}`} type="number" min="0.0001" max="100000" step="0.0001"
-                            value={action.basePoints} onChange={(value) => changeAction(action.clientId, 'basePoints', value)} />
+                        {!draft.withoutXp && <Field label="XP mỗi người" name={`action-xp-${index}`} type="number" min="0.0001" max="100000" step="0.0001"
+                            value={action.basePoints} onChange={(value) => changeAction(action.clientId, 'basePoints', value)} />}
                         {range && <Field label="Số người dự kiến" name={`action-count-${index}`} type="number" min={range.min} max={range.max}
                             value={action.expectedPeople} onChange={(value) => changeAction(action.clientId, 'expectedPeople', value)} />}
-                    </div>
+                    </div>}
                     {custom && <div className="v2-report-editor-grid">
                         <label className="v2-application-check v2-action-plan-option">
                             <input type="checkbox" checked={hasLimit} onChange={(event) => {
@@ -122,9 +132,9 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
                             const enabled = event.target.checked;
                             update((current) => setRecruiting(current, action.clientId, enabled));
                         }} /> Cho phép tuyển thêm người cho hành động này</label>}
-                    <small>{range ? `Gợi ý ${range.suggested} người (${range.min}–${range.max}) · ` : ''}
-                        {formatXp(action.basePoints || 0)} XP × {action.expectedPeople || 0} người</small>
-                    <strong>{formatXp(actionEstimate(action, draft.scale, true).rawXp)} XP dự kiến</strong>
+                    {range && <small>Gợi ý {range.suggested} người ({range.min}–{range.max})</small>}
+                    {!draft.withoutXp && <><small>{formatXp(action.basePoints || 0)} XP × {action.expectedPeople || 0} người</small>
+                        <strong>{formatXp(actionEstimate(action, draft.scale, true).rawXp)} XP dự kiến</strong></>}
                 </article>;
             })}
         </div>

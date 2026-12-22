@@ -143,7 +143,7 @@ export function VenuePicker({ venues, layouts, selected, onToggle, busy, initial
                     {visibleVenues.map((venue) => (
                         <button type="button" key={venue.id} aria-pressed={selected.includes(venue.id)} disabled={busy} onClick={() => onToggle(venue.id)}>
                             <strong>{venue.name}</strong>
-                            <small>{[venue.code, venue.venueType, venue.building, venue.floor && `Tầng ${venue.floor}`, venue.capacity > 0 && `${venue.capacity} chỗ`].filter(Boolean).join(' · ')}</small>
+                            <small>{[venue.code, String(venue.venueType).toUpperCase() === 'CLASSROOM' ? 'Phòng học' : venue.venueType, venue.building, venue.floor && `Tầng ${venue.floor}`, venue.capacity > 0 && `${venue.capacity} chỗ`].filter(Boolean).join(' · ')}</small>
                         </button>
                     ))}
                 </div>}

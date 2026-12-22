@@ -373,3 +373,67 @@
     background: #d1fae5;
     box-shadow: 0 4px 16px #0f172a26;
 }
+.v2-activity-application form:has([data-field-error]) > #activity-application-error {
+    display: none;
+}
+
+.v2-application-booking {
+    display: grid;
+    gap: 14px;
+    padding: clamp(14px, 2vw, 20px);
+    border: 1px solid var(--v2-border, #dae2ec);
+    border-radius: 14px;
+    background: var(--v2-surface, #fff);
+
+    header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    header > div { flex: 1 1 150px; }
+    h2 { margin: 0; font-size: 1rem; line-height: 1.35; }
+    p { margin: 2px 0 0; color: var(--v2-muted, #526173); font-size: .82rem; }
+    .v2-booking-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; color: #a5461c; background: #fff1e5; }
+    .v2-booking-status { border-radius: 999px; padding: 5px 10px; color: #854d0e; background: #fff4d4; font-size: .78rem; font-weight: 700; }
+    .v2-booking-status[data-status='CONFIRMED'] { color: #166534; background: #e7f7ec; }
+    .v2-booking-status:is([data-status='CANCELLED'], [data-status='UNAVAILABLE']) { color: #9f2e25; background: #fff1ef; }
+    .v2-booking-refresh { min-height: 38px; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 10px; margin: 0; }
+    dl > div { background: #f6f8fb; padding: 10px 12px; border-radius: 9px; min-width: 0; }
+    dt { color: #526173; font-size: .78rem; }
+    dd { margin: 3px 0 0; color: #172435; font-weight: 650; overflow-wrap: anywhere; }
+}
+
+.v2-xp-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--v2-border, #dce3ec);
+    border-radius: 12px;
+    background: #f8fafc;
+    cursor: pointer;
+
+    &:has(input:checked) { border-color: #ebba9c; background: #fff6ed; }
+    span { display: grid; gap: 4px; }
+    small { color: #526173; line-height: 1.5; }
+    input[type='checkbox'] {
+        appearance: none;
+        position: relative;
+        flex: 0 0 42px;
+        width: 42px;
+        height: 24px;
+        margin: 0;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        background: #6b788b;
+        cursor: pointer;
+    }
+    input::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: white; }
+    input:checked { background: #b64117; }
+    input:checked::before { transform: translateX(18px); }
+    input:focus-visible { outline: 2px solid #a5461c; outline-offset: 3px; }
+}
+
+@media (forced-colors: active) {
+    .v2-xp-option input[type='checkbox'] { appearance: auto; }
+    .v2-xp-option input::before { content: none; }
+}

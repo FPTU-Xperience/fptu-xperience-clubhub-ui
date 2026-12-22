@@ -316,13 +316,13 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
         if (!partial && !action.name.trim()) return 'Nhập tên cho tất cả hành động.';
         if (action.name.trim().length > 200) return 'Tên hành động tối đa 200 ký tự.';
         const basePoints = Number(action.basePoints);
-        if (!Number.isFinite(basePoints) || basePoints <= 0)
+        if (!draft.withoutXp && (!Number.isFinite(basePoints) || basePoints <= 0))
             return `Điểm nền của ${action.name} phải lớn hơn 0.`;
-        if (basePoints > 100000 || Number(basePoints.toFixed(4)) !== basePoints)
+        if (!draft.withoutXp && (basePoints > 100000 || Number(basePoints.toFixed(4)) !== basePoints))
             return `Điểm nền của ${action.name} tối đa 100.000 và có tối đa 4 chữ số thập phân.`;
         if (
             !['ACTIVITY', 'OVERRIDE'].includes(action.scaleSource) ||
-            !Number.isFinite(actionEstimate(action, draft.scale, draft.fixedActionXp).rawXp)
+            !Number.isFinite(actionEstimate(draft.withoutXp ? { ...action, basePoints: 0 } : action, draft.scale, draft.fixedActionXp).rawXp)
         )
             return 'Vai trò hoặc quy mô hành động không hợp lệ.';
         const limits = { expectedPeople: 100000, expectedOccurrencesPerPerson: 1000, maxAwardsPerPerson: 1000, maxAwardCount: 1000000 };
@@ -340,10 +340,10 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
         )
             return 'Chính sách hành động không được hỗ trợ trong hồ sơ này.';
     }
-    if (
+    if (!draft.withoutXp && (
         !Number.isFinite(applicationEstimate(draft).rawXp) ||
         applicationEstimate(draft).rawXp > Number.MAX_SAFE_INTEGER
-    )
+    ))
         return 'Tổng Xperience Point vượt giới hạn tính toán. Vui lòng giảm số lượng hoặc điểm nền.';
     if (!partial && !draft.independentActionsConfirmed)
         return 'Xác nhận các hành động độc lập để tránh cộng trùng Xperience Point.';
@@ -375,7 +375,7 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
         for (const [index, action] of draft.actions.entries()) {
             if (!action.name.trim()) return { stage: 1, field: `action-name-${index}`, message: 'Nhập tên hành động.' };
             const points = Number(action.basePoints);
-            if (!Number.isFinite(points) || points <= 0 || points > 100000 || Number(points.toFixed(4)) !== points)
+            if (!draft.withoutXp && (!Number.isFinite(points) || points <= 0 || points > 100000 || Number(points.toFixed(4)) !== points))
                 return { stage: 1, field: `action-xp-${index}`, message: 'XP mỗi người phải lớn hơn 0, tối đa 100.000 và có tối đa 4 số thập phân.' };
             const count = Number(action.expectedPeople);
             if (!Number.isInteger(count) || count < 1 || count > 100000)
@@ -426,6 +426,7 @@ export function applicationPayload(draft, { allowIncomplete = false } = {}) {
         objective: draft.objective.trim(),
         ...(draft.fixedActionXp && {
             fixedActionXp: true,
+            ...(draft.withoutXp && { withoutXp: true }),
             includeStaff: draft.includeStaff,
             objectives: objectives.map(({ title, description }) => [title, description].filter(Boolean).join(' · ')),
             ...(objectives.some(({ title }) => title) && { objectiveDetails: objectives }),
@@ -446,7 +447,7 @@ export function applicationPayload(draft, { allowIncomplete = false } = {}) {
         actions: draft.actions.map((action) => ({
             clientId: action.clientId,
             name: action.name.trim(),
-            basePoints: Number(action.basePoints),
+            basePoints: draft.withoutXp ? 0 : Number(action.basePoints),
             contributionRole: action.contributionRole,
             scaleSource: action.scaleSource,
             scale: action.scaleSource === 'ACTIVITY' ? null : action.scale,

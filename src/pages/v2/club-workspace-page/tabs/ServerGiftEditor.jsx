@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Package, ScanFace, Shapes, Palette, Gift, Upload, Coins } from 'lucide-react';
+import { ScanFace, Shapes, Palette, Gift, Upload, Coins } from 'lucide-react';
 import ProfileCoverArt from '../../profile-page/ProfileCoverArt';
 import ProfileAvatar from '../../profile-page/ProfileAvatar';
 import ShapeImage from '../../profile-page/ShapeImage';
@@ -7,7 +7,6 @@ import { creditNumber } from '../../../../services/club-credit';
 import './CreateGiftModal.scss';
 
 const types = [
-    ['PHYSICAL', 'Hiện vật', Package, 'Chưa mở đổi hiện vật'],
     ['FRAME', 'Khung avatar', ScanFace, 'Khung ảnh đại diện độc quyền'],
     ['SHAPE', 'Badge', Shapes, 'Badge cho ảnh bìa'],
     ['COLOR', 'Bộ màu', Palette, 'Bảng màu độc quyền'],
@@ -51,7 +50,7 @@ export default function ServerGiftEditor({
                                 name={`${formId}-kind`}
                                 value={id}
                                 checked={kind === id}
-                                disabled={!!editing || id === 'PHYSICAL'}
+                                disabled={!!editing}
                                 onChange={() => setKind(id)}
                             />
                             <TypeIcon size={22} />
@@ -199,8 +198,7 @@ export default function ServerGiftEditor({
                 </aside>
             </div>
             <p className="v2-create-gift-note">
-                Lưu bản nháp trước khi mở hoặc lên lịch đổi quà. Hiện vật, điều kiện tự tặng và đánh dấu Quà hot chưa có
-                chức năng lưu trên máy chủ.
+                Lưu bản nháp trước khi mở hoặc lên lịch đổi quà.
             </p>
         </>
     );
