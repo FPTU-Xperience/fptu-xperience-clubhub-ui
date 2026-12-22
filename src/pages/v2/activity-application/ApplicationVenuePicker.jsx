@@ -59,7 +59,7 @@ export default function ApplicationVenuePicker({ api, clubId, selected, onChange
                 </p>
             )}
             <p className="v2-report-editor-hint">
-                Đây là phòng đề xuất. Yêu cầu đặt phòng được gửi khi tạo phiên phù hợp sau khi đơn được duyệt.
+                Khi gửi đơn, các phòng đã chọn và giờ dự kiến sẽ tạo yêu cầu đặt phòng cùng hồ sơ. Chỉ sử dụng phòng sau khi CTSV xác nhận.
             </p>
         </div>
     );

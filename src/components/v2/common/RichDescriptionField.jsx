@@ -169,6 +169,6 @@ export default function RichDescriptionField({ id, name, label, value, onChange,
             <button type="button" className="v2-button" disabled={locked} onClick={addLink}>Chèn liên kết</button>
         </div>}
         {(error || draft?.storageError) && <p role="alert">{error || draft.storageError}</p>}
-        <small id={counterId}>{value.length}/{maxLength} ký tự lưu trữ</small>
+        <small id={counterId}>{value.length}/{maxLength} ký tự (gồm cả định dạng)</small>
     </div>;
 }

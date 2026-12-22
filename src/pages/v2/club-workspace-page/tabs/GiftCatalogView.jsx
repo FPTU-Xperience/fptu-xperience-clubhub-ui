@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
     Gift,
-    Package,
     ScanFace,
     Shapes,
     Palette,
@@ -12,7 +11,6 @@ import {
     Pencil,
     Clock,
     Sparkles,
-    Flame,
     ChevronDown,
 } from 'lucide-react';
 import V2Modal from '../../../../components/v2/common/modal/V2Modal';
@@ -26,7 +24,6 @@ import '../../../../components/v2/activity-card/ActivityCard.scss';
 import '../../../../components/v2/common/CountBadge.scss';
 
 const categories = [
-    { id: 'physical', label: 'Hiện vật', icon: Package, description: 'Quà tặng hữu hình mang dấu ấn của CLB.' },
     { id: 'FRAME', label: 'Khung avatar', icon: ScanFace, description: 'Thêm điểm nhấn cho ảnh đại diện của bạn.' },
     {
         id: 'SHAPE',
@@ -38,7 +35,6 @@ const categories = [
 ];
 const definitions = [
     { id: 'recent', label: 'Vừa thêm', icon: Sparkles, description: '6 quà mới nhất được thêm trong 30 ngày qua.' },
-    { id: 'hot', label: 'Quà hot', icon: Flame, description: 'Quà nổi bật của CLB.' },
     ...categories,
 ];
 const statusName = {
@@ -104,14 +100,14 @@ export default function GiftCatalogView({
     const [query, setQuery] = useState(''),
         [sort, setSort] = useState('default'),
         [status, setStatus] = useState('all');
-    const [expanded, setExpanded] = useState({ recent: true, hot: true }),
+    const [expanded, setExpanded] = useState({}),
         [detail, setDetail] = useState(null);
     useEffect(() => {
         setQuery('');
         setSort('default');
         setStatus('all');
         setDetail(null);
-        setExpanded({ recent: true, hot: true });
+        setExpanded({});
     }, [identity]);
     useEffect(() => {
         if (query.trim() || status !== 'all')
@@ -136,10 +132,8 @@ export default function GiftCatalogView({
         items:
             section.id === 'recent'
                 ? recent
-                : section.id === 'hot'
-                  ? []
-                  : visible.filter((row) => category(row) === section.id),
-    }));
+                : visible.filter((row) => category(row) === section.id),
+    })).filter((section) => section.items.length > 0);
     const activeDetail = catalog.items.find((row) => row.id === detail);
     const claim = (row) => {
         const hasAll = !!inventory && row.grants.every((grant) => owned.has(grant.cosmeticId));
@@ -156,7 +150,7 @@ export default function GiftCatalogView({
                     : wallet.balance < 0
                       ? 'Ví đang có khoản âm'
                       : wallet.balance < row.price
-                        ? 'Chưa đủ credit'
+                        ? 'Chưa đủ điểm'
                         : row.price === 0
                           ? 'Nhận miễn phí'
                           : 'Đổi quà';
@@ -197,7 +191,7 @@ export default function GiftCatalogView({
                         <div>
                             <small>CREDIT CỦA BẠN TẠI CLB</small>
                             <strong>
-                                {wallet ? creditNumber(wallet.balance) : '—'} <span>credit</span>
+                                {wallet ? creditNumber(wallet.balance) : '—'} <span>điểm CLB</span>
                             </strong>
                         </div>
                     </div>
@@ -254,7 +248,7 @@ export default function GiftCatalogView({
                     </select>
                 </div>
             </div>
-            <div className="v2-gift-section-tools">
+            {sections.length ? <div className="v2-gift-section-tools">
                 <button
                     type="button"
                     className="v2-button"
@@ -262,21 +256,21 @@ export default function GiftCatalogView({
                 >
                     Mở tất cả
                 </button>
-                <button type="button" className="v2-button" onClick={() => setExpanded({})}>
+                <button type="button" className="v2-button" onClick={() => setExpanded(Object.fromEntries(definitions.map((section) => [section.id, false])))}>
                     Thu gọn tất cả
                 </button>
-            </div>
+            </div> : <p>Không có quà phù hợp.</p>}
             {sections.map((section) => {
                 const Icon = section.icon;
                 return (
                     <details
                         key={section.id}
                         className="v2-gift-section"
-                        open={!!expanded[section.id]}
+                        open={expanded[section.id] ?? true}
                         onToggle={(event) => {
                             const open = event.currentTarget.open;
                             setExpanded((current) =>
-                                !!current[section.id] === open ? current : { ...current, [section.id]: open },
+                                (current[section.id] ?? true) === open ? current : { ...current, [section.id]: open },
                             );
                         }}
                     >
@@ -291,11 +285,10 @@ export default function GiftCatalogView({
                             <span className="v2-count-badge">{section.items.length}</span>
                             <ChevronDown size={18} className="v2-gift-section-chevron" />
                         </summary>
-                        {expanded[section.id] && (
+                        {(expanded[section.id] ?? true) && (
                             <div className="v2-gift-section-content">
                                 {manager &&
-                                    categories.some((item) => item.id === section.id) &&
-                                    section.id !== 'physical' && (
+                                    categories.some((item) => item.id === section.id) && (
                                         <div className="v2-gift-section-add">
                                             <button
                                                 className="v2-button"
@@ -357,10 +350,10 @@ export default function GiftCatalogView({
                                                 </div>
                                                 <h3>{row.label}</h3>
                                                 <p className="v2-gift-description">{row.description}</p>
-                                                <p className="v2-gift-schedule">
-                                                    <Clock size={14} /> Mở: {rewardTime(row.opensAt)} · Đóng:{' '}
-                                                    {rewardTime(row.closesAt)}
-                                                </p>
+                                                {(row.opensAt || row.closesAt) && <p className="v2-gift-schedule">
+                                                    <Clock size={14} aria-hidden="true" />
+                                                    {[row.opensAt && `Mở ${rewardTime(row.opensAt)}`, row.closesAt && `Đến ${rewardTime(row.closesAt)}`].filter(Boolean).join(' · ')}
+                                                </p>}
                                                 <div className="v2-gift-card-footer">
                                                     <strong>
                                                         <Coins size={16} />
@@ -368,7 +361,7 @@ export default function GiftCatalogView({
                                                             'Miễn phí'
                                                         ) : (
                                                             <>
-                                                                {creditNumber(row.price)} <small>credit</small>
+                                                                {creditNumber(row.price)} <small>điểm</small>
                                                             </>
                                                         )}
                                                     </strong>
@@ -440,7 +433,7 @@ export default function GiftCatalogView({
                         <>
                             <strong className="v2-gift-detail-price">
                                 <Coins size={17} />
-                                {creditNumber(activeDetail.price)} credit
+                                {creditNumber(activeDetail.price)} điểm
                             </strong>
                             {claim(activeDetail)}
                         </>
@@ -457,13 +450,13 @@ export default function GiftCatalogView({
                     <section className="v2-gift-detail-info">
                         <h4>Thời gian mở đổi</h4>
                         <p>{statusName[activeDetail.availability]}</p>
-                        <p>Mở: {rewardTime(activeDetail.opensAt)}</p>
-                        <p>Đóng: {rewardTime(activeDetail.closesAt)}</p>
+                        {activeDetail.opensAt && <p>Mở {rewardTime(activeDetail.opensAt)}</p>}
+                        {activeDetail.closesAt && <p>Đến {rewardTime(activeDetail.closesAt)}</p>}
                     </section>
                     <section className="v2-gift-detail-info">
                         <h4>Thông tin đổi quà</h4>
                         {!readOnly && (
-                            <p>Số dư của bạn: {wallet ? creditNumber(wallet.balance) + ' credit' : 'Chưa xác nhận'}.</p>
+                            <p>Số dư của bạn: {wallet ? creditNumber(wallet.balance) + ' điểm CLB' : 'Chưa xác nhận'}.</p>
                         )}
                         <p>Sau khi nhận, quà có thể dùng trong phần tùy chỉnh profile cá nhân.</p>
                     </section>

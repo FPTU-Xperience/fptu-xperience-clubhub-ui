@@ -6,7 +6,7 @@ import RichDescriptionField from '../../../components/v2/common/RichDescriptionF
 import { DiscoveryTagDraftSection } from '../../../components/v2/DiscoveryTagFields';
 import { ACTIVITY_TYPES, tagDraft } from '../../../services/discovery-tags';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Building2, CheckCircle2, MapPin, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, CheckCircle2, DoorOpen, MapPin, Plus, RefreshCw, Save, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import PageState from '../../../components/v2/PageState';
 import {
@@ -61,15 +61,21 @@ const applicationErrors = {
     INVALID_POSITION: 'Kiểm tra các hành động tuyển bổ sung và số chỗ còn trống.',
 };
 const fixedSteps = ['Hành động & dự toán XP', 'Phân công nhân sự', 'Kiểm tra & gửi duyệt'];
+const bookingStatus = {
+    PENDING: 'Chờ CTSV xác nhận', CONFIRMED: 'Đã xác nhận', UNAVAILABLE: 'Không bố trí được phòng',
+    CANCELLED: 'Đã hủy', SESSION_CHANGED: 'Lịch đã thay đổi', EXPIRED: 'Đã hết hạn',
+};
 function Field({ label, value, onChange, options, multiline, ...props }) {
     const id = useId();
     const issue = useContext(ValidationContext);
     const fieldError = props.name && issue?.field === props.name ? issue.message : null;
+    const errorId = `${id}-error`;
+    const invalid = fieldError ? { 'aria-invalid': true, 'aria-describedby': errorId } : {};
     return (
         <div className="v2-report-editor-field">
             <label htmlFor={id}>{label}</label>
             {options ? (
-                <select id={id} {...props} value={value} onChange={(event) => onChange(event.target.value)}>
+                <select id={id} {...props} {...invalid} value={value} onChange={(event) => onChange(event.target.value)}>
                     {options.map(([id, name, multiplier]) => (
                         <option key={id} value={id}>
                             {name}
@@ -81,6 +87,7 @@ function Field({ label, value, onChange, options, multiline, ...props }) {
                 <textarea
                     id={id}
                     {...props}
+                    {...invalid}
                     rows={4}
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
@@ -89,9 +96,9 @@ function Field({ label, value, onChange, options, multiline, ...props }) {
                 <ApplicationDateTimePicker id={id} name={props.name} label={label} value={value}
                     onChange={onChange} invalid={Boolean(fieldError)} describedBy={fieldError ? `${id}-error` : undefined} />
             ) : (
-                <input id={id} {...props} value={value} onChange={(event) => onChange(event.target.value)} />
+                <input id={id} {...props} {...invalid} value={value} onChange={(event) => onChange(event.target.value)} />
             )}
-            {fieldError && <small id={`${id}-error`} className="v2-application-field-error">{fieldError}</small>}
+            {fieldError && <small id={errorId} className="v2-application-field-error" data-field-error role="alert">{fieldError}</small>}
         </div>
     );
 }
@@ -134,7 +141,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const staffingStage = draft.fixedActionXp ? 2 : 1;
     const reviewStage = steps.length - 1;
     const visibleStage = (validationStage) => !draft.fixedActionXp && validationStage >= 2 ? validationStage - 1 : validationStage;
-    const showsXp = draft.fixedActionXp || draft.fundingEnabled;
+    const showsXp = !draft.withoutXp && (draft.fixedActionXp || draft.fundingEnabled);
     const [advanced, setAdvanced] = useState(false);
     const [stage, setStage] = useState(0);
     const [useCampusMap, setUseCampusMap] = useState(false);
@@ -148,6 +155,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const [loading, setLoading] = useState(Boolean(requestedId));
     const [receipt, setReceipt] = useState(null);
     const [submissionNotice, setSubmissionNotice] = useState(null);
+    const [bookingRefreshing, setBookingRefreshing] = useState(false);
     const sessionKey = user?.id || user?.email || 'anonymous';
     const attachmentScope = `clubhub-description:${sessionKey}:application:${draft.clubId}:${draft.period}`;
     const descriptionDraft = useDescriptionDraft(`${attachmentScope}:${requestedId || 'new'}`);
@@ -293,13 +301,20 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         const field = validationIssue.field
             ? panel?.querySelector(`[name="${validationIssue.field}"]`)
             : panel?.querySelector('input:not(:disabled), select:not(:disabled), textarea:not(:disabled)');
-        field?.setAttribute('aria-invalid', 'true');
-        field?.setAttribute('aria-describedby', 'activity-application-error');
+        const needsDescription = field && !field.hasAttribute('aria-invalid');
+        const previousDescription = field?.getAttribute('aria-describedby');
+        if (needsDescription) {
+            field.setAttribute('aria-invalid', 'true');
+            field.setAttribute('aria-describedby', [previousDescription, 'activity-application-error'].filter(Boolean).join(' '));
+        }
         field?.focus();
         field?.scrollIntoView({ block: 'center' });
         return () => {
-            field?.removeAttribute('aria-invalid');
-            field?.removeAttribute('aria-describedby');
+            if (needsDescription && field.getAttribute('aria-describedby')?.includes('activity-application-error')) {
+                field.removeAttribute('aria-invalid');
+                if (previousDescription) field.setAttribute('aria-describedby', previousDescription);
+                else field.removeAttribute('aria-describedby');
+            }
         };
     }, [validationIssue]);
     const validateStep = (step) => {
@@ -506,8 +521,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     <span className="v2-report-editor-eyebrow">{`Hồ sơ đề xuất ${eventNoun}`.toLocaleUpperCase('vi-VN')}</span>
                     <h1>{receipt?.title || `Tạo ${eventNoun}`}</h1>
                     <p>
-                        {workspace?.name || access?.clubName} · Duyệt kế hoạch và ngân sách Xperience Point trước khi
-                        triển khai
+                        {workspace?.name || access?.clubName} · Duyệt kế hoạch trước khi triển khai
                     </p>
                 </div>
                 <span className="v2-application-badge">{applicationStatusLabels[receipt?.status || 'DRAFT']}</span>
@@ -529,7 +543,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
             )}
             <div className="v2-application-approval-path" aria-label="Hai bước duyệt">
                 <span>
-                    <strong>1. CTSV duyệt kế hoạch</strong>Thông tin, nhân sự và quỹ điểm
+                    <strong>1. CTSV duyệt kế hoạch</strong>{showsXp ? 'Thông tin, nhân sự và quỹ điểm' : 'Thông tin và nhân sự'}
                 </span>
                 <ArrowRight size={18} />
                 <span>
@@ -537,22 +551,51 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                 </span>
                 <ArrowRight size={18} />
                 <span>
-                    <strong>2. CTSV duyệt tổng kết</strong>Sau đó mới ghi nhận Xperience Point chính thức
+                    <strong>2. CTSV duyệt tổng kết</strong>{showsXp ? 'Sau đó mới ghi nhận Xperience Point chính thức' : 'Xác nhận kết quả tổ chức'}
                 </span>
             </div>
+            {receipt?.booking?.request && (
+                <section className="v2-application-booking" aria-label="Đặt phòng theo hồ sơ">
+                    <header>
+                        <span className="v2-booking-icon"><DoorOpen size={21} aria-hidden="true" /></span>
+                        <div><h2>Đặt phòng theo hồ sơ</h2><p>Yêu cầu #{receipt.booking.request.id}</p></div>
+                        <span className="v2-booking-status" data-status={receipt.booking.request.venueStatus} role="status">
+                            {bookingStatus[receipt.booking.request.venueStatus] || 'Chưa có trạng thái'}
+                        </span>
+                        <button type="button" className="v2-button v2-booking-refresh" aria-label="Tải lại trạng thái đặt phòng"
+                            disabled={loading || busy || bookingRefreshing} onClick={async () => {
+                                setBookingRefreshing(true);
+                                try {
+                                    const fresh = await api.getActivityApplication(receipt.id);
+                                    if (fresh?.id === receipt.id) setReceipt((current) => current?.id === fresh.id ? { ...current, booking: fresh.booking } : current);
+                                } catch (issue) {
+                                    setToast(issue.message || 'Không thể tải trạng thái đặt phòng.');
+                                } finally {
+                                    setBookingRefreshing(false);
+                                }
+                            }}><RefreshCw size={16} aria-hidden="true" /> {bookingRefreshing ? 'Đang tải…' : 'Tải lại'}</button>
+                    </header>
+                    <dl>
+                        <div><dt>Phòng đề xuất</dt><dd>{receipt.location || '—'}</dd></div>
+                        <div><dt>Phòng xác nhận</dt><dd>{receipt.booking.confirmedVenues?.join(', ') || '—'}</dd></div>
+                    </dl>
+                </section>
+            )}
+            {toast && <div className="v2-application-toast" role="status">{toast}</div>}
             {showSubmissionNotice ? (
                 <section className="v2-report-editor-card" role="status">
                     <CheckCircle2 size={32} />
                     <h2>Đã gửi hồ sơ #{receipt.id}</h2>
-                    <p>
+                    {!receipt.withoutXp && <p>
                         Xperience Point theo server: <strong>{applicationXpLabel(receipt)}</strong>. {isContest ? 'Cuộc thi' : 'Hoạt động'} và tuyển
                         nhân sự chỉ được triển khai sau khi CTSV duyệt kế hoạch.
-                    </p>
+                    </p>}
+                    {receipt.withoutXp && <p>Không chấm XP cho {eventNoun}. Chờ CTSV duyệt kế hoạch trước khi triển khai.</p>}
                     {receipt.venueIds?.length > 0 && <p><strong>Phòng đề xuất</strong> · {receipt.location}</p>}
-                    <p>
+                    {!receipt.withoutXp && <p>
                         Khi {eventNoun} kết thúc, báo cáo được sinh từ dữ liệu thực hiện; CTSV duyệt lần hai trước khi cấp
                         điểm.
-                    </p>
+                    </p>}
                     <div className="v2-report-editor-footer">
                         <div>
                             <Link className="v2-button v2-button--primary"
@@ -594,7 +637,6 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                             {error}
                         </p>
                     )}
-                    {toast && <div className="v2-application-toast" role="status">{toast}</div>}
                     <ValidationContext.Provider value={validationIssue}>
                     <fieldset disabled={busy || Boolean(receipt && !canUpdate)} className="v2-application-fields">
                         <section hidden={stage !== 0} data-step="0" className="v2-report-editor-card">
@@ -996,7 +1038,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 {draft.isContest && <div><dt>Hình thức</dt><dd>Cuộc thi</dd></div>}
                                 <div>
                                     <dt>Quỹ điểm đề xuất</dt>
-                                    <dd>{draft.fixedActionXp ? formatXp(total.rawXp) + ' XP dự kiến' : draft.fundingEnabled ? `${formatXp(draft.rawBudget)} điểm thô · ${draft.fundingAttributes?.tier}` : 'Không đề xuất quỹ điểm'}</dd>
+                                    <dd>{draft.withoutXp ? 'Không chấm XP' : draft.fixedActionXp ? formatXp(total.rawXp) + ' XP dự kiến' : draft.fundingEnabled ? `${formatXp(draft.rawBudget)} điểm thô · ${draft.fundingAttributes?.tier}` : 'Không đề xuất quỹ điểm'}</dd>
                                 </div>
                                 <div>
                                     <dt>{draft.venueIds?.length ? 'Phòng đề xuất' : 'Địa điểm'}</dt>
@@ -1023,10 +1065,10 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     <thead>
                                         <tr>
                                             <th>Hành động</th>
-                                            <th>{draft.fixedActionXp ? 'XP mỗi người' : 'Xperience Point/lượt'}</th>
+                                            {showsXp && <th>{draft.fixedActionXp ? 'XP mỗi người' : 'Xperience Point/lượt'}</th>}
                                             <th>Người</th>
                                             {!draft.fixedActionXp && <th>Lượt/người</th>}
-                                            <th>Dự kiến Xperience Point</th>
+                                            {showsXp && <th>Dự kiến Xperience Point</th>}
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -1035,22 +1077,23 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                             return (
                                                 <tr key={action.clientId}>
                                                     <td>{action.name || 'Chưa nhập'}</td>
-                                                    <td>{showsXp ? formatXp(xp.perOccurrence) : '—'}</td>
+                                                    {showsXp && <td>{formatXp(xp.perOccurrence)}</td>}
                                                     <td>{action.expectedPeople}</td>
                                                     {!draft.fixedActionXp && <td>{action.expectedOccurrencesPerPerson}</td>}
-                                                    <td>{showsXp ? formatXp(xp.rawXp) : '—'}</td>
+                                                    {showsXp && <td>{formatXp(xp.rawXp)}</td>}
                                                 </tr>
                                             );
                                         })}
                                     </tbody>
                                 </table>
                             </div>
-                            <p>
+                            {showsXp && <p>
                                 CTSV duyệt kế hoạch{draft.fundingEnabled ? ' và quỹ điểm' : ''} trước khi {eventNoun} bắt đầu. Báo cáo kết
                                 thúc sẽ lấy dữ liệu thực hiện để tính Xperience Point thực tế; người lập chỉ chỉnh phần
                                 thông tin.
-                            </p>
-                            <p className="v2-report-editor-hint">{draft.fixedActionXp
+                            </p>}
+                            <p className="v2-report-editor-hint">{draft.withoutXp
+                                ? 'Hoạt động không giữ quỹ hay cấp XP.' : draft.fixedActionXp
                                 ? 'XP lúc lập hồ sơ là mức kiến nghị. CTSV quyết toán sau tổng kết và có thể giảm XP theo tỷ lệ nếu tổng kiến nghị vượt quỹ đã duyệt.'
                                 : draft.fundingEnabled
                                     ? 'Quỹ điểm đề xuất được gửi cùng hồ sơ. CTSV kiểm tra quỹ và quyết định cấp điểm chính thức sau tổng kết.'
@@ -1063,7 +1106,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                         </section>
                     </fieldset>
                     </ValidationContext.Provider>
-                    {(!draft.fixedActionXp || stage === 1 || stage === reviewStage) && <aside className="v2-application-total" aria-live="polite">
+                    {!draft.withoutXp && (!draft.fixedActionXp || stage === 1 || stage === reviewStage) && <aside className="v2-application-total" aria-live="polite">
                         <div>
                             <span>{draft.fixedActionXp ? 'Tổng XP dự kiến' : 'Quỹ điểm đề xuất'}</span>
                             <strong>

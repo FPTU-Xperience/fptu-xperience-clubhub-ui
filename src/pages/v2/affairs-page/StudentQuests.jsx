@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowUpRight, CalendarDays, RefreshCw } from 'lucide-react';
 import PageState from '../../../components/v2/PageState';
 import { loadStudentQuests, questAction } from '../../../services/student-quests';
+import { clubPointPillars } from '../../../services/club-points';
 import './StudentQuests.css';
 
 const states = {
@@ -11,6 +13,21 @@ const states = {
     REQUIRES_REVALIDATION: 'Cần xác minh lại đóng góp',
     UNAVAILABLE: 'Chưa tải được tiến độ xác minh',
 };
+const pillars = Object.fromEntries(clubPointPillars);
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' });
+
+function QuestActivityLink({ api, id, index, sessionKey }) {
+    const [activity, setActivity] = useState(null);
+    useEffect(() => {
+        let active = true;
+        api.request(`/api/v2/activities/${encodeURIComponent(id)}`)
+            .then((row) => { if (active) setActivity({ id, sessionKey, title: row?.title }); })
+            .catch(() => {});
+        return () => { active = false; };
+    }, [api, id, sessionKey]);
+    const title = activity?.id === id && activity.sessionKey === sessionKey ? activity.title : '';
+    return <Link to={`/activities/${id}`}>{title || `Xem hoạt động liên quan ${index + 1}`} <ArrowUpRight size={15} aria-hidden="true" /></Link>;
+}
 
 export default function StudentQuests({ api, sessionKey, questId }) {
     const [result, setResult] = useState({ loading: true }),
@@ -58,7 +75,7 @@ export default function StudentQuests({ api, sessionKey, questId }) {
             <header>
                 {questId && <Link className="v2-text-link" to="/quests">Xem tất cả nhiệm vụ</Link>}
                 <button className="v2-button" onClick={() => refresh((n) => n + 1)} disabled={!!busy}>
-                    Tải lại tiến độ
+                    <RefreshCw size={16} aria-hidden="true" /> Tải lại tiến độ
                 </button>
             </header>
             {error && <p role="alert">{error}</p>}
@@ -73,51 +90,45 @@ export default function StudentQuests({ api, sessionKey, questId }) {
                     {quests.map((quest) => {
                         const participation = result.mine.find((row) => row.questId === quest.id);
                         const state = participation?.effectiveStatus;
+                        const deadline = quest.deadline ? Date.parse(`${quest.deadline}T00:00:00+07:00`) : NaN;
+                        const expired = Number.isFinite(deadline) && Date.now() >= deadline + 86_400_000;
                         const actionable = participation
                             ? state === 'READY_TO_COMPLETE'
-                            : quest.status === 'published' &&
-                              (!quest.deadline || Date.parse(`${quest.deadline}T23:59:59+07:00`) > Date.now());
+                            : quest.status === 'published' && !expired;
+                        const closed = !participation && !actionable;
+                        const status = closed ? (expired ? 'Đã hết hạn tham gia' : 'Chưa mở tham gia') : participation && (states[state] || 'Đang tham gia');
                         return (
-                            <article key={quest.id}>
+                            <article key={quest.id} data-closed={closed}>
+                                <div className="campus-quest-meta">
+                                    {Number.isFinite(deadline) && <span><CalendarDays size={15} aria-hidden="true" /> Hạn {dateFormat.format(deadline)}</span>}
+                                    {status && <span className="campus-quest-status" data-state={state} role={participation ? 'status' : undefined}>{status}</span>}
+                                </div>
                                 <h2>{quest.title}</h2>
-                                <p>{quest.description}</p>
-                                <p>
-                                    {quest.semesterCode} · {quest.campusCode} · {quest.status}
-                                </p>
+                                <p className="campus-quest-description">{quest.description}</p>
                                 {quest.criteria && (
-                                    <p>
+                                    <p className="campus-quest-criteria">
                                         Tối thiểu {quest.criteria.minimumVerifiedContributions} đóng góp và{' '}
-                                        {quest.criteria.minimumAllocatedPoints} điểm phân bổ ·{' '}
-                                        {quest.criteria.targetPillar}
+                                        {quest.criteria.minimumAllocatedPoints} điểm phân bổ
+                                        {pillars[quest.criteria.targetPillar] && ` · ${pillars[quest.criteria.targetPillar]}`}
                                     </p>
                                 )}
                                 {participation && (
-                                    <p role="status">
-                                        {states[state] || state} · {participation.verifiedContributionCount} đóng góp đã
-                                        xác minh
-                                    </p>
+                                    <p>{participation.verifiedContributionCount} đóng góp đã xác minh</p>
                                 )}
-                                {quest.deadline && <p>Hạn: {quest.deadline}</p>}
                                 <div className="campus-quest-links">
-                                    {quest.eligibleActivityIds?.map((id) => (
-                                        <Link key={id} to={`/activities/${id}`}>
-                                            Hoạt động #{id}
-                                        </Link>
+                                    {quest.eligibleActivityIds?.map((id, index) => (
+                                        <QuestActivityLink key={id} api={api} id={id} index={index} sessionKey={sessionKey} />
                                     ))}
                                 </div>
-                                <button
+                                {actionable ? <button
                                     className="v2-button primary"
-                                    disabled={!!busy || !actionable}
+                                    disabled={!!busy}
                                     onClick={() => act(quest, participation)}
                                 >
                                     {busy === quest.id
                                         ? 'Đang xử lý…'
-                                        : participation
-                                          ? state === 'READY_TO_COMPLETE'
-                                              ? 'Xác nhận hoàn thành'
-                                              : states[state] || 'Đang tham gia'
-                                          : 'Tham gia nhiệm vụ'}
-                                </button>
+                                        : participation ? 'Xác nhận hoàn thành' : 'Tham gia nhiệm vụ'}
+                                </button> : null}
                             </article>
                         );
                     })}
