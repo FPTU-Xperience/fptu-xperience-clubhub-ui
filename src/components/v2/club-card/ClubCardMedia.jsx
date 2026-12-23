@@ -31,6 +31,7 @@ export default function ClubCardMedia({ club: input, showLogo = true }) {
     const club = useEntityMedia('club', input);
     const [failedCover, setFailedCover] = useState(null);
     const identity = club.id ?? club.clubId ?? club.name;
+    const code = club.code || club.clubCode;
     return (
         <div className="v2-club-card-media">
             <div className="v2-club-card-cover">
@@ -47,6 +48,12 @@ export default function ClubCardMedia({ club: input, showLogo = true }) {
                         design={defaultGraphicBanner('club', identity)}
                         label={`Banner ${club.name}`}
                     />
+                )}
+                {club.name && (
+                    <span className="v2-club-card-cover-label" aria-hidden="true">
+                        {code && <span className="v2-club-card-cover-code">{code}</span>}
+                        <strong>{club.name}</strong>
+                    </span>
                 )}
             </div>
             {showLogo && <ClubCardLogo club={club} />}

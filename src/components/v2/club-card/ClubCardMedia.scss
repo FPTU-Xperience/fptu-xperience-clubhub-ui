@@ -34,6 +34,30 @@
     position: absolute;
     inset: 0;
 }
+.v2-club-card-cover-label {
+    position: absolute;
+    inset: 0 0 auto;
+    display: grid;
+    gap: 4px;
+    padding: 10px 14px 26px;
+    color: #fff;
+    background: linear-gradient(180deg, #101b2a 0%, #101b2ae8 44%, transparent 100%);
+    pointer-events: none;
+}
+.v2-club-card-cover-label strong {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.95rem;
+    line-height: 1.2;
+}
+.v2-club-card-cover-code {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
 .v2-club-card-logo {
     position: absolute;
     left: 18px;
