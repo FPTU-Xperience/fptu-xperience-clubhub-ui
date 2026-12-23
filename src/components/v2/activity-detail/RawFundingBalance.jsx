@@ -62,6 +62,12 @@ export default function RawFundingBalance({ api, clubId, semesterId }) {
                     <button type="button" className="v2-button" onClick={() => setRevision((value) => value + 1)}>Thử lại</button>
                 </div>
             ) : !data ? <p className="v2-workspace-data-note" role="status">Đang tải quỹ điểm…</p> : (
+                data.poolScope === 'CAMPUS_SHARED' ? (
+                    <p className="v2-workspace-data-note">
+                        Quỹ tổng campus còn {points.format(data.available)} điểm thô. CTSV duyệt dự toán theo từng hoạt động
+                        và quyết toán sau khi báo cáo được duyệt.
+                    </p>
+                ) :
                 <>
                     <XpBreakdown label="Dung lượng quỹ XP"
                         indicators={[

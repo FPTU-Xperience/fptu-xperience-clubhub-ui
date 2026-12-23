@@ -32,7 +32,7 @@ export default function FundingPlanFields({ api, draft, change, setDraft, estima
                 .then(data => {
                     if (data?.unit !== 'RAW_POINTS' || !Number.isFinite(data.available))
                         throw new Error('Không nhận được số dư quỹ hợp lệ.');
-                    if (active) setBalance({ available: data.available });
+                    if (active) setBalance({ available: data.available, shared: data.poolScope === 'CAMPUS_SHARED' });
                 })
                 .catch(error => { if (active) setBalance({ error }); });
         }
@@ -63,7 +63,7 @@ export default function FundingPlanFields({ api, draft, change, setDraft, estima
         </select></label>}
         {draft.automaticFunding ? <dl>
             <div><dt>Quỹ đề xuất</dt><dd>{draft.rawBudget !== '' && Number.isFinite(estimate.rawXp) ? `${formatXp(draft.rawBudget)} điểm thô` : 'Chưa xác định'}</dd></div>
-            <div><dt>Quỹ khả dụng</dt><dd>{Number.isFinite(balance.available) ? `${formatXp(balance.available)} điểm thô` : 'Chưa tải được'}</dd></div>
+            <div><dt>{balance.shared ? 'Quỹ tổng campus khả dụng' : 'Quỹ khả dụng'}</dt><dd>{Number.isFinite(balance.available) ? `${formatXp(balance.available)} điểm thô` : 'Chưa tải được'}</dd></div>
             {Number.isFinite(balance.available) && draft.rawBudget !== '' && <div><dt>Còn lại nếu được duyệt</dt><dd>{formatXp(balance.available - draft.rawBudget)} điểm thô</dd></div>}
         </dl> : <label>Dự toán điểm thô <input name="rawBudget" type="number" min="0.0001" step="0.0001" max="1000000000" value={draft.rawBudget ?? ''} onChange={e => change('rawBudget', e.target.value)} /></label>}
         {balance.error && <p role="status">Chưa kiểm tra được số dư quỹ. <button type="button" onClick={() => setRetry(x => x + 1)}>Thử lại</button></p>}
