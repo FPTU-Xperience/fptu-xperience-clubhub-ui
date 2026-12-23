@@ -353,6 +353,7 @@
     justify-items: start;
 }
 .v2-my-formation-applications article {
+    position: relative;
     width: 100%;
     padding: 12px 0;
     border-bottom: 1px solid var(--v2-line);
@@ -379,6 +380,7 @@
     color: #92400e;
 }
 .v2-my-application {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -387,6 +389,32 @@
 }
 .v2-my-application > div:nth-child(2) {
     flex: 1;
+}
+.v2-my-application-link {
+    color: inherit;
+    text-decoration: none;
+
+    &::after {
+        position: absolute;
+        inset: 0;
+        border-radius: 6px;
+        content: '';
+    }
+    &:hover {
+        color: #c2410c;
+        text-decoration: underline;
+    }
+    &:focus-visible {
+        outline: none;
+    }
+    &:focus-visible::after {
+        outline: 2px solid #ea580c;
+        outline-offset: -2px;
+    }
+}
+.v2-my-application-withdraw,
+.v2-my-formation-applications article .v2-button {
+    position: relative;
 }
 .v2-my-club-actions {
     display: flex;

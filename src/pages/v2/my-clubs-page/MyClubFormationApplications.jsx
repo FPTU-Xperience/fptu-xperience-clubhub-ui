@@ -52,7 +52,13 @@ export default function MyClubFormationApplications({ api, userId, revision, onS
             ) : (
                 visibleRows.map((row) => (
                     <article key={row.id}>
-                        <h3>{row.name}</h3>
+                        <h3>
+                            {row.status === 'Approved' && row.code ? (
+                                <Link className="v2-my-application-link" to={`/my-clubs/${encodeURIComponent(row.code)}`}>
+                                    {row.name}
+                                </Link>
+                            ) : row.name}
+                        </h3>
                         <p>
                             {labels[row.status]} · {row.campusCode} · Mã đơn #{row.id}
                         </p>
@@ -66,9 +72,11 @@ export default function MyClubFormationApplications({ api, userId, revision, onS
                         {row.status === 'Approved' && (
                             <>
                                 <p>Chủ nhiệm: {row.approvedManagerName || 'Xem trong CLB'}</p>
-                                <Link className="v2-button" to={`/my-clubs/${encodeURIComponent(row.code)}`}>
-                                    Vào Club Workspace
-                                </Link>
+                                {row.code && (
+                                    <Link className="v2-button" to={`/my-clubs/${encodeURIComponent(row.code)}`}>
+                                        Vào Club Workspace
+                                    </Link>
+                                )}
                             </>
                         )}
                     </article>
