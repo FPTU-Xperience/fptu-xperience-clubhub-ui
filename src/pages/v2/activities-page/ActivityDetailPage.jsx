@@ -124,6 +124,7 @@ export function PublicActivityProfile({
     return (
         <ActivityProfileLayout
             activity={activity}
+            enlargeCover
             contest={contest.data}
             identityRef={interaction.ref}
             tabs={showRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs}
@@ -176,7 +177,7 @@ export function PublicActivityProfile({
                     {['documents', 'media'].includes(tab) && (
                         <section className="v2-activity-profile-panel" aria-labelledby="activity-resources-title">
                             <h2 id="activity-resources-title">{tab === 'documents' ? 'Tài liệu hoạt động' : 'Thư viện media'}</h2>
-                            <ActivityResources resources={resources} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'}
+                            <ActivityResources resources={resources} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'} enlargeImages
                                 editorial={editorial} description={activity.description} />
                             {activity.resourceAvailability !== 'AVAILABLE' && (
                                 <p role="status">Chưa tải được nguồn tài nguyên hoặc bạn chưa có quyền xem.</p>

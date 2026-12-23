@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FileText, Film, Image, Link2, Paperclip, Upload } from 'lucide-react';
 import V2Modal from './modal/V2Modal';
+import DetailImage from './DetailImage';
 import { droppedEditorialCaret, editorialDrop, editorAttachmentBlocks, insertEditorialBlocks } from './editorial-drop';
 import { documentLink, editorialDocumentLinks, editorialPath, editorialTokens } from './editorial-content-data';
 import { createEditorNode, editorNodes, readRichText, richLinks, richTextPlain, writeRichText } from './editorial-rich-text';
@@ -36,7 +37,7 @@ export function useEditorialContent(api, scope, id, sessionKey) {
         refresh: () => setRevision((current) => current + 1) };
 }
 
-export function AttachmentPreview({ api, file, imageAlt = file.name }) {
+export function AttachmentPreview({ api, file, imageAlt = file.name, enlarge = false }) {
     const [localUrl, setLocalUrl] = useState(null);
     useEffect(() => {
         if (file.publicUrl || (!api && !file.file)) return undefined;
@@ -54,10 +55,12 @@ export function AttachmentPreview({ api, file, imageAlt = file.name }) {
     if (!previewUrl) return null;
     return file.mimeType.startsWith('video/')
         ? <video className="editorial-image" src={previewUrl} aria-label={file.name} controls preload="metadata" />
-        : <img className="editorial-image" src={previewUrl} alt={imageAlt} />;
+        : enlarge
+            ? <DetailImage className="editorial-image" src={previewUrl} alt={imageAlt} />
+            : <img className="editorial-image" src={previewUrl} alt={imageAlt} />;
 }
 
-function Attachment({ api, file, preview = false, blockImages = false, insideLink = false, hideImageName = false, label = file.name }) {
+function Attachment({ api, file, preview = false, blockImages = false, insideLink = false, hideImageName = false, enlargeImages = false, label = file.name }) {
     const [error, setError] = useState('');
     const showPreview = preview && file.kind === 'MEDIA';
     const imageOnly = hideImageName && showPreview && file.mimeType.startsWith('image/');
@@ -75,13 +78,12 @@ function Attachment({ api, file, preview = false, blockImages = false, insideLin
         } catch (issue) { setError(issue.message || 'Không thể tải tệp.'); }
     };
     if (blockImages && preview && file.kind === 'MEDIA' && file.mimeType.startsWith('image/')) {
-        const image = <AttachmentPreview api={api} file={file} imageAlt="Ảnh giới thiệu CLB" />;
         return <span className="editorial-body-image-block">
-            {insideLink ? image : file.url?.startsWith('https:')
-                ? <a href={file.url} target="_blank" rel="noopener noreferrer" aria-label="Mở ảnh giới thiệu CLB">{image}</a>
-                : <button type="button" onClick={download} aria-label="Tải ảnh giới thiệu CLB">{image}</button>}
-            {error && <span role="alert">{error}</span>}
+            <AttachmentPreview api={api} file={file} imageAlt={file.name || 'Ảnh giới thiệu CLB'} enlarge={!insideLink} />
         </span>;
+    }
+    if (imageOnly && enlargeImages && !insideLink) {
+        return <AttachmentPreview api={api} file={file} enlarge />;
     }
     if (insideLink) return <span className="editorial-attachment">{thumbnail}{!imageOnly && label}</span>;
     return <span className="editorial-attachment">
@@ -165,11 +167,11 @@ export function editorialGalleryItems(editorial, description) {
     return [...new Map([...editorial.gallery, ...(nodes ? richLinks(nodes) : [])].map((item) => [item.id, item])).values()];
 }
 
-export function EditorialGallery({ api, files, kind }) {
+export function EditorialGallery({ api, files, kind, enlargeImages = false }) {
     if (!files.length) return null;
     const media = kind === 'MEDIA';
     return <ul className="editorial-gallery">{files.map((file) => <li key={file.id}>
-        <Attachment api={api} file={file} preview={media} hideImageName={media}
+        <Attachment api={api} file={file} preview={media} hideImageName={media} enlargeImages={enlargeImages}
             label={media && file.mimeType.startsWith('video/') ? (file.publicUrl ? 'Mở video' : 'Tải video') : file.name} />
     </li>)}</ul>;
 }

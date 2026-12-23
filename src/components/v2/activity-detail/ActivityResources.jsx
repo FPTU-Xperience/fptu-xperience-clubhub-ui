@@ -6,7 +6,7 @@ import V2Modal from '../common/modal/V2Modal';
 import { resourceSize, youtubeEmbedUrl } from './activity-resources-data';
 import './ActivityResources.scss';
 
-export default function ActivityResources({ resources, kind, api = defaultApi, editorial, description }) {
+export default function ActivityResources({ resources, kind, api = defaultApi, editorial, description, enlargeImages = false }) {
     const [selected, setSelected] = useState(null);
     const [fileUrl, setFileUrl] = useState('');
     const [error, setError] = useState('');
@@ -32,10 +32,11 @@ export default function ActivityResources({ resources, kind, api = defaultApi, e
     );
     const attachments = editorial ? editorialGalleryItems(editorial, description).filter((file) => file.kind === kind) : [];
     const embedded = selected && youtubeEmbedUrl(selected.url);
+    const largeImage = enlargeImages && selected?.mimeType.startsWith('image/');
     return (
         <>
             {error && <p role="alert">{error}</p>}
-            <EditorialGallery api={editorial?.api} files={attachments} kind={kind} />
+            <EditorialGallery api={editorial?.api} files={attachments} kind={kind} enlargeImages={enlargeImages} />
             {rows.length ? (
                 <div className={`v2-activity-resource-grid${kind === 'DOCUMENT' ? ' is-documents' : ''}`}>
                     {rows.map((resource) => {
@@ -135,11 +136,11 @@ export default function ActivityResources({ resources, kind, api = defaultApi, e
                 </div>
             )}
             {selected && (
-                <V2Modal title={selected.title} onClose={() => setSelected(null)} wide>
+                <V2Modal title={selected.title} onClose={() => setSelected(null)} wide className={largeImage ? 'v2-detail-image-modal' : ''}>
                     {selected.url.startsWith('/api/') && !fileUrl ? <p>{error || 'Đang tải nội dung…'}</p> : selected.mimeType.startsWith('image/') ? (
                         <img
-                            className="v2-activity-resource-preview"
-                            src={fileUrl || selected.previewUrl || selected.url}
+                            className={largeImage ? 'v2-detail-image-full' : 'v2-activity-resource-preview'}
+                            src={fileUrl || (largeImage ? selected.url : selected.previewUrl || selected.url)}
                             alt={selected.title}
                         />
                     ) : selected.mimeType.startsWith('video/') ? (

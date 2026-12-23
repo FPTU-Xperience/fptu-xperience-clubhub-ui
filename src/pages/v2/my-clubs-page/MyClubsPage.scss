@@ -10,6 +10,67 @@
     gap: 25px;
     margin-bottom: 30px;
 }
+.v2-my-clubs-pagination,
+.v2-my-clubs-page-arrows,
+.v2-my-clubs-page-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.v2-my-clubs-pagination {
+    gap: 10px;
+    margin-bottom: 30px;
+}
+.v2-my-clubs-page-arrows {
+    flex: none;
+    gap: 4px;
+}
+.v2-my-clubs-page-dots {
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.v2-my-clubs-pagination button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    cursor: pointer;
+}
+.v2-my-clubs-pagination button:focus-visible {
+    outline: 2px solid #c2410c;
+    outline-offset: 2px;
+}
+.v2-my-clubs-page-arrows button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--v2-line);
+    border-radius: 8px;
+    background: #fff;
+    color: #c2410c;
+}
+.v2-my-clubs-page-arrows button:disabled {
+    cursor: default;
+    color: #9ca3af;
+}
+.v2-my-clubs-page-dots button {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+}
+.v2-my-clubs-page-dots button::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #9ca3af;
+    content: '';
+}
+.v2-my-clubs-page-dots button[aria-current='page']::before {
+    width: 10px;
+    height: 10px;
+    background: #ea580c;
+}
 .v2-my-club-card,
 .v2-my-applications {
     overflow: hidden;

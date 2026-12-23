@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { DiscoveryTagSection } from '../DiscoveryTagFields';
 import DetailTabBar from '../common/DetailTabBar';
+import DetailImage from '../common/DetailImage';
 import { EditorialBody } from '../common/EditorialContent';
 import { ActivityMilestones } from './ActivityContest';
 import './ActivityProfileLayout.scss';
@@ -45,6 +46,7 @@ export default function ActivityProfileLayout({
     beforeTabs,
     children,
     preview = false,
+    enlargeCover = false,
     identityRef,
 }) {
     const activity = useEntityMedia('activity', input, { preview });
@@ -55,7 +57,9 @@ export default function ActivityProfileLayout({
         <div className="v2-activity-profile">
             <div className="v2-activity-profile-cover">
                 {activity.coverImageUrl ? (
-                    <img src={activity.coverImageUrl} alt={`Ảnh bìa ${activity.title}`} />
+                    enlargeCover
+                        ? <DetailImage src={activity.coverImageUrl} alt={`Ảnh bìa ${activity.title}`} />
+                        : <img src={activity.coverImageUrl} alt={`Ảnh bìa ${activity.title}`} />
                 ) : (
                     <GraphicBanner
                         size={ACTIVITY_BANNER_SIZE}

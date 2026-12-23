@@ -9,6 +9,8 @@ const dateLabel = (value) =>
 export default function MyClubCard({ club: input, pinned = false, onTogglePin }) {
     const club = useEntityMedia('club', input);
     const manager = club.role === 'MANAGER';
+    const vicePresident = club.displayRole === 'VICE_PRESIDENT';
+    const roleLabel = manager ? 'Chủ nhiệm' : vicePresident ? 'Phó chủ nhiệm' : 'Thành viên';
     return (
         <article className="v2-my-club-card">
             <ClubCardMedia club={club} showLogo={false} />
@@ -16,8 +18,8 @@ export default function MyClubCard({ club: input, pinned = false, onTogglePin })
                 <header className="v2-my-club-identity">
                     <ClubCardLogo club={club} />
                     <div className="v2-my-club-identity-copy">
-                        <span className={`v2-my-club-role ${manager ? 'is-manager' : ''}`}>
-                            {manager ? 'Chủ nhiệm' : 'Thành viên'}
+                        <span className={`v2-my-club-role ${manager || vicePresident ? 'is-manager' : ''}`}>
+                            {roleLabel}
                         </span>
                         <h2>{club.name}</h2>
                         <p>

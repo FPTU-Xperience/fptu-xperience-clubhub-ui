@@ -1,0 +1,35 @@
+.v2-detail-image-trigger {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: zoom-in;
+}
+.v2-detail-image-trigger:focus-visible {
+    outline: 2px solid #ea580c;
+    outline-offset: -3px;
+}
+.v2-modal.v2-detail-image-modal {
+    width: min(1120px, 100%);
+    max-height: calc(100dvh - 48px);
+}
+.v2-detail-image-modal .v2-modal-header {
+    min-height: 56px;
+    padding: 8px 16px;
+}
+.v2-detail-image-modal .v2-modal-header h2 {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+.v2-detail-image-modal .v2-modal-content {
+    padding: 12px;
+    background: #111827;
+    scrollbar-gutter: auto;
+}
+.v2-detail-image-full {
+    display: block;
+    width: 100%;
+    max-height: calc(100dvh - 154px);
+    object-fit: contain;
+}

@@ -6,9 +6,11 @@
     border-radius: 18px;
     background: #174650;
 
-    > img {
+    > .v2-detail-image-trigger {
         position: absolute;
         inset: 0;
+    }
+    .v2-detail-image-trigger > img {
         display: block;
         width: 100%;
         height: 100%;
@@ -43,7 +45,8 @@
     color: var(--club, #f97316);
     box-shadow: 0 6px 18px #19355310;
 
-    > img {
+    > .v2-detail-image-trigger,
+    .v2-detail-image-trigger > img {
         width: 100%;
         height: 100%;
         object-fit: contain;

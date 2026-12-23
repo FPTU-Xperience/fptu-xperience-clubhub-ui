@@ -1,5 +1,5 @@
 import { isPendingClubInvitation } from './club-invitations.js';
-import { clubCapability } from './club-capabilities.js';
+import { clubCapability, clubLeadership } from './club-capabilities.js';
 
 const rows = (value) => (Array.isArray(value) ? value : value?.items || []);
 
@@ -18,7 +18,8 @@ export function selectionFromClubAccess(accessResponse, clubsResponse) {
                 role: access.isManager ? 'MANAGER' : 'MEMBER',
                 displayRole: access.isManager
                     ? 'CLUB_OWNER'
-                    : ['VICE_PRESIDENT', 'CLUB_VICE_PRESIDENT'].includes(access.displayRole)
+                    : (access.isVicePresident && clubLeadership(access)) ||
+                        ['VICE_PRESIDENT', 'CLUB_VICE_PRESIDENT'].includes(access.displayRole)
                       ? 'VICE_PRESIDENT'
                       : access.isTreasurer
                         ? 'TREASURER'

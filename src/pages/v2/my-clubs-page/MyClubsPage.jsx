@@ -1,4 +1,4 @@
-import { ArrowUpRight, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import MediaEditorTabs from '../../../components/media/MediaEditorTabs';
@@ -24,6 +24,43 @@ const applicationTabs = [
     ['applications', 'Đơn gia nhập CLB'],
     ['formation', 'Đơn thành lập CLB'],
 ];
+const clubsPerPage = 4;
+
+function MyClubPagination({ page, pageCount, onChange }) {
+    const firstPage = page === 1;
+    const lastPage = page === pageCount;
+    return (
+        <nav className="v2-my-clubs-pagination" aria-label="Phân trang câu lạc bộ của tôi">
+            <div className="v2-my-clubs-page-arrows">
+                <button type="button" aria-label="Trang đầu" title="Trang đầu" disabled={firstPage} onClick={() => onChange(1)}>
+                    <ChevronsLeft size={18} aria-hidden="true" />
+                </button>
+                <button type="button" aria-label="Trang trước" title="Trang trước" disabled={firstPage} onClick={() => onChange(page - 1)}>
+                    <ChevronLeft size={18} aria-hidden="true" />
+                </button>
+            </div>
+            <div className="v2-my-clubs-page-dots">
+                {Array.from({ length: pageCount }, (_, index) => index + 1).map((target) => (
+                    <button
+                        key={target}
+                        type="button"
+                        aria-label={`Trang ${target} / ${pageCount}`}
+                        aria-current={target === page ? 'page' : undefined}
+                        onClick={() => onChange(target)}
+                    />
+                ))}
+            </div>
+            <div className="v2-my-clubs-page-arrows">
+                <button type="button" aria-label="Trang sau" title="Trang sau" disabled={lastPage} onClick={() => onChange(page + 1)}>
+                    <ChevronRight size={18} aria-hidden="true" />
+                </button>
+                <button type="button" aria-label="Trang cuối" title="Trang cuối" disabled={lastPage} onClick={() => onChange(pageCount)}>
+                    <ChevronsRight size={18} aria-hidden="true" />
+                </button>
+            </div>
+        </nav>
+    );
+}
 
 export default function MyClubsPage({ api, sessionKey }) {
     const { user, hasPermission, refreshClubAccess } = useAuth();
@@ -45,12 +82,23 @@ export default function MyClubsPage({ api, sessionKey }) {
     const [settledFormationRevision, setSettledFormationRevision] = useState(0);
     const [animateRefreshHover, setAnimateRefreshHover] = useState(false);
     const [revising, setRevising] = useState(null);
+    const [clubPage, setClubPage] = useState(1);
     useEffect(() => {
         setRegistrationOpen(false);
         setRegistrationNotice('');
         setRevising(null);
+        setClubPage(1);
     }, [sessionKey]);
     const { selection, pinnedClubs, togglePin } = usePinnedClubs();
+    const clubPageCount = Math.ceil(selection.data.length / clubsPerPage);
+    const currentClubPage = Math.min(clubPage, Math.max(1, clubPageCount));
+    const clubPageStart = (currentClubPage - 1) * clubsPerPage;
+    const visibleClubs = selection.data.slice(clubPageStart, clubPageStart + clubsPerPage);
+    useEffect(() => {
+        if (selection.status === 'populated' || selection.status === 'empty') {
+            setClubPage((page) => Math.min(page, Math.max(1, clubPageCount)));
+        }
+    }, [clubPageCount, selection.status]);
     const applications = useMyMembershipApplications(api, sessionKey);
     const applicationsLoaded = applications.status === 'populated' || applications.status === 'empty';
     const refreshingApplications =
@@ -208,17 +256,22 @@ export default function MyClubsPage({ api, sessionKey }) {
                     selection.status === 'empty' ? 'Khám phá một CLB phù hợp và bắt đầu hành trình mới.' : undefined
                 }
             >
-                {selection.data.length ? (
-                    <div className="v2-my-clubs-grid">
-                        {selection.data.map((club) => (
-                            <MyClubCard
-                                key={club.clubId}
-                                club={club}
-                                pinned={pinnedClubs.some((pinned) => pinned.clubId === club.clubId)}
-                                onTogglePin={() => togglePin(club.clubId)}
-                            />
-                        ))}
-                    </div>
+                {visibleClubs.length ? (
+                    <>
+                        <div className="v2-my-clubs-grid">
+                            {visibleClubs.map((club) => (
+                                <MyClubCard
+                                    key={club.clubId}
+                                    club={club}
+                                    pinned={pinnedClubs.some((pinned) => pinned.clubId === club.clubId)}
+                                    onTogglePin={() => togglePin(club.clubId)}
+                                />
+                            ))}
+                        </div>
+                        {clubPageCount > 1 && (
+                            <MyClubPagination page={currentClubPage} pageCount={clubPageCount} onChange={setClubPage} />
+                        )}
+                    </>
                 ) : null}
             </PageState>
             <section id="my-clubs-applications" className="v2-my-applications" aria-labelledby="my-clubs-applications-title">

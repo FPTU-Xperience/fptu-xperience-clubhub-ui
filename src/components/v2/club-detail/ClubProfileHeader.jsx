@@ -6,6 +6,7 @@ import { MapPin, Users } from 'lucide-react';
 import { campusLabel } from '../../../pages/v2/profile-options';
 import { Pill } from '../DiscoveryLayout';
 import { RecruitmentStatus } from './ClubPublicContent';
+import DetailImage from '../common/DetailImage';
 import './ClubProfileHeader.scss';
 
 export default function ClubProfileHeader({ club: input, children }) {
@@ -16,7 +17,7 @@ export default function ClubProfileHeader({ club: input, children }) {
         <>
             <div className="v2-club-profile-cover">
                 {club.coverImageUrl && failedCover !== club.coverImageUrl ? (
-                    <img
+                    <DetailImage
                         src={club.coverImageUrl}
                         alt={`Ảnh bìa ${club.name}`}
                         onError={() => setFailedCover(club.coverImageUrl)}
@@ -30,11 +31,11 @@ export default function ClubProfileHeader({ club: input, children }) {
                 )}
             </div>
             <header className="v2-club-profile-identity">
-                <div className="v2-club-profile-mark" style={{ '--club': club.color }} aria-hidden="true">
+                <div className="v2-club-profile-mark" style={{ '--club': club.color }}>
                     {club.logoUrl && failedLogo !== club.logoUrl ? (
-                        <img src={club.logoUrl} alt="" onError={() => setFailedLogo(club.logoUrl)} />
+                        <DetailImage src={club.logoUrl} alt={`Logo ${club.name}`} onError={() => setFailedLogo(club.logoUrl)} />
                     ) : (
-                        <strong>{club.mark || club.name?.slice(0, 3).toUpperCase() || 'CLB'}</strong>
+                        <strong aria-hidden="true">{club.mark || club.name?.slice(0, 3).toUpperCase() || 'CLB'}</strong>
                     )}
                 </div>
                 <div className="v2-club-profile-name">

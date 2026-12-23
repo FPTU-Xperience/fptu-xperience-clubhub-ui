@@ -25,6 +25,19 @@ test('treasurer display role preserves member workspace access', () => {
     assert.equal(club.role, 'MEMBER');
 });
 
+test('selection distinguishes an active vice president from an expired appointment', () => {
+    const access = { isApprovedMember: true, isVicePresident: true };
+    const result = selectionFromClubAccess([
+        { ...access, clubId: 1, accessValidUntilUtc: new Date(Date.now() + 60_000).toISOString() },
+        { ...access, clubId: 2, accessValidUntilUtc: new Date(Date.now() - 60_000).toISOString() },
+    ], []);
+
+    assert.deepEqual(result.map(({ role, displayRole }) => [role, displayRole]), [
+        ['MEMBER', 'VICE_PRESIDENT'],
+        ['MEMBER', 'MEMBER'],
+    ]);
+});
+
 test('membership reads do not advertise unsupported self withdrawal', () => {
     const result = applicationsFromMemberships([
         { id: 7, clubId: 1, clubName: 'One', status: 'Pending', reason: 'Interested' },
