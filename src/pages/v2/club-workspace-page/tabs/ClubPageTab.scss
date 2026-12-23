@@ -54,9 +54,12 @@
         background: linear-gradient(120deg, #fff4e8, #fbd9ba);
         color: #b57240;
     }
-    .club-page-preview-cover > img {
+    .club-page-preview-cover > .v2-detail-image-trigger {
         position: absolute;
         inset: 0;
+    }
+    .club-page-preview-cover .v2-detail-image-trigger > img {
+        display: block;
         width: 100%;
         height: 100%;
         object-fit: cover;
@@ -107,6 +110,7 @@
         font-weight: 700;
         box-shadow: 0 3px 14px #10203a14;
     }
+    .club-page-preview-logo .v2-detail-image-trigger,
     .club-page-preview-logo img {
         width: 100%;
         height: 100%;

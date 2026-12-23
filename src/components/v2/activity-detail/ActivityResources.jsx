@@ -1,13 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import defaultApi from '../../../services/api';
 import { ExternalLink, FileText, Film, Image, Link2 } from 'lucide-react';
-import { EditorialGallery, editorialGalleryItems } from '../common/EditorialContent';
+import { AttachmentPreview, EditorialGallery, editorialGalleryItems } from '../common/EditorialContent';
+import { useDetailMediaGallery } from '../common/DetailMediaGallery';
+import ImageViewer from '../common/ImageViewer';
 import V2Modal from '../common/modal/V2Modal';
 import { resourceSize, youtubeEmbedUrl } from './activity-resources-data';
 import './ActivityResources.scss';
 
-export default function ActivityResources({ resources, kind, api = defaultApi, editorial, description, enlargeImages = false }) {
+export function activityGalleryImages(resources = [], editorial, description) {
+    const attachments = editorial ? editorialGalleryItems(editorial, description) : [];
+    return [
+        ...attachments.filter((file) => file.kind === 'MEDIA' && file.mimeType.startsWith('image/'))
+            .map((file) => ({ id: `editorial-${file.id}`, title: file.name, src: file.publicUrl || file.url })),
+        ...resources.filter((resource) => resource.kind === 'MEDIA' && resource.mimeType.startsWith('image/'))
+            .map((resource) => ({ id: `resource-${resource.id}`, title: resource.title, src: resource.url })),
+    ];
+}
+
+export default function ActivityResources({ resources, kind, api = defaultApi, editorial, description }) {
     const [selected, setSelected] = useState(null);
+    const [selectedImage, setSelectedImage] = useState(null);
     const [fileUrl, setFileUrl] = useState('');
     const [error, setError] = useState('');
     useEffect(() => {
@@ -27,20 +40,39 @@ export default function ActivityResources({ resources, kind, api = defaultApi, e
             link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (issue) { setError(issue.message); }
     };
-    const rows = resources.filter((resource) =>
+    const sharedGallery = useDetailMediaGallery();
+    const visibleResources = resources.filter((resource) =>
         kind === 'MEDIA' ? ['MEDIA', 'EMBED'].includes(resource.kind) : resource.kind === 'DOCUMENT',
     );
     const attachments = editorial ? editorialGalleryItems(editorial, description).filter((file) => file.kind === kind) : [];
     const embedded = selected && youtubeEmbedUrl(selected.url);
-    const largeImage = enlargeImages && selected?.mimeType.startsWith('image/');
+    const gallery = kind === 'MEDIA' ? sharedGallery?.images ?? activityGalleryImages(resources, editorial, description) : [];
+    const cover = gallery.find((image) => image.id === 'cover');
+    const editorialImages = gallery.filter((image) => image.id.startsWith('editorial-'));
+    const renderImage = (image, src = image.src) => (
+        <button key={image.id} type="button" className="v2-activity-resource-image"
+            onClick={() => setSelectedImage(image.id)} aria-label={`Xem ${image.title}`} aria-haspopup="dialog">
+            {src.startsWith('/api/') ? (
+                <AttachmentPreview api={api} file={{ url: src, mimeType: 'image/*' }} imageAlt={image.title} />
+            ) : (
+                <img src={src} alt={image.title} loading="lazy" />
+            )}
+        </button>
+    );
+    const loadImage = useCallback((url) => api.activityResourceBlob(url), [api]);
+    const galleryIndex = gallery.findIndex((image) => image.id === selectedImage);
     return (
         <>
             {error && <p role="alert">{error}</p>}
-            <EditorialGallery api={editorial?.api} files={attachments} kind={kind} enlargeImages={enlargeImages} />
-            {rows.length ? (
+            <EditorialGallery api={editorial?.api} files={attachments.filter((file) => kind !== 'MEDIA' || !file.mimeType.startsWith('image/'))} kind={kind} />
+            {cover || editorialImages.length || visibleResources.length ? (
                 <div className={`v2-activity-resource-grid${kind === 'DOCUMENT' ? ' is-documents' : ''}`}>
-                    {rows.map((resource) => {
-                        const image = resource.mimeType.startsWith('image/');
+                    {cover && renderImage(cover)}
+                    {editorialImages.map((image) => renderImage(image))}
+                    {visibleResources.map((resource) => {
+                        if (resource.kind === 'MEDIA' && resource.mimeType.startsWith('image/')) {
+                            return renderImage({ id: `resource-${resource.id}`, title: resource.title, src: resource.url }, resource.previewUrl);
+                        }
                         const video = resource.mimeType.startsWith('video/');
                         const Icon =
                             resource.kind === 'DOCUMENT'
@@ -52,24 +84,9 @@ export default function ActivityResources({ resources, kind, api = defaultApi, e
                                     : Image;
                         return (
                             <article key={resource.id} className="v2-activity-resource-card">
-                                {image && !resource.url.startsWith('/api/') ? (
-                                    <button
-                                        type="button"
-                                        className="v2-activity-resource-image"
-                                        onClick={() => setSelected(resource)}
-                                        aria-label={`Xem ${resource.title}`}
-                                    >
-                                        <img
-                                            src={resource.previewUrl || resource.url}
-                                            alt={resource.title}
-                                            loading="lazy"
-                                        />
-                                    </button>
-                                ) : (
-                                    <div className="v2-activity-resource-icon">
-                                        <Icon size={26} />
-                                    </div>
-                                )}
+                                <div className="v2-activity-resource-icon">
+                                    <Icon size={26} />
+                                </div>
                                 <div className="v2-activity-resource-copy">
                                     {resource.kind !== 'MEDIA' && <h3>{resource.title}</h3>}
                                     <p>
@@ -83,9 +100,7 @@ export default function ActivityResources({ resources, kind, api = defaultApi, e
                                                         : resource.mimeType.includes('sheet') ||
                                                             resource.mimeType.includes('excel')
                                                           ? 'Excel'
-                                                          : image
-                                                            ? 'Ảnh'
-                                                            : video
+                                                          : video
                                                               ? 'Video'
                                                               : resource.kind === 'DOCUMENT'
                                                                 ? 'Tài liệu'
@@ -106,7 +121,7 @@ export default function ActivityResources({ resources, kind, api = defaultApi, e
                                         >
                                             Mở tài liệu <ExternalLink size={14} />
                                         </a>
-                                    ) : image || video || youtubeEmbedUrl(resource.url) ? (
+                                    ) : video || youtubeEmbedUrl(resource.url) ? (
                                         <button
                                             type="button"
                                             className="v2-resource-preview-link"
@@ -135,15 +150,13 @@ export default function ActivityResources({ resources, kind, api = defaultApi, e
                     </p>
                 </div>
             )}
+            {galleryIndex >= 0 && (
+                <ImageViewer images={gallery} index={galleryIndex} loadImage={loadImage}
+                    onChange={(index) => setSelectedImage(gallery[index].id)} onClose={() => setSelectedImage(null)} />
+            )}
             {selected && (
-                <V2Modal title={selected.title} onClose={() => setSelected(null)} wide className={largeImage ? 'v2-detail-image-modal' : ''}>
-                    {selected.url.startsWith('/api/') && !fileUrl ? <p>{error || 'Đang tải nội dung…'}</p> : selected.mimeType.startsWith('image/') ? (
-                        <img
-                            className={largeImage ? 'v2-detail-image-full' : 'v2-activity-resource-preview'}
-                            src={fileUrl || (largeImage ? selected.url : selected.previewUrl || selected.url)}
-                            alt={selected.title}
-                        />
-                    ) : selected.mimeType.startsWith('video/') ? (
+                <V2Modal title={selected.title} onClose={() => setSelected(null)} wide>
+                    {selected.url.startsWith('/api/') && !fileUrl ? <p>{error || 'Đang tải nội dung…'}</p> : selected.mimeType.startsWith('video/') ? (
                         <video
                             className="v2-activity-resource-preview"
                             src={fileUrl || selected.previewUrl || selected.url}

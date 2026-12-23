@@ -13,13 +13,15 @@ export default function ClubProfileHeader({ club: input, children }) {
     const club = useEntityMedia('club', input);
     const [failedCover, setFailedCover] = useState(null);
     const [failedLogo, setFailedLogo] = useState(null);
+    const coverTitle = `Ảnh bìa ${club.name}`;
+    const logoTitle = `Logo ${club.name}`;
     return (
         <>
             <div className="v2-club-profile-cover">
                 {club.coverImageUrl && failedCover !== club.coverImageUrl ? (
                     <DetailImage
                         src={club.coverImageUrl}
-                        alt={`Ảnh bìa ${club.name}`}
+                        alt={coverTitle}
                         onError={() => setFailedCover(club.coverImageUrl)}
                     />
                 ) : (
@@ -33,7 +35,7 @@ export default function ClubProfileHeader({ club: input, children }) {
             <header className="v2-club-profile-identity">
                 <div className="v2-club-profile-mark" style={{ '--club': club.color }}>
                     {club.logoUrl && failedLogo !== club.logoUrl ? (
-                        <DetailImage src={club.logoUrl} alt={`Logo ${club.name}`} onError={() => setFailedLogo(club.logoUrl)} />
+                        <DetailImage src={club.logoUrl} alt={logoTitle} onError={() => setFailedLogo(club.logoUrl)} />
                     ) : (
                         <strong aria-hidden="true">{club.mark || club.name?.slice(0, 3).toUpperCase() || 'CLB'}</strong>
                     )}

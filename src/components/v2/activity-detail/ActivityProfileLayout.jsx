@@ -1,4 +1,5 @@
 import GraphicBanner from '../../media/GraphicBanner';
+import { useCallback } from 'react';
 import { defaultGraphicBanner, ACTIVITY_BANNER_SIZE } from '../../media/graphic-banner';
 import { useEntityMedia } from '../../media/EntityMediaContext';
 import {
@@ -8,6 +9,7 @@ import {
 import { DiscoveryTagSection } from '../DiscoveryTagFields';
 import DetailTabBar from '../common/DetailTabBar';
 import DetailImage from '../common/DetailImage';
+import { DetailMediaGallery } from '../common/DetailMediaGallery';
 import { EditorialBody } from '../common/EditorialContent';
 import { ActivityMilestones } from './ActivityContest';
 import './ActivityProfileLayout.scss';
@@ -35,6 +37,8 @@ const tabIcons = {
 };
 export default function ActivityProfileLayout({
     activity: input,
+    api,
+    images = [],
     contest,
     tabs,
     tabBadges,
@@ -46,20 +50,22 @@ export default function ActivityProfileLayout({
     beforeTabs,
     children,
     preview = false,
-    enlargeCover = false,
     identityRef,
 }) {
     const activity = useEntityMedia('activity', input, { preview });
+    const loadImage = useCallback((url) => api.activityResourceBlob(url), [api]);
+    const coverTitle = `Ảnh bìa ${activity.title}`;
+    const slides = activity.coverImageUrl
+        ? [{ id: 'cover', src: activity.coverImageUrl, title: coverTitle }, ...images]
+        : images;
     const [tone, label] = statuses[activity.status] || ['unknown', 'Đang cập nhật'];
     const date = new Date(activity.startTime || '');
     const valid = Number.isFinite(date.getTime());
-    return (
+    const content = (
         <div className="v2-activity-profile">
             <div className="v2-activity-profile-cover">
                 {activity.coverImageUrl ? (
-                    enlargeCover
-                        ? <DetailImage src={activity.coverImageUrl} alt={`Ảnh bìa ${activity.title}`} />
-                        : <img src={activity.coverImageUrl} alt={`Ảnh bìa ${activity.title}`} />
+                    <DetailImage src={activity.coverImageUrl} alt={coverTitle} />
                 ) : (
                     <GraphicBanner
                         size={ACTIVITY_BANNER_SIZE}
@@ -119,6 +125,7 @@ export default function ActivityProfileLayout({
             <div className="v2-activity-profile-content">{children}</div>
         </div>
     );
+    return <DetailMediaGallery images={slides} loadImage={api ? loadImage : undefined}>{content}</DetailMediaGallery>;
 }
 
 export function ActivityOverview({ activity, clubLink, editorial, onEdit, tagEditor }) {
@@ -129,7 +136,7 @@ export function ActivityOverview({ activity, clubLink, editorial, onEdit, tagEdi
         <div className="v2-activity-profile-columns">
             <section className="v2-activity-profile-panel v2-activity-overview-intro">
                 <h2><span><FileText size={19} aria-hidden="true" /></span>Thông tin chi tiết</h2>
-                <EditorialBody editorial={editorial} fallbackClass="v2-activity-profile-description"
+                <EditorialBody editorial={editorial} fallbackClass="v2-activity-profile-description" enlargeImages
                     fallback={activity.description || 'Nội dung hoạt động đang được cập nhật.'} />
                 {onEdit && <button type="button" className="v2-button" onClick={onEdit}>Chỉnh sửa nội dung</button>}
                 <DiscoveryTagSection tags={activity.discoveryTags} editor={tagEditor} />

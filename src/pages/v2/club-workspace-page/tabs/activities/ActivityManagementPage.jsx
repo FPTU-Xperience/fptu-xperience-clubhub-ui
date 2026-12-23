@@ -14,6 +14,7 @@ import ActivitySessionManagement from '../../../../../components/v2/activity-det
 import V2Modal from '../../../../../components/v2/common/modal/V2Modal';
 import CoverImageModal from '../../../../../components/media/CoverImageModal';
 import ActivityResourceEditor from './ActivityResourceEditor';
+import { activityGalleryImages } from '../../../../../components/v2/activity-detail/ActivityResources';
 import { saveActivityResource } from '../../../../../services/activity-resources';
 import ActivityResourceManagement from '../../../../../components/v2/activity-detail/ActivityResourceManagement';
 import ActivityRescheduleControl from './ActivityRescheduleControl';
@@ -358,6 +359,8 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                 <div className="v2-activity-live-preview">
                     <ActivityProfileLayout
                         activity={displayed}
+                        api={api}
+                        images={activityGalleryImages([...activity.resources, ...drafts], editorial, activity.description)}
                         contest={contest.data}
                         preview={Boolean(coverUrl || coreDraft)}
                         tabs={tabs.filter(([key]) =>

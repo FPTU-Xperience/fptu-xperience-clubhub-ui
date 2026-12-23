@@ -8,7 +8,7 @@ import { isActivityPublic } from '../activity-publication';
 import { useClubDirectory } from '../discover-data';
 import PageState from '../../../components/v2/PageState';
 import ActivityProfileLayout, { ActivityOverview } from '../../../components/v2/activity-detail/ActivityProfileLayout';
-import ActivityResources from '../../../components/v2/activity-detail/ActivityResources';
+import ActivityResources, { activityGalleryImages } from '../../../components/v2/activity-detail/ActivityResources';
 import { useEditorialContent } from '../../../components/v2/common/EditorialContent';
 import ActivityAttendance from '../../../components/v2/activity-detail/ActivityAttendance';
 import { publicActivityResources } from '../../../components/v2/activity-detail/activity-resources-data';
@@ -124,7 +124,8 @@ export function PublicActivityProfile({
     return (
         <ActivityProfileLayout
             activity={activity}
-            enlargeCover
+            api={api}
+            images={activityGalleryImages(resources, editorial, activity.description)}
             contest={contest.data}
             identityRef={interaction.ref}
             tabs={showRecap ? [...availableTabs, ['recap', 'Recap']] : availableTabs}
@@ -176,8 +177,10 @@ export function PublicActivityProfile({
                         : <PageState status="empty" title="Tổng kết chưa mở" description="Có thể xem tổng kết khi hoạt động đã hoàn thành." />)}
                     {['documents', 'media'].includes(tab) && (
                         <section className="v2-activity-profile-panel" aria-labelledby="activity-resources-title">
-                            <h2 id="activity-resources-title">{tab === 'documents' ? 'Tài liệu hoạt động' : 'Thư viện media'}</h2>
-                            <ActivityResources resources={resources} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'} enlargeImages
+                            <h2 id="activity-resources-title" className={tab === 'media' ? 'v2-activity-media-title' : undefined}>
+                                {tab === 'documents' ? 'Tài liệu hoạt động' : 'Thư viện media'}
+                            </h2>
+                            <ActivityResources resources={resources} kind={tab === 'documents' ? 'DOCUMENT' : 'MEDIA'}
                                 editorial={editorial} description={activity.description} />
                             {activity.resourceAvailability !== 'AVAILABLE' && (
                                 <p role="status">Chưa tải được nguồn tài nguyên hoặc bạn chưa có quyền xem.</p>

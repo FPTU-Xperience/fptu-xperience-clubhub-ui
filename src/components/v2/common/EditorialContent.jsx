@@ -56,7 +56,7 @@ export function AttachmentPreview({ api, file, imageAlt = file.name, enlarge = f
     return file.mimeType.startsWith('video/')
         ? <video className="editorial-image" src={previewUrl} aria-label={file.name} controls preload="metadata" />
         : enlarge
-            ? <DetailImage className="editorial-image" src={previewUrl} alt={imageAlt} />
+            ? <DetailImage className="editorial-image" src={previewUrl} viewerSrc={file.publicUrl || file.url || previewUrl} alt={imageAlt} />
             : <img className="editorial-image" src={previewUrl} alt={imageAlt} />;
 }
 
@@ -83,7 +83,7 @@ function Attachment({ api, file, preview = false, blockImages = false, insideLin
         </span>;
     }
     if (imageOnly && enlargeImages && !insideLink) {
-        return <AttachmentPreview api={api} file={file} enlarge />;
+        return <span className="editorial-attachment"><AttachmentPreview api={api} file={file} enlarge /></span>;
     }
     if (insideLink) return <span className="editorial-attachment">{thumbnail}{!imageOnly && label}</span>;
     return <span className="editorial-attachment">
@@ -102,47 +102,47 @@ function Attachment({ api, file, preview = false, blockImages = false, insideLin
     </span>;
 }
 
-function Inline({ value, files, api, blockImages }) {
+function Inline({ value, files, api, blockImages, enlargeImages }) {
     return editorialTokens(value).map(({ text, target, image, emphasis: Emphasis }, index) => {
         if (Emphasis) return <Emphasis key={index}>{text}</Emphasis>;
         if (!target) return text;
         const file = target.startsWith('attachment:') && files.find((item) => item.id === target.slice(11));
-        if (file) return <Attachment key={index} api={api} file={file} preview={image} blockImages={blockImages} hideImageName />;
+        if (file) return <Attachment key={index} api={api} file={file} preview={image} blockImages={blockImages} enlargeImages={enlargeImages} hideImageName />;
         const url = !image && documentLink(target);
         return url ? <a key={index} href={url} target="_blank" rel="noopener noreferrer">{text}</a> : text;
     });
 }
 
-export function EditorialBody({ editorial, fallback, fallbackClass, blockImages = false }) {
+export function EditorialBody({ editorial, fallback, fallbackClass, blockImages = false, enlargeImages = false }) {
     const description = readRichText(fallback);
     const body = editorial?.data?.body;
     if (description) return <>
-        <RichBody nodes={description} blockImages={blockImages} editorial={{ api: editorial?.api, files: editorial?.descriptionFiles ?? [] }} />
+        <RichBody nodes={description} blockImages={blockImages} enlargeImages={enlargeImages} editorial={{ api: editorial?.api, files: editorial?.descriptionFiles ?? [] }} />
         {body && body !== fallback && (
             <details className="editorial-extra">
                 <summary>Nội dung bổ sung</summary>
-                <EditorialBody editorial={editorial} blockImages={blockImages} />
+                <EditorialBody editorial={editorial} blockImages={blockImages} enlargeImages={enlargeImages} />
             </details>
         )}
     </>;
     if (!body) return <p className={fallbackClass}>{fallback}</p>;
     const nodes = readRichText(body);
-    if (nodes) return <RichBody nodes={nodes} editorial={editorial} blockImages={blockImages} />;
+    if (nodes) return <RichBody nodes={nodes} editorial={editorial} blockImages={blockImages} enlargeImages={enlargeImages} />;
     return <div className="editorial-body">{body.split(/\n{2,}/).map((block, index) => {
         const lines = block.split('\n');
-        const inline = (value) => <Inline value={value} files={editorial.files} api={editorial.api} blockImages={blockImages} />;
+        const inline = (value) => <Inline value={value} files={editorial.files} api={editorial.api} blockImages={blockImages} enlargeImages={enlargeImages} />;
         if (lines.every((line) => /^- /.test(line))) return <ul key={index}>{lines.map((line, i) => <li key={i}>{inline(line.slice(2))}</li>)}</ul>;
         if (lines.length === 1 && /^#{1,3} /.test(block)) return <h3 key={index}>{inline(block.replace(/^#{1,3} /, ''))}</h3>;
         return <p key={index}>{inline(block)}</p>;
     })}</div>;
 }
 
-function RichBody({ nodes, editorial, blockImages }) {
+function RichBody({ nodes, editorial, blockImages, enlargeImages }) {
     const render = (node, key, insideLink = false) => {
         if (typeof node === 'string') return node;
         if (node.file) {
             const file = editorial?.files.find((item) => item.id === node.file);
-            return file && <Attachment key={key} api={editorial.api} file={file} preview blockImages={blockImages} insideLink={insideLink} hideImageName />;
+            return file && <Attachment key={key} api={editorial.api} file={file} preview blockImages={blockImages} enlargeImages={enlargeImages} insideLink={insideLink} hideImageName />;
         }
         const children = () => node.children.map((child, index) => render(child, index, insideLink || node.tag === 'a'));
         if (node.tag === 'section') return <section key={key} className="editorial-folder" aria-label={node.name}>
@@ -167,11 +167,11 @@ export function editorialGalleryItems(editorial, description) {
     return [...new Map([...editorial.gallery, ...(nodes ? richLinks(nodes) : [])].map((item) => [item.id, item])).values()];
 }
 
-export function EditorialGallery({ api, files, kind, enlargeImages = false }) {
+export function EditorialGallery({ api, files, kind }) {
     if (!files.length) return null;
     const media = kind === 'MEDIA';
     return <ul className="editorial-gallery">{files.map((file) => <li key={file.id}>
-        <Attachment api={api} file={file} preview={media} hideImageName={media} enlargeImages={enlargeImages}
+        <Attachment api={api} file={file} preview={media} hideImageName={media}
             label={media && file.mimeType.startsWith('video/') ? (file.publicUrl ? 'Mở video' : 'Tải video') : file.name} />
     </li>)}</ul>;
 }

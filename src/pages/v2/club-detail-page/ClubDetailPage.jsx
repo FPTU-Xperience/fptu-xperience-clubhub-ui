@@ -8,6 +8,9 @@ import { useClubDetail } from '../discover-data';
 import { useProfile } from '../profile-data';
 import { isPendingClubInvitation } from '../../../services/club-invitations';
 import ClubProfileHeader from '../../../components/v2/club-detail/ClubProfileHeader';
+import ClubMediaGallery from '../../../components/v2/club-detail/ClubMediaGallery';
+import { useEditorialContent } from '../../../components/v2/common/EditorialContent';
+import { useEntityMedia } from '../../../components/media/EntityMediaContext';
 import { isAffairsViewer } from '../affairs-access';
 import ClubHeaderActions from '../../../components/v2/club-detail/ClubHeaderActions';
 import PublicShareButton from '../../../components/v2/common/PublicShareButton';
@@ -32,7 +35,7 @@ const joinProfile = (viewer, profileSnapshot) => ({
     committedToParticipate: false,
 });
 
-function ClubDetailContent({ club, api, sessionKey, affairs, exposureRef, membershipAction }) {
+function ClubDetailContent({ club, api, sessionKey, affairs, exposureRef, membershipAction, editorial }) {
     const location = useLocation();
     const navigate = useNavigate();
     const hasActivityFeed = !affairs && Number(club.id) > 0;
@@ -43,6 +46,7 @@ function ClubDetailContent({ club, api, sessionKey, affairs, exposureRef, member
             club={club}
             api={api}
             sessionKey={sessionKey}
+            editorialState={editorial}
             exposureRef={exposureRef}
             selectedTab={location.hash.replace(/^#club-/, '')}
             onTabChange={(tab) => navigate(
@@ -61,6 +65,8 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
     const result = useClubDetail(api, clubCode, viewerAccess, sessionKey);
     const profileResult = useProfile(viewer, sessionKey, api);
     const club = result.data;
+    const mediaClub = useEntityMedia('club', club);
+    const editorial = useEditorialContent(api, 'club', club?.id, sessionKey);
     const affairs = isAffairsViewer(viewer);
     const interaction = useDiscoveryInteraction(
         affairs ? null : api,
@@ -173,7 +179,7 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
             </Link>
             <PageState status={result.status} onRetry={result.retry}>
                 {club && (
-                    <>
+                    <ClubMediaGallery club={club} cover={mediaClub?.coverImageUrl} logo={mediaClub?.logoUrl} editorial={editorial} api={api}>
                         <ClubProfileHeader club={club}>
                             <ClubHeaderActions
                                 club={club}
@@ -190,6 +196,7 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
                             club={club}
                             api={api}
                             sessionKey={sessionKey}
+                            editorial={editorial}
                             affairs={affairs}
                             exposureRef={interaction.ref}
                             membershipAction={!affairs && (
@@ -203,7 +210,7 @@ export default function ClubDetailPage({ api, viewer, viewerAccess, sessionKey }
                                 />
                             )}
                         />
-                    </>
+                    </ClubMediaGallery>
                 )}
             </PageState>
             {joinOpen && (

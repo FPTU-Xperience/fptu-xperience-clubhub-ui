@@ -4,6 +4,8 @@ import { mapClubPublicDetail } from '../../../discover-data';
 import { useActivityFeed } from '../../../activity-data';
 import GraphicBanner from '../../../../../components/media/GraphicBanner';
 import { defaultGraphicBanner } from '../../../../../components/media/graphic-banner';
+import DetailImage from '../../../../../components/v2/common/DetailImage';
+import ClubMediaGallery from '../../../../../components/v2/club-detail/ClubMediaGallery';
 import { Camera, Pencil } from 'lucide-react';
 import { CLUB_CATEGORY_LABELS } from './club-page-fields';
 
@@ -30,7 +32,9 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
     });
     const activities = useActivityFeed(api, sessionKey, club.id, Boolean(api && club.id));
     const advisorNeeded = club.advisorNeeded === true || club.advisorNeeded === 'true';
-    return (
+    const coverTitle = `Ảnh bìa ${club.name}`;
+    const logoTitle = `Logo ${club.name}`;
+    const content = (
         <article className="club-page-preview" aria-label="Xem trước trang CLB">
             <div className="club-page-preview-heading">
                 <span className="v2-eyebrow">XEM TRƯỚC TRANG CÔNG KHAI</span>
@@ -38,7 +42,7 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
             <div className="club-page-preview-surface">
                 <div className="club-page-preview-cover">
                     {cover ? (
-                        <img src={cover} alt="Ảnh bìa CLB" />
+                        <DetailImage src={cover} alt={coverTitle} />
                     ) : (
                         <GraphicBanner
                             design={defaultGraphicBanner('club', club.id ?? club.name)}
@@ -61,7 +65,7 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
                         <div className="club-page-logo-wrap">
                             <div className="club-page-preview-logo">
                                 {logo ? (
-                                    <img src={logo} alt="Logo CLB" />
+                                    <DetailImage src={logo} alt={logoTitle} />
                                 ) : (
                                     (club.name || 'CLB').slice(0, 2).toUpperCase()
                                 )}
@@ -123,4 +127,5 @@ export default function ClubPagePreview({ club, logo, cover, manager, canMedia =
             </div>
         </article>
     );
+    return <ClubMediaGallery club={club} cover={cover} logo={logo} editorial={editorial} api={api}>{content}</ClubMediaGallery>;
 }

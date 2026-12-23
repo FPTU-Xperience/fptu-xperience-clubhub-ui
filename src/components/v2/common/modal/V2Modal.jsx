@@ -5,7 +5,7 @@ import './V2Modal.scss';
 const modalStack = [];
 let originalBodyOverflow = '';
 
-export default function V2Modal({ title, children, onClose, wide = false, className = '', footer }) {
+export default function V2Modal({ title, children, onClose, onKeyDown, wide = false, className = '', footer }) {
     const dialogRef = useRef(null);
     const titleId = useId();
     const closeRef = useRef(onClose);
@@ -67,6 +67,7 @@ export default function V2Modal({ title, children, onClose, wide = false, classN
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
+                onKeyDown={onKeyDown}
             >
                 <header className="v2-modal-header">
                     <h2 id={titleId}>{title}</h2>
