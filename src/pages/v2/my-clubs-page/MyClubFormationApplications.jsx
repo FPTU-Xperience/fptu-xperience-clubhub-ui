@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import MyApplicationsEmptyState from '../../../components/v2/my-clubs/MyApplicationsEmptyState';
+import MyClubPagination, { useMyClubsPagination } from './MyClubPagination';
 
 const labels = {
     Submitted: 'Chờ xét duyệt',
@@ -10,6 +11,7 @@ const labels = {
 };
 export default function MyClubFormationApplications({ api, userId, revision, onSettled, onRevise }) {
     const [state, setState] = useState({});
+    const { items: visibleRows, ...pagination } = useMyClubsPagination(state.rows ?? [], Boolean(state.rows), userId);
     useEffect(() => {
         let active = true;
         setState({});
@@ -48,7 +50,7 @@ export default function MyClubFormationApplications({ api, userId, revision, onS
             ) : !state.rows.length ? (
                 <MyApplicationsEmptyState />
             ) : (
-                state.rows.map((row) => (
+                visibleRows.map((row) => (
                     <article key={row.id}>
                         <h3>{row.name}</h3>
                         <p>
@@ -72,6 +74,7 @@ export default function MyClubFormationApplications({ api, userId, revision, onS
                     </article>
                 ))
             )}
+            <MyClubPagination label="Phân trang đơn thành lập câu lạc bộ" {...pagination} />
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import MediaEditorTabs from '../../../components/media/MediaEditorTabs';
@@ -17,6 +17,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { PERMISSIONS } from '../../../auth/permissions';
 import ClubRegistrationModal from './ClubRegistrationModal';
 import MyClubFormationApplications from './MyClubFormationApplications';
+import MyClubPagination, { useMyClubsPagination } from './MyClubPagination';
 import EmergencyNominations from '../../../components/v2/my-clubs/EmergencyNominations';
 import './MyClubsPage.scss';
 
@@ -24,44 +25,6 @@ const applicationTabs = [
     ['applications', 'Đơn gia nhập CLB'],
     ['formation', 'Đơn thành lập CLB'],
 ];
-const clubsPerPage = 4;
-
-function MyClubPagination({ page, pageCount, onChange }) {
-    const firstPage = page === 1;
-    const lastPage = page === pageCount;
-    return (
-        <nav className="v2-my-clubs-pagination" aria-label="Phân trang câu lạc bộ của tôi">
-            <div className="v2-my-clubs-page-arrows">
-                <button type="button" aria-label="Trang đầu" title="Trang đầu" disabled={firstPage} onClick={() => onChange(1)}>
-                    <ChevronsLeft size={18} aria-hidden="true" />
-                </button>
-                <button type="button" aria-label="Trang trước" title="Trang trước" disabled={firstPage} onClick={() => onChange(page - 1)}>
-                    <ChevronLeft size={18} aria-hidden="true" />
-                </button>
-            </div>
-            <div className="v2-my-clubs-page-dots">
-                {Array.from({ length: pageCount }, (_, index) => index + 1).map((target) => (
-                    <button
-                        key={target}
-                        type="button"
-                        aria-label={`Trang ${target} / ${pageCount}`}
-                        aria-current={target === page ? 'page' : undefined}
-                        onClick={() => onChange(target)}
-                    />
-                ))}
-            </div>
-            <div className="v2-my-clubs-page-arrows">
-                <button type="button" aria-label="Trang sau" title="Trang sau" disabled={lastPage} onClick={() => onChange(page + 1)}>
-                    <ChevronRight size={18} aria-hidden="true" />
-                </button>
-                <button type="button" aria-label="Trang cuối" title="Trang cuối" disabled={lastPage} onClick={() => onChange(pageCount)}>
-                    <ChevronsRight size={18} aria-hidden="true" />
-                </button>
-            </div>
-        </nav>
-    );
-}
-
 export default function MyClubsPage({ api, sessionKey }) {
     const { user, hasPermission, refreshClubAccess } = useAuth();
     const canRegister = hasPermission(PERMISSIONS.APPLY_FOR_CLUB);
@@ -82,23 +45,17 @@ export default function MyClubsPage({ api, sessionKey }) {
     const [settledFormationRevision, setSettledFormationRevision] = useState(0);
     const [animateRefreshHover, setAnimateRefreshHover] = useState(false);
     const [revising, setRevising] = useState(null);
-    const [clubPage, setClubPage] = useState(1);
     useEffect(() => {
         setRegistrationOpen(false);
         setRegistrationNotice('');
         setRevising(null);
-        setClubPage(1);
     }, [sessionKey]);
     const { selection, pinnedClubs, togglePin } = usePinnedClubs();
-    const clubPageCount = Math.ceil(selection.data.length / clubsPerPage);
-    const currentClubPage = Math.min(clubPage, Math.max(1, clubPageCount));
-    const clubPageStart = (currentClubPage - 1) * clubsPerPage;
-    const visibleClubs = selection.data.slice(clubPageStart, clubPageStart + clubsPerPage);
-    useEffect(() => {
-        if (selection.status === 'populated' || selection.status === 'empty') {
-            setClubPage((page) => Math.min(page, Math.max(1, clubPageCount)));
-        }
-    }, [clubPageCount, selection.status]);
+    const { items: visibleClubs, ...clubPagination } = useMyClubsPagination(
+        selection.data,
+        selection.status === 'populated' || selection.status === 'empty',
+        sessionKey,
+    );
     const applications = useMyMembershipApplications(api, sessionKey);
     const applicationsLoaded = applications.status === 'populated' || applications.status === 'empty';
     const refreshingApplications =
@@ -132,6 +89,13 @@ export default function MyClubsPage({ api, sessionKey }) {
     const [declining, setDeclining] = useState(false);
     const [invitationError, setInvitationError] = useState('');
     const invitations = applications.data.filter((item) => item.canAcceptInvitation || item.canDeclineInvitation || item.status === 'DECLINED');
+    const sentApplications = visibleSentApplications(applications.data, now);
+    const { items: visibleApplicationRows, ...applicationPagination } = useMyClubsPagination([
+        ...sentApplications.map((item) => ({ item, invitation: false })),
+        ...invitations.map((item) => ({ item, invitation: true })),
+    ], applicationsLoaded, sessionKey);
+    const visibleSent = visibleApplicationRows.filter(({ invitation }) => !invitation).map(({ item }) => item);
+    const visibleInvitations = visibleApplicationRows.filter(({ invitation }) => invitation).map(({ item }) => item);
     const invitationRequest = useRef(0);
     const invitationLock = useRef(false);
     useEffect(() => {
@@ -268,9 +232,7 @@ export default function MyClubsPage({ api, sessionKey }) {
                                 />
                             ))}
                         </div>
-                        {clubPageCount > 1 && (
-                            <MyClubPagination page={currentClubPage} pageCount={clubPageCount} onChange={setClubPage} />
-                        )}
+                        <MyClubPagination label="Phân trang câu lạc bộ của tôi" {...clubPagination} />
                     </>
                 ) : null}
             </PageState>
@@ -308,15 +270,17 @@ export default function MyClubsPage({ api, sessionKey }) {
                 >
                     {applicationsLoaded ? (
                         <>
-                            <MyMembershipApplications
-                                applications={visibleSentApplications(applications.data, now)}
-                                withdrawingId={withdrawingId}
-                                onWithdraw={withdraw}
-                            />
-                            {invitations.length > 0 && (
+                            {(visibleSent.length > 0 || !visibleApplicationRows.length) && (
+                                <MyMembershipApplications
+                                    applications={visibleSent}
+                                    withdrawingId={withdrawingId}
+                                    onWithdraw={withdraw}
+                                />
+                            )}
+                            {visibleInvitations.length > 0 && (
                                 <MyMembershipApplications
                                     invitations
-                                    applications={invitations}
+                                    applications={visibleInvitations}
                                     acceptingId={acceptingId}
                                     invitationBusy={Boolean(acceptingId) || declining || applications.isRefreshing}
                                     onAcceptInvitation={openInvitation}
@@ -326,6 +290,7 @@ export default function MyClubsPage({ api, sessionKey }) {
                                     }}
                                 />
                             )}
+                            <MyClubPagination label="Phân trang đơn gia nhập và lời mời" {...applicationPagination} />
                             {invitationError && !declineTarget && <p className="v2-my-clubs-error" role="alert">{invitationError}</p>}
                             {withdrawError && <p className="v2-my-clubs-error" role="alert">{withdrawError}</p>}
                         </>
