@@ -25,6 +25,7 @@ export const EFFORT_TIERS = [
 export const formatXp = (value) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 }).format(value);
 export const activityTimeUtc = (value) => new Date(`${value}:00+07:00`).toISOString();
 export function applicationLocationName(draft) {
+    if (draft.isContest && draft.contestRequiresAttendance === false) return 'Trực tuyến';
     const location = draft.location?.trim() ?? '';
     return draft.mapPoint && /^(?:Google Maps|Tọa độ) · -?\d+(?:\.\d+)?, -?\d+(?:\.\d+)?$/.test(location) ? '' : location;
 }
@@ -111,8 +112,18 @@ export function staffingRange(attendees, role) {
     return { suggested, min: Math.ceil(suggested * 0.5), max: Math.floor(suggested * 1.5) };
 }
 
+export const plannedParticipant = (actions) => actions.find((action) => action.verificationMethod === 'ATTENDANCE')
+    ?? actions.find((action) => action.contributionRole === 'Participant');
+
+export function changeContestAttendance(draft, required) {
+    const participant = plannedParticipant(draft.actions);
+    return { ...draft, contestRequiresAttendance: required, actions: draft.actions.map((action) => action === participant
+        ? { ...action, name: required ? 'Check-in' : 'Nộp bài thi', verificationMethod: required ? 'ATTENDANCE' : 'WORK_REVIEW' }
+        : action) };
+}
+
 export const isCustomFixedAction = (action) =>
-    action.verificationMethod !== 'ATTENDANCE' && !['Leader', 'Organizer'].includes(action.contributionRole);
+    action.verificationMethod !== 'ATTENDANCE' && !['Participant', 'Leader', 'Organizer'].includes(action.contributionRole);
 
 export function hasActionPeopleLimit(action, attendees) {
     return isCustomFixedAction(action)
@@ -371,7 +382,7 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
     const infoIssue = activityInfoIssue(draft, now, requireComplete, semester, partial);
     if (infoIssue) return { ...infoIssue, stage: 0 };
     if (draft.fixedActionXp && throughStage >= 1) {
-        const attendees = draft.actions.find((action) => action.verificationMethod === 'ATTENDANCE')?.expectedPeople;
+        const attendees = plannedParticipant(draft.actions)?.expectedPeople;
         for (const [index, action] of draft.actions.entries()) {
             if (!action.name.trim()) return { stage: 1, field: `action-name-${index}`, message: 'Nhập tên hành động.' };
             const points = Number(action.basePoints);
@@ -410,18 +421,19 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
     return null;
 }
 export function applicationPayload(draft, { allowIncomplete = false } = {}) {
+    const onlineContest = draft.isContest && draft.contestRequiresAttendance === false;
     const toUtc = (value) => !value || allowIncomplete && !Number.isFinite(Date.parse(`${value}:00+07:00`))
         ? null : activityTimeUtc(value);
     const objectives = draft.fixedActionXp ? readApplicationObjectives(draft)
         .map(({ title, description }) => ({ title: title.trim(), description: description.trim() }))
         .filter(({ title, description }) => title || description) : [];
-    const attendees = draft.actions.find((action) => action.verificationMethod === 'ATTENDANCE')?.expectedPeople;
+    const attendees = plannedParticipant(draft.actions)?.expectedPeople;
     return {
         clubId: Number(draft.clubId),
         period: draft.period.trim(),
         title: draft.title.trim(),
         activityType: draft.activityType,
-        ...(draft.isContest === true && { isContest: true }),
+        ...(draft.isContest === true && { isContest: true, contestRequiresAttendance: draft.contestRequiresAttendance !== false }),
         description: draft.description.trim(),
         objective: draft.objective.trim(),
         ...(draft.fixedActionXp && {
@@ -431,9 +443,9 @@ export function applicationPayload(draft, { allowIncomplete = false } = {}) {
             objectives: objectives.map(({ title, description }) => [title, description].filter(Boolean).join(' · ')),
             ...(objectives.some(({ title }) => title) && { objectiveDetails: objectives }),
         }),
-        location: draft.venueIds?.length ? '' : applicationLocationName(draft),
-        ...(draft.venueIds?.length && { venueIds: draft.venueIds }),
-        ...(draft.mapPoint && { mapPoint: draft.mapPoint }),
+        location: !onlineContest && draft.venueIds?.length ? '' : applicationLocationName(draft),
+        ...(!onlineContest && draft.venueIds?.length && { venueIds: draft.venueIds }),
+        ...(!onlineContest && draft.mapPoint && { mapPoint: draft.mapPoint }),
         startTimeUtc: toUtc(draft.startTime),
         endTimeUtc: toUtc(draft.endTime),
         scale: draft.scale,

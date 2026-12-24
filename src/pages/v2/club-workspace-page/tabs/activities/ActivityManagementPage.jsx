@@ -364,7 +364,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         contest={contest.data}
                         preview={Boolean(coverUrl || coreDraft)}
                         tabs={tabs.filter(([key]) =>
-                            (key !== 'attendance' || manager) && (key !== 'recap' || activity.status === 'COMPLETED') &&
+                            (key !== 'attendance' || manager && contest.data?.requiresAttendance !== false) && (key !== 'recap' || activity.status === 'COMPLETED') &&
                             (key !== 'recruitment' || showRecruitment) && (key !== 'rewards' || manager) &&
                             (key !== 'contest' || isContest)
                         )}
@@ -491,7 +491,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                                 onChanged={result.retry}
                             />
                         )}
-                        {manager && tab === 'attendance' && (
+                        {manager && tab === 'attendance' && contest.data?.requiresAttendance !== false && (
                             <>
                                 {activity.usesCampusOperations && <CampusActivityOperations key={`campus-${activity.id}-${activity.version}`}
                                     api={api} activityId={activity.id} />}

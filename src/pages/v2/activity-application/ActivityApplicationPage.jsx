@@ -18,6 +18,7 @@ import {
     applicationLocationName,
     applicationPayload,
     applicationPermission,
+    changeContestAttendance,
     formatXp,
     newAction,
     newApplication,
@@ -134,6 +135,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     );
     const draft = useMemo(() => prepareActivityPlan(formDraft), [formDraft]);
     const isContest = draft.isContest === true;
+    const onlineContest = isContest && draft.contestRequiresAttendance === false;
     const eventNoun = isContest ? 'cuộc thi' : 'hoạt động';
     const infoTitle = `Thông tin ${eventNoun}`;
     const objectives = draft.fixedActionXp ? readApplicationObjectives(draft) : [];
@@ -320,7 +322,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
     const validateStep = (step) => {
         const issue = applicationValidationIssue(draft, step, Date.now(), true, staffingRoster ?? [], semester);
         if (issue?.stage === 0 && issue.field !== 'location') return issue;
-        if (draft.fixedActionXp && !draft.venueIds?.length && !draft.mapPoint)
+        if (!onlineContest && draft.fixedActionXp && !draft.venueIds?.length && !draft.mapPoint)
             return { stage: 0, field: 'location', message: useCampusMap ? 'Chọn ít nhất một phòng campus.' : 'Ghim địa điểm trên bản đồ.' };
         return issue;
     };
@@ -529,7 +531,9 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
             {!decided && !submitted && (
                 <button type="button" role="switch" className="v2-application-kind-toggle" aria-label="Cuộc thi"
                     aria-checked={isContest} disabled={busy || readOnly || !canEdit || Boolean(receipt && !canUpdate)}
-                    onClick={() => change('isContest', !isContest)}>
+                    onClick={() => updateDraft((current) => ({
+                        ...(isContest && onlineContest ? changeContestAttendance(current, true) : current), isContest: !isContest,
+                    }))}>
                     <span aria-hidden="true">Hoạt động</span>
                     <span aria-hidden="true">Cuộc thi</span>
                 </button>
@@ -681,7 +685,14 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 draft={draft.discoveryTagDraft ?? tagDraft()}
                                 onChange={(value) => change('discoveryTagDraft', value)}
                             />
-                            <fieldset className="v2-application-venue">
+                            {isContest && <label className="v2-application-check">
+                                <input type="checkbox" checked={!onlineContest}
+                                    onChange={(event) => {
+                                        const required = event.target.checked;
+                                        updateDraft((current) => changeContestAttendance(current, required));
+                                    }} /> Yêu cầu điểm danh
+                            </label>}
+                            {onlineContest ? <p className="v2-report-editor-hint">Thí sinh nộp bài trực tuyến trong ClubHub.</p> : <fieldset className="v2-application-venue">
                                 <legend>Địa điểm dự kiến <span aria-hidden="true">*</span></legend>
                                 <div className="v2-application-venue-modes" role="group" aria-label="Cách khai địa điểm">
                                     {[[false, draft.fixedActionXp ? 'Ghim trên bản đồ' : 'Nhập địa điểm', MapPin], [true, 'Chọn phòng campus', Building2]].map(([campus, label, Icon]) => (
@@ -716,7 +727,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     <Field label="Tên địa điểm hoặc địa chỉ" name="location" value={draft.location} maxLength={200}
                                         onChange={(value) => change('location', value)} />
                                 )}
-                            </fieldset>
+                            </fieldset>}
                             <RichDescriptionField id="activity-application-description" name="description" label={`Nội dung ${eventNoun} *`}
                                 value={draft.description} maxLength={2000} required disabled={busy || Boolean(receipt && !canUpdate)}
                                 draft={descriptionDraft} editorial={editorial}
@@ -1035,7 +1046,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     <dt>Loại {eventNoun} · Trụ cột XP</dt>
                                     <dd>{activityTypeLabel || 'Chưa chọn'}</dd>
                                 </div>
-                                {draft.isContest && <div><dt>Hình thức</dt><dd>Cuộc thi</dd></div>}
+                                {draft.isContest && <div><dt>Hình thức cuộc thi</dt><dd>{onlineContest ? 'Nộp bài trực tuyến' : 'Yêu cầu điểm danh'}</dd></div>}
                                 <div>
                                     <dt>Quỹ điểm đề xuất</dt>
                                     <dd>{draft.withoutXp ? 'Không chấm XP' : draft.fixedActionXp ? formatXp(total.rawXp) + ' XP dự kiến' : draft.fundingEnabled ? `${formatXp(draft.rawBudget)} điểm thô · ${draft.fundingAttributes?.tier}` : 'Không đề xuất quỹ điểm'}</dd>

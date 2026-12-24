@@ -82,7 +82,7 @@ export function PublicActivityProfile({
         return () => { controller.abort(); clearInterval(timer); };
     }, [api, activity.id, operatorKey, observation]);
     const isOperator = operator?.key === operatorKey;
-    const showAttendance = !observation && (registered || isOperator);
+    const showAttendance = !observation && (registered || isOperator) && contest.data?.requiresAttendance !== false;
     const attendanceOpen = useAttendanceOpen(api, activity.id,
         registered && !observation && !['COMPLETED', 'CANCELLED', 'POSTPONED'].includes(activity.status));
     const selectedTab = activeTab ?? localTab;
