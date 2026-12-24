@@ -2,14 +2,14 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import {
     actionEstimate, changePlannedAttendees, formatXp, hasActionPeopleLimit, isCustomFixedAction,
-    newAction, recruitmentCapacity, staffingRange,
+    newAction, plannedParticipant, recruitmentCapacity, staffingRange,
 } from './activity-application-data';
 
 const defaultRole = { Leader: 'HOST', Organizer: 'STAFF' };
 
 export function changeStaffIncluded(draft, includeStaff) {
     if (includeStaff) {
-        const attendees = draft.actions.find((action) => action.verificationMethod === 'ATTENDANCE')?.expectedPeople;
+        const attendees = plannedParticipant(draft.actions)?.expectedPeople;
         const expectedPeople = staffingRange(attendees, 'Organizer').suggested;
         return { ...draft, includeStaff, actions: [...draft.actions, newAction({ name: 'Hỗ trợ hoạt động', contributionRole: 'Organizer', expectedPeople })] };
     }
@@ -38,7 +38,7 @@ export function IncludeStaff({ checked, update }) {
 }
 
 export default function FixedActionPlan({ draft, Field, update, changeAction }) {
-    const attendees = draft.actions.find((action) => action.verificationMethod === 'ATTENDANCE')?.expectedPeople ?? '';
+    const attendees = plannedParticipant(draft.actions)?.expectedPeople ?? '';
     const listRef = useRef(null);
     const actionCount = draft.actions.length;
     const scrollable = actionCount > 5;
