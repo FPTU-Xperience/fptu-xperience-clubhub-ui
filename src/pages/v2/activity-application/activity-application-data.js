@@ -115,6 +115,9 @@ export function staffingRange(attendees, role) {
 export const plannedParticipant = (actions) => actions.find((action) => action.verificationMethod === 'ATTENDANCE')
     ?? actions.find((action) => action.contributionRole === 'Participant');
 
+export const actionAllowsZeroXp = (draft, action) =>
+    draft.fixedActionXp === true && action.verificationMethod === 'ATTENDANCE';
+
 export function changeContestAttendance(draft, required) {
     const participant = plannedParticipant(draft.actions);
     return { ...draft, contestRequiresAttendance: required, actions: draft.actions.map((action) => action === participant
@@ -316,6 +319,17 @@ function activityInfoIssue(draft, now, requireComplete = false, semester, partia
         return { field: 'scale', message: 'Quy mô hoạt động không hợp lệ.' };
     return null;
 }
+function actionXpIssue(draft, action) {
+    if (draft.withoutXp) return '';
+    const allowsZero = actionAllowsZeroXp(draft, action);
+    const points = Number(action.basePoints);
+    if (String(action.basePoints ?? '').trim() === '' || !Number.isFinite(points) || points < 0 || (points === 0 && !allowsZero))
+        return allowsZero ? 'Nhập XP mỗi người từ 0 trở lên.' : 'XP mỗi người phải lớn hơn 0.';
+    if (points > 100000 || Number(points.toFixed(4)) !== points)
+        return 'XP mỗi người tối đa 100.000 và có tối đa 4 chữ số thập phân.';
+    return '';
+}
+
 export function validateApplication(draft, now = Date.now(), throughStage = 3, partial = false) {
     const issue = activityInfoIssue(draft, now, false, undefined, partial);
     if (issue) return issue.message;
@@ -326,11 +340,8 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
     for (const action of draft.actions) {
         if (!partial && !action.name.trim()) return 'Nhập tên cho tất cả hành động.';
         if (action.name.trim().length > 200) return 'Tên hành động tối đa 200 ký tự.';
-        const basePoints = Number(action.basePoints);
-        if (!draft.withoutXp && (!Number.isFinite(basePoints) || basePoints <= 0))
-            return `Điểm nền của ${action.name} phải lớn hơn 0.`;
-        if (!draft.withoutXp && (basePoints > 100000 || Number(basePoints.toFixed(4)) !== basePoints))
-            return `Điểm nền của ${action.name} tối đa 100.000 và có tối đa 4 chữ số thập phân.`;
+        const xpIssue = actionXpIssue(draft, action);
+        if (xpIssue) return xpIssue;
         if (
             !['ACTIVITY', 'OVERRIDE'].includes(action.scaleSource) ||
             !Number.isFinite(actionEstimate(draft.withoutXp ? { ...action, basePoints: 0 } : action, draft.scale, draft.fixedActionXp).rawXp)
@@ -385,9 +396,8 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
         const attendees = plannedParticipant(draft.actions)?.expectedPeople;
         for (const [index, action] of draft.actions.entries()) {
             if (!action.name.trim()) return { stage: 1, field: `action-name-${index}`, message: 'Nhập tên hành động.' };
-            const points = Number(action.basePoints);
-            if (!draft.withoutXp && (!Number.isFinite(points) || points <= 0 || points > 100000 || Number(points.toFixed(4)) !== points))
-                return { stage: 1, field: `action-xp-${index}`, message: 'XP mỗi người phải lớn hơn 0, tối đa 100.000 và có tối đa 4 số thập phân.' };
+            const xpIssue = actionXpIssue(draft, action);
+            if (xpIssue) return { stage: 1, field: `action-xp-${index}`, message: xpIssue };
             const count = Number(action.expectedPeople);
             if (!Number.isInteger(count) || count < 1 || count > 100000)
                 return { stage: 1, field: hasActionPeopleLimit(action, attendees) ? `action-count-${index}` : 'expectedPeople',

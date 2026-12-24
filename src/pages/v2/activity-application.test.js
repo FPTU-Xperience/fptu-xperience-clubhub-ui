@@ -87,6 +87,23 @@ const draft = () => ({
     independentActionsConfirmed: true,
 });
 
+test('fixed plan keeps zero XP for check-in and still budgets the host', () => {
+    const data = { ...draft(), ...newFixedApplication(7, 'FA26'), title: 'Contest', description: 'Practice',
+        activityType: 'Academic', location: 'FPT', startTime: '2026-11-01T09:00', endTime: '2026-11-01T12:00',
+        objectives: ['Build'], isContest: true, contestRequiresAttendance: true };
+    data.actions[0].basePoints = '0';
+    assert.equal(applicationValidationIssue(data, 1, now), null);
+    assert.equal(validateApplication(data, now, 1), '');
+    assert.equal(applicationEstimate(data).rawXp, 75);
+    assert.equal(applicationPayload(data).actions[0].basePoints, 0);
+
+    data.actions[0].basePoints = '';
+    assert.equal(applicationValidationIssue(data, 1, now).field, 'action-xp-0');
+    data.actions[0].basePoints = 0;
+    data.actions[1].basePoints = 0;
+    assert.equal(applicationValidationIssue(data, 1, now).field, 'action-xp-1');
+});
+
 test('fixed plans use direct XP, derived caps, and optional staff assignment', () => {
     const defaults = newFixedApplication(7, 'FA26');
     const data = { ...draft(), ...defaults, title: 'Workshop', description: 'Practice', location: 'FPT',
