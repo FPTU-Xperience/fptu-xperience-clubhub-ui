@@ -393,11 +393,9 @@ export default function ActivityStaffingPanel({
                     Kế hoạch cần được CTSV duyệt trước khi phân công hoặc mở tuyển nhân sự.
                 </p>
             )}
-            <p className="v2-staffing-notice">
-                {data.scoringStatus === 'DEFERRED_BY_PRODUCT_OWNER'
-                    ? 'Tính điểm đang tạm hoãn. Phân công và xác minh hoàn thành không cộng Xperience Point.'
-                    : 'Nhận việc chưa được ghi nhận Xperience Point.'}
-            </p>
+            {data.scoringStatus !== 'DEFERRED_BY_PRODUCT_OWNER' && (
+                <p className="v2-staffing-notice">Nhận việc chưa được ghi nhận Xperience Point.</p>
+            )}
             {error && !editing && !assigning && !reviewing && !submitting && <div><p role="alert">{error}</p><button type="button" className="v2-button" disabled={busy} onClick={reload}>Tải lại dữ liệu</button></div>}
             {notice && <p role="status">{notice}</p>}
             {mode === 'assignments' ? (
