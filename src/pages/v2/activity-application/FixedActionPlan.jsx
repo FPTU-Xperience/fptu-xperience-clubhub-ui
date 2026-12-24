@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import {
-    actionEstimate, changePlannedAttendees, formatXp, hasActionPeopleLimit, isCustomFixedAction,
+    actionAllowsZeroXp, actionEstimate, changePlannedAttendees, formatXp, hasActionPeopleLimit, isCustomFixedAction,
     newAction, plannedParticipant, recruitmentCapacity, staffingRange,
 } from './activity-application-data';
 
@@ -77,7 +77,8 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
             <input type="checkbox" role="switch" aria-labelledby="xp-option-name" aria-describedby="xp-option-description" checked={Boolean(draft.withoutXp)} onChange={(event) => {
                 const withoutXp = event.target.checked;
                 update((current) => ({ ...current, withoutXp, actions: withoutXp ? current.actions : current.actions.map((action) =>
-                    Number(action.basePoints) > 0 ? action : { ...action, basePoints: action.contributionRole === 'Leader' ? 75 : 50 }) }));
+                    Number(action.basePoints) > 0 || actionAllowsZeroXp(current, action)
+                        ? action : { ...action, basePoints: action.contributionRole === 'Leader' ? 75 : 50 }) }));
             }} />
         </label>
         <div className="v2-report-editor-grid">
@@ -89,6 +90,7 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
             role="region" aria-label="Danh sách hành động" tabIndex={scrollable ? 0 : undefined}>
             {draft.actions.map((action, index) => {
                 const role = defaultRole[action.contributionRole];
+                const allowsZeroXp = actionAllowsZeroXp(draft, action);
                 const custom = isCustomFixedAction(action);
                 const hasLimit = hasActionPeopleLimit(action, attendees);
                 const range = role ? staffingRange(attendees, action.contributionRole) : null;
@@ -105,7 +107,7 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
                     {draft.withoutXp && !custom && !range ? <small>Điểm danh cho {action.expectedPeople || 0} người dự kiến</small> : <div className="v2-report-editor-grid">
                         {custom && <Field label="Tên hành động" name={`action-name-${index}`} maxLength={120} value={action.name}
                             onChange={(value) => changeAction(action.clientId, 'name', value)} />}
-                        {!draft.withoutXp && <Field label="XP mỗi người" name={`action-xp-${index}`} type="number" min="0.0001" max="100000" step="0.0001"
+                        {!draft.withoutXp && <Field label="XP mỗi người" name={`action-xp-${index}`} type="number" min={allowsZeroXp ? '0' : '0.0001'} max="100000" step="0.0001"
                             value={action.basePoints} onChange={(value) => changeAction(action.clientId, 'basePoints', value)} />}
                         {range && <Field label="Số người dự kiến" name={`action-count-${index}`} type="number" min={range.min} max={range.max}
                             value={action.expectedPeople} onChange={(value) => changeAction(action.clientId, 'expectedPeople', value)} />}
