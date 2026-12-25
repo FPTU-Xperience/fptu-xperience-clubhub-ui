@@ -44,7 +44,7 @@ export default function FundingPlanFields({ api, draft, change, setDraft, estima
         <option key={id} value={id}>{id} · {description} · {base} điểm nền</option>);
     return <fieldset className="v2-raw-funding-fields">
         <legend>Điểm trải nghiệm</legend>
-        <p>Chọn mức công sức thực tế. Điểm chỉ được ghi nhận sau khi CTSV duyệt tổng kết và kết quả đóng góp.</p>
+        <p>CTSV giữ điểm từ quỹ chung của cơ sở khi duyệt kế hoạch. Điểm được ghi nhận sau khi CTSV duyệt tổng kết và kết quả đóng góp.</p>
         {state.error && <p role="alert">{state.error.message} <button type="button" onClick={() => setRetry(x => x + 1)}>Tải lại chính sách</button></p>}
         {!state.data && !state.error && <p role="status">Đang tải chính sách được duyệt…</p>}
         {state.data?.items.length === 0 && <p>Học kỳ này chưa có chính sách tính điểm đang áp dụng. Hãy liên hệ CTSV trước khi gửi đơn.</p>}
@@ -67,6 +67,6 @@ export default function FundingPlanFields({ api, draft, change, setDraft, estima
             {Number.isFinite(balance.available) && draft.rawBudget !== '' && <div><dt>Còn lại nếu được duyệt</dt><dd>{formatXp(balance.available - draft.rawBudget)} điểm thô</dd></div>}
         </dl> : <label>Dự toán điểm thô <input name="rawBudget" type="number" min="0.0001" step="0.0001" max="1000000000" value={draft.rawBudget ?? ''} onChange={e => change('rawBudget', e.target.value)} /></label>}
         {balance.error && <p role="status">Chưa kiểm tra được số dư quỹ. <button type="button" onClick={() => setRetry(x => x + 1)}>Thử lại</button></p>}
-        {Number.isFinite(balance.available) && Number(draft.rawBudget) > balance.available && <p role="alert">Số điểm xin cấp vượt số điểm còn lại trong quỹ. Hãy giảm dự toán hoặc liên hệ CTSV trước khi gửi.</p>}
+        {Number.isFinite(balance.available) && Number(draft.rawBudget) > balance.available && <p role="alert">Số điểm xin cấp vượt số điểm khả dụng trong quỹ chung. Hãy điều chỉnh dự toán hoặc trao đổi với CTSV trước khi gửi.</p>}
     </fieldset>;
 }
