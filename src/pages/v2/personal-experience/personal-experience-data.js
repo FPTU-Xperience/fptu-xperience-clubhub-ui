@@ -14,25 +14,34 @@ export const EXPERIENCE_STATES = {
     REVISION_REQUESTED: 'Cần bổ sung minh chứng',
     REVOKED: 'Đã thu hồi',
 };
+// Reference labels mirror the CTSV declaration review and ExperienceScoringCalculator.
+// Only the option codes are sent to the server; CTSV determines the awarded points.
+export const EXPERIENCE_TIERS = [
+    ['T1', 'T1 · 10 điểm nền'],
+    ['T2', 'T2 · 25 điểm nền'],
+    ['T3', 'T3 · 60 điểm nền'],
+    ['T4', 'T4 · 150 điểm nền'],
+    ['T5', 'T5 · 400 điểm nền'],
+];
 export const EXPERIENCE_ROLES = [
-    ['Participant', 'Người tham gia'],
-    ['Contributor', 'Người đóng góp'],
-    ['Product', 'Tạo sản phẩm'],
-    ['Organizer', 'Người tổ chức'],
-    ['Leader', 'Người dẫn dắt'],
+    ['Participant', 'Người tham gia · ×1,0'],
+    ['Contributor', 'Người đóng góp · ×1,6'],
+    ['Product', 'Tạo sản phẩm · ×2,2'],
+    ['Organizer', 'Người tổ chức · ×3,0'],
+    ['Leader', 'Người dẫn dắt · ×4,0'],
 ];
 export const EXPERIENCE_SCALES = [
-    ['Club', 'Câu lạc bộ'],
-    ['Campus', 'Cơ sở'],
-    ['FptEducation', 'FPT Education'],
-    ['National', 'Quốc gia'],
-    ['International', 'Quốc tế'],
+    ['Club', 'Câu lạc bộ · ×1,0'],
+    ['Campus', 'Cơ sở · ×1,3'],
+    ['FptEducation', 'FPT Education · ×1,6'],
+    ['National', 'Quốc gia · ×2,2'],
+    ['International', 'Quốc tế · ×3,0'],
 ];
 export const EXPERIENCE_RESULTS = [
-    ['None', 'Hoàn thành / tham gia'],
-    ['Finalist', 'Vào vòng chung kết'],
-    ['Prize', 'Đạt giải'],
-    ['RealWorldOutput', 'Có sản phẩm / kết quả thực tế'],
+    ['None', 'Hoàn thành / tham gia · +0%'],
+    ['Finalist', 'Vào vòng chung kết · +30%'],
+    ['Prize', 'Đạt giải · +60%'],
+    ['RealWorldOutput', 'Có sản phẩm / kết quả thực tế · +100%'],
 ];
 export const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const blankExperience = (semesterId = '') => ({
@@ -83,7 +92,7 @@ export function validateExperience(form, files, now = Date.now()) {
         throw new Error('Mô tả kết quả và minh chứng trong tối đa 1.800 ký tự.');
     if (
         !EXPERIENCE_CATEGORIES.some(([id]) => id === form.category) ||
-        !['T1', 'T2', 'T3', 'T4', 'T5'].includes(form.tier) ||
+        !EXPERIENCE_TIERS.some(([id]) => id === form.tier) ||
         !EXPERIENCE_ROLES.some(([id]) => id === form.role) ||
         !EXPERIENCE_SCALES.some(([id]) => id === form.scale) ||
         !EXPERIENCE_RESULTS.some(([id]) => id === form.result)

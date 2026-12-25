@@ -10,6 +10,7 @@ import {
     EXPERIENCE_ROLES,
     EXPERIENCE_SCALES,
     EXPERIENCE_STATES,
+    EXPERIENCE_TIERS,
     GUID,
     blankExperience,
     createPersonalExperienceClient,
@@ -26,10 +27,13 @@ const date = (value) =>
 const category = (code) => EXPERIENCE_CATEGORIES.find(([id]) => id === code)?.[1] || code;
 const status = (value) =>
     EXPERIENCE_STATES[String(value).toUpperCase().replaceAll('REVISIONREQUESTED', 'REVISION_REQUESTED')] || value;
-function Field({ label, children }) {
+function Field({ label, required = false, children }) {
     return (
         <label className="personal-experience-field">
-            <span>{label}</span>
+            <span>
+                {label}
+                {required && <span className="personal-experience-required-mark" aria-hidden="true"> *</span>}
+            </span>
             {children}
         </label>
     );
@@ -151,7 +155,7 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
                 </p>
                 <fieldset disabled={busy} className="personal-experience-fields">
                     <div className="personal-experience-grid">
-                        <Field label="Tên trải nghiệm *">
+                        <Field label="Tên trải nghiệm" required>
                             <input
                                 required
                                 maxLength={200}
@@ -175,7 +179,7 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
                                 ]}
                             />
                         )}
-                        <Field label="Đơn vị tổ chức / cấp chứng nhận *">
+                        <Field label="Đơn vị tổ chức / cấp chứng nhận" required>
                             <input
                                 disabled={Boolean(revisionRecord)}
                                 required
@@ -184,7 +188,7 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
                                 placeholder="Tên đơn vị ghi trên minh chứng"
                             />
                         </Field>
-                        <Field label="Ngày đạt được / hoàn thành *">
+                        <Field label="Ngày đạt được / hoàn thành" required>
                             <input
                                 type="date"
                                 disabled={Boolean(revisionRecord)}
@@ -193,7 +197,7 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
                                 onChange={(e) => change('occurredDate', e.target.value)}
                             />
                         </Field>
-                        <Field label="Học kỳ *">
+                        <Field label="Học kỳ" required>
                             <input
                                 required
                                 value={form.semesterId}
@@ -218,7 +222,7 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
                             }
                         />
                     </div>
-                    <Field label="Kết quả đạt được & mô tả minh chứng *">
+                    <Field label="Kết quả đạt được & mô tả minh chứng" required>
                         <textarea
                             required
                             maxLength={1800}
@@ -357,15 +361,15 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
             <section className="personal-experience-panel">
                 <h2>Thông tin đề xuất xét ghi nhận</h2>
                 <p>
-                    Chọn thông tin đúng với minh chứng. CTSV kiểm tra và xác định Xperience Point; gửi trải nghiệm chưa
-                    đồng nghĩa được cộng điểm.
+                    Chọn thông tin phù hợp với minh chứng. Điểm nền, hệ số và mức thưởng trong các lựa chọn chỉ để
+                    tham khảo. CTSV xác định số Xperience Point được ghi nhận sau khi xét duyệt.
                 </p>
                 <fieldset disabled={busy} className="personal-experience-grid">
                     <SelectField
                         label="Mức công sức đề xuất"
                         value={form.tier}
                         onChange={(v) => change('tier', v)}
-                        options={['T1', 'T2', 'T3', 'T4', 'T5'].map((id, i) => [id, `${id} · Mức ${i + 1}`])}
+                        options={EXPERIENCE_TIERS}
                     />
                     <SelectField
                         label="Vai trò của bạn"

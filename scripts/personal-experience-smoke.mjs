@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer } from 'vite';
+const port = Number(process.env.PERSONAL_EXPERIENCE_QA_PORT || 5173);
 const directory = path.join(os.tmpdir(), 'clubhub-personal-experience-qa');
 await fs.mkdir(directory, { recursive: true });
 await fs.writeFile(path.join(directory, 'certificate.pdf'), '%PDF-1.4\ncontrolled evidence fixture');
@@ -29,7 +30,7 @@ const h=React.createElement;createRoot(document.getElementById('root')).render(h
 const html =
     '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="/__personal-entry.js"></script></body></html>';
 const server = await createServer({
-    server: { host: 'localhost', port: 5173, strictPort: true, open: false },
+    server: { host: 'localhost', port, strictPort: true, open: false },
     plugins: [
         {
             name: 'personal-fixture',
@@ -113,7 +114,7 @@ try {
             if (await evaluate(expression)) return;
             await delay(100);
         }
-        throw Error('Timed out: ' + expression + '\n' + (await evaluate('document.body.textContent')));
+        throw Error('Timed out: ' + expression + '\n' + (await evaluate('document.body.textContent')) + '\n' + errors.join('\n'));
     };
     const click = async (label) => {
         await evaluate(
@@ -135,7 +136,7 @@ try {
     };
     const open = async (mode = 'normal') => {
         errors.length = 0;
-        await call('Page.navigate', { url: `http://localhost:5173/__personal?qa=${mode}` });
+        await call('Page.navigate', { url: `http://localhost:${port}/__personal?qa=${mode}` });
         await waitFor(
             `!!document.querySelector('main h1') && !document.querySelector('[role="status"]')?.textContent.includes('Đang tải')`,
         );
@@ -150,6 +151,10 @@ try {
                 mobile: false,
             });
             await delay(100);
+            if (name === 'personal-experience-scoring')
+                await evaluate(
+                    `[...document.querySelectorAll('main h2')].find(e=>e.textContent==='Thông tin đề xuất xét ghi nhận').closest('section').scrollIntoView({block:'start'})`,
+                );
             if (name === 'personal-experience-club-reference')
                 await evaluate(
                     `[...document.querySelectorAll('main h2')].find(e=>e.textContent==='Cách gửi hồ sơ').closest('section').scrollIntoView({block:'start'})`,
@@ -177,6 +182,37 @@ try {
     await responsive('personal-experience-list');
     await click('Tạo trải nghiệm tự khai');
     await expect('Minh chứng bắt buộc');
+    assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.personal-experience-form .personal-experience-required-mark'), mark => ({
+        text: mark.textContent.trim(),
+        color: getComputedStyle(mark).color,
+        labelColor: getComputedStyle(mark.parentElement).color,
+        required: mark.closest('label').control.required,
+    }))`), Array.from({ length: 5 }, () => ({ text: '*', color: 'rgb(185, 28, 28)', labelColor: 'rgb(51, 65, 85)', required: true })));
+    await expect('Điểm nền, hệ số và mức thưởng trong các lựa chọn chỉ để tham khảo.');
+    const scoringOptions = (label) => evaluate(
+        `Array.from([...document.querySelectorAll('main label')].find(e=>e.querySelector('span')?.textContent===${JSON.stringify(label)}).querySelector('select').options, option=>[option.value, option.textContent.trim()])`,
+    );
+    assert.deepEqual(await scoringOptions('Mức công sức đề xuất'), [
+        ['T1', 'T1 · 10 điểm nền'], ['T2', 'T2 · 25 điểm nền'], ['T3', 'T3 · 60 điểm nền'],
+        ['T4', 'T4 · 150 điểm nền'], ['T5', 'T5 · 400 điểm nền'],
+    ]);
+    assert.deepEqual(await scoringOptions('Vai trò của bạn'), [
+        ['Participant', 'Người tham gia · ×1,0'], ['Contributor', 'Người đóng góp · ×1,6'],
+        ['Product', 'Tạo sản phẩm · ×2,2'], ['Organizer', 'Người tổ chức · ×3,0'], ['Leader', 'Người dẫn dắt · ×4,0'],
+    ]);
+    assert.deepEqual(await scoringOptions('Quy mô'), [
+        ['Club', 'Câu lạc bộ · ×1,0'], ['Campus', 'Cơ sở · ×1,3'], ['FptEducation', 'FPT Education · ×1,6'],
+        ['National', 'Quốc gia · ×2,2'], ['International', 'Quốc tế · ×3,0'],
+    ]);
+    assert.deepEqual(await scoringOptions('Kết quả'), [
+        ['None', 'Hoàn thành / tham gia · +0%'], ['Finalist', 'Vào vòng chung kết · +30%'],
+        ['Prize', 'Đạt giải · +60%'], ['RealWorldOutput', 'Có sản phẩm / kết quả thực tế · +100%'],
+    ]);
+    await fill('Mức công sức đề xuất', 'T3');
+    await fill('Vai trò của bạn', 'Contributor');
+    await fill('Quy mô', 'Campus');
+    await fill('Kết quả', 'RealWorldOutput');
+    await responsive('personal-experience-scoring');
     assert.equal(
         await evaluate(
             `[...document.querySelectorAll('main button')].find(e=>e.textContent.includes('Gửi trải nghiệm xét duyệt')).disabled`,
@@ -217,6 +253,10 @@ try {
         ),
         true,
     );
+    assert.deepEqual(await evaluate(`window.__calls.filter(c=>c.pathname==='/api/v1/declarations/').at(-1).body.proposedAttributes`), {
+        tier: 'T3', role: 'Contributor', scale: 'Campus', result: 'RealWorldOutput',
+        pillarWeights: [{ pillar: 'Academic', weight: 1 }],
+    });
     await responsive('personal-experience-submitted');
     assert.deepEqual(errors, []);
     await open('revision');
