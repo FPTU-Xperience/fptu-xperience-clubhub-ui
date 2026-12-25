@@ -76,7 +76,10 @@ try {
         await page.getByLabel('Minh chứng', { exact: true }).fill('Minh chứng kiểm thử cô lập');
         await page.getByLabel('Kết quả workshop', { exact: true }).check();
         await page.getByRole('button', { name: 'Gửi xác minh', exact: true }).click();
-        await page.getByText('Đã nộp minh chứng để xác minh độc lập;', { exact: false }).waitFor();
+        await page.getByText(
+            'Đã gửi minh chứng. Hãy chờ người phụ trách xác nhận hoàn thành.',
+            { exact: true },
+        ).waitFor();
         actor = 200; await open('Phân công');
         await page.locator('details summary').click();
         await page.getByRole('link', { name: 'Kết quả workshop' }).waitFor();
