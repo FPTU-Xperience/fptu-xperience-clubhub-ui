@@ -440,7 +440,7 @@ try {
             button.click();
             button.click();
         });
-        await page.getByRole('alert').filter({ hasText: 'Máy chủ chưa xác nhận đúng giao dịch' }).waitFor();
+        await page.getByRole('alert').filter({ hasText: 'Chưa xác nhận được lần đổi quà này.' }).waitFor();
         assert.equal(spends, 1);
         await page.getByRole('button', { name: 'Xác nhận đổi quà', exact: true }).click();
         await page.getByText('Đã lưu phiếu đổi quà.', { exact: false }).waitFor();
