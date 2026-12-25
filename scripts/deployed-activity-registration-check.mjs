@@ -99,7 +99,7 @@ try {
       await page.screenshot({path:'TestResults/deployed-registration/'+internal+'-'+canRegister+'-'+width+'.png',fullPage:true});
       await page.goto(base + '/my-schedule');
       if(canRegister) await page.getByText('Software Engineering Weekly Lab',{exact:true}).waitFor();
-      else await page.getByText('Lịch trình đang trống',{exact:true}).waitFor();
+      else await page.getByRole('heading', { name: 'Chưa có hoạt động sắp tới', exact: true }).waitFor();
       await page.goto(base + '/activities');
       await page.locator('.v2-event-grid').waitFor();
       assert.equal(await page.getByRole('button',{name:'Đăng ký tham gia',exact:true}).count(),0,'Activity list has detail links only');
