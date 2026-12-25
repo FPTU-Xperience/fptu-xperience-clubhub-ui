@@ -179,7 +179,7 @@ try {
         await page.getByText('Đã xác minh điểm danh cho Isolated attendance student.', { exact: true }).waitFor();
         assert.equal(checkIns, 1);
         await page.goto(base + path);
-        await page.getByRole('alert').filter({ hasText: 'Mã đã được dùng' }).waitFor();
+        await page.getByRole('alert').filter({ hasText: 'Mã này đã được dùng hoặc bạn đã điểm danh.' }).waitFor();
         assert.equal(checkIns, 1);
         organizer = false;
         attendanceOpen = false;
