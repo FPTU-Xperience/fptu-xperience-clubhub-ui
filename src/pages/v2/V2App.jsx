@@ -113,7 +113,7 @@ function AuthenticatedV2App() {
                         />
                         <Route
                             path="my-schedule"
-                            element={<MySchedulePage api={api} sessionKey={sessionKey} clubAccess={clubAccess} />}
+                            element={<MySchedulePage key={sessionKey} api={api} sessionKey={sessionKey} userId={user?.id} />}
                         />
                         <Route path="study-schedule" element={<StudySchedulePage key={sessionKey} user={user} />} />
                         <Route path="profile" element={<ProfilePage user={user} sessionKey={sessionKey} api={api} profileImages={profileImages} profileResult={profileResult} />} />

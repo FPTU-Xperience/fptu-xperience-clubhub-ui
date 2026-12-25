@@ -311,12 +311,12 @@ function activityInfoIssue(draft, now, requireComplete = false, semester, partia
     if ([semester?.code, semester?.id, semester?.reportPeriod, semester?.invitationCode]
         .some((id) => String(id ?? '').toLowerCase() === draft.period.trim().toLowerCase())) {
         if (start < Date.parse(semester.startUtc))
-            return { field: 'startTime', message: 'Thời gian bắt đầu nằm trước kỳ hoạt động.' };
+            return { field: 'startTime', message: 'Chọn ngày bắt đầu trong học kỳ đã chọn.' };
         if (end >= Date.parse(semester.endUtc) + 24 * 60 * 60 * 1000)
-            return { field: 'endTime', message: 'Thời gian kết thúc nằm sau kỳ hoạt động.' };
+            return { field: 'endTime', message: 'Chọn ngày kết thúc trong học kỳ đã chọn.' };
     }
     if (!ACTIVITY_SCALES.some(([id]) => id === draft.scale))
-        return { field: 'scale', message: 'Quy mô hoạt động không hợp lệ.' };
+        return { field: 'scale', message: 'Chọn quy mô hoạt động trong danh sách.' };
     return null;
 }
 function actionXpIssue(draft, action) {
@@ -380,7 +380,7 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
             !['PUBLIC', 'PRIVATE'].includes(draft.recruitment.visibility) ||
             !['SCHOOL_STUDENTS', 'CLUB_MEMBERS'].includes(draft.recruitment.eligibility)
         )
-            return 'Phạm vi tuyển dụng không hợp lệ.';
+            return 'Chọn Nội bộ CLB hoặc Toàn trường cho mục Ai có thể đăng ký.';
         if (draft.recruitment.visibility === 'PRIVATE' && draft.recruitment.eligibility !== 'CLUB_MEMBERS')
             return 'Tuyển riêng tư chỉ dành cho thành viên CLB.';
         if (draft.actions.some((action) => draft.recruitment.actionIds.includes(action.clientId) && recruitmentCapacity(draft, action) <= 0))
@@ -414,11 +414,11 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
             return { stage: 1, field: 'fundingTier', message: 'Chọn mức công sức phù hợp với hoạt động.' };
         const budget = Number(draft.rawBudget);
         if (!Number.isFinite(budget) || budget <= 0 || budget > 1_000_000_000 || Math.abs(budget * 10000 - Math.round(budget * 10000)) > 0.00001)
-            return { stage: 1, field: 'rawBudget', message: 'Nhập dự toán điểm thô dương, tối đa bốn chữ số thập phân.' };
+            return { stage: 1, field: 'rawBudget', message: 'Nhập dự toán điểm lớn hơn 0 và có tối đa 4 chữ số sau dấu thập phân.' };
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draft.policyVersion ?? ''))
             return { stage: 1, field: 'policyVersion', message: 'Chọn chính sách học kỳ đã được phê duyệt.' };
         if (!['T1', 'T2', 'T3', 'T4', 'T5'].includes(draft.fundingAttributes?.tier) || !draft.fundingAttributes?.pillarWeights?.length)
-            return { stage: 1, field: 'fundingTier', message: 'Chọn mức đóng góp và trụ cột cho dự toán.' };
+            return { stage: 1, field: 'fundingTier', message: 'Chọn mức đóng góp và trụ cột để tính dự toán điểm.' };
     }
     for (let stage = 1; stage <= Math.min(throughStage, 2); stage++) {
         const message = validateApplication(draft, now, stage, partial);

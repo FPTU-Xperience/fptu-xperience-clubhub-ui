@@ -19,9 +19,13 @@ function registrationWindow(form, startTime) {
     const closes = new Date(`${values.get('closes')}:00+07:00`);
     const now = Date.now();
     if (publishAt && !(publishAt > now))
-        throw new Error('Giờ hẹn công khai phải ở tương lai.');
-    if (!((publishAt?.getTime() ?? now) <= opens && opens < closes && closes <= new Date(startTime)))
-        throw new Error('Giờ mở phải từ lúc công khai trở đi. Giờ đóng phải sau giờ mở và không muộn hơn giờ bắt đầu hoạt động.');
+        throw new Error('Chọn giờ công khai sau thời điểm hiện tại.');
+    if (!((publishAt?.getTime() ?? now) <= opens))
+        throw new Error(publishAt ? 'Giờ mở đăng ký phải bằng hoặc sau giờ công khai.' : 'Chọn giờ mở đăng ký từ thời điểm hiện tại trở đi.');
+    if (!(opens < closes))
+        throw new Error('Giờ đóng đăng ký phải sau giờ mở đăng ký.');
+    if (!(closes <= new Date(startTime)))
+        throw new Error('Giờ đóng đăng ký phải bằng hoặc trước giờ bắt đầu hoạt động.');
     return {
         ...(publishAt ? { publishAtUtc: publishAt.toISOString() } : {}),
         registrationOpensAt: opens.toISOString(),

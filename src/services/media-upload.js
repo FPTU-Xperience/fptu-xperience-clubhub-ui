@@ -18,7 +18,7 @@ export function validateUploadIntent(intent, s3Endpoint, bucketName, publicBaseU
         endpoint = new URL(s3Endpoint);
         publicBase = new URL(publicBaseUrl);
     } catch {
-        throw new Error('Máy chủ chưa trả về thông tin tải ảnh hợp lệ.');
+        throw new Error('Chưa thể tải ảnh lên. Hãy thử lại.');
     }
 
     const bucketHost = `${bucketName}.${endpoint.host}`;
@@ -39,7 +39,7 @@ export function validateUploadIntent(intent, s3Endpoint, bucketName, publicBaseU
         publicUrl.href !== `${publicBase.origin}/${objectPath}` ||
         [uploadUrl, publicUrl, endpoint, publicBase].some((url) => url.username || url.password)
     ) {
-        throw new Error('Máy chủ chưa trả về thông tin tải ảnh hợp lệ.');
+        throw new Error('Chưa thể tải ảnh lên. Hãy thử lại.');
     }
     return { uploadUrl: uploadUrl.href, publicUrl: publicUrl.href, key: intent.key };
 }

@@ -252,8 +252,8 @@ export function mapMyActivitySchedule(rows, now = Date.now()) {
     })).sort((left, right) => Date.parse(left.startTime) - Date.parse(right.startTime));
 }
 
-export function useMyActivitySchedule(api, sessionKey) {
+export function useMyActivityHistory(api, sessionKey) {
     const loader = useCallback(() => loadStudentActivitySchedule(api), [api]);
-    const mapper = useCallback(mapMyActivitySchedule, []);
+    const mapper = useCallback((rows) => rows, []);
     return useActivityRequest(loader, mapper, sessionKey);
 }

@@ -174,7 +174,7 @@ export default function WorkspaceHome({ workspace, manager, base, viewer, dashbo
                                       ['finance', 'Quỹ điểm', 'Theo dõi quỹ điểm thô của CLB'],
                                   ]
                                 : [
-                                      ['quests', 'Phân công và Tuyển mộ', 'Xem hành động và các đợt tuyển mộ'],
+                                      ['quests', 'Phân công và tuyển nhân sự', 'Xem nhiệm vụ và các đợt tuyển nhân sự'],
                                       ['points', 'Điểm & thành tích', 'Theo dõi đóng góp của bạn'],
                                   ]
                             : []

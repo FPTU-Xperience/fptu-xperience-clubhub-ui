@@ -289,7 +289,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         setStaffingError('');
         api.request(`/api/activity-applications/staffing-candidates?clubId=${encodeURIComponent(draft.clubId)}`)
             .then((value) => {
-                if (!Array.isArray(value?.items)) throw new Error('Danh sách thành viên không hợp lệ.');
+                if (!Array.isArray(value?.items)) throw new Error('Chưa tải được danh sách thành viên để phân công.');
                 if (active) setStaffingRoster(value.items);
             })
             .catch((issue) => {
@@ -411,7 +411,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     : await api.createActivityApplication(payload, createKey.current);
                 if (!validReceipt(value) || !['DRAFT', 'REVISION_REQUESTED'].includes(value.status))
                     throw new Error(
-                        'Không tải được hồ sơ và dự toán Xperience Point. Vui lòng thử lại.',
+                        'Chưa xác nhận được hồ sơ và dự toán đã lưu. Hãy mở lại hồ sơ để kiểm tra trước khi thử lại.',
                     );
                 if (!mounted.current) return;
                 setReceipt(value);
@@ -449,7 +449,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                     submitKey.current,
                 );
                 if (!validReceipt(value) || value.id !== submittedId || value.status !== 'SUBMITTED')
-                    throw new Error('Server chưa xác nhận hồ sơ đã gửi CTSV.');
+                    throw new Error('Chưa xác nhận được hồ sơ đã gửi cho CTSV. Hãy mở lại hồ sơ để kiểm tra trạng thái trước khi gửi lại.');
                 if (mounted.current) {
                     writeApplicationDraft(currentDraftKey, null);
                     setReceipt(value);
@@ -1052,7 +1052,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                     <dd>{draft.withoutXp ? 'Không chấm XP' : draft.fixedActionXp ? formatXp(total.rawXp) + ' XP dự kiến' : draft.fundingEnabled ? `${formatXp(draft.rawBudget)} điểm thô · ${draft.fundingAttributes?.tier}` : 'Không đề xuất quỹ điểm'}</dd>
                                 </div>
                                 <div>
-                                    <dt>{draft.venueIds?.length ? 'Phòng đề xuất' : 'Địa điểm'}</dt>
+                                    <dt>{!onlineContest && draft.venueIds?.length ? 'Phòng đề xuất' : 'Địa điểm'}</dt>
                                     <dd>{applicationLocationName(draft) || 'Chưa nhập'}</dd>
                                 </div>
                                 <div>

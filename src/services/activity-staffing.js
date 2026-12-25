@@ -12,7 +12,7 @@ export function validateStaffing(value, activityId) {
         (value.eligibleAssignees != null && !Array.isArray(value.eligibleAssignees)) ||
         value.assignments.some((assignment) => assignment.completions != null && !Array.isArray(assignment.completions))
     )
-        throw new Error('Máy chủ chưa trả về dữ liệu phân công và tuyển mộ hợp lệ.');
+        throw new Error('Chưa tải được thông tin phân công và tuyển nhân sự. Hãy thử lại.');
     return value;
 }
 export async function getActivityStaffing(api, activityId) {
@@ -42,17 +42,17 @@ export function validateStaffingMutationReceipt(value, activityId, previousVersi
         !Number.isSafeInteger(value.version) ||
         value.version <= previousVersion
     )
-        throw new Error('Máy chủ chưa xác nhận thay đổi. Vui lòng tải lại trước khi thử tiếp.');
+        throw new Error('Chưa xác nhận được thay đổi. Hãy tải lại để kiểm tra trước khi thử lại.');
     return value;
 }
 export function recruitmentPayload(draft, actions) {
-    if (!draft.title.trim()) throw new Error('Nhập tên đợt tuyển mộ.');
+    if (!draft.title.trim()) throw new Error('Nhập tên đợt tuyển nhân sự.');
     if (
         !['PUBLIC', 'PRIVATE'].includes(draft.visibility) ||
         !['SCHOOL_STUDENTS', 'CLUB_MEMBERS'].includes(draft.eligibility) ||
         (draft.visibility === 'PRIVATE' && draft.eligibility !== 'CLUB_MEMBERS')
     )
-        throw new Error('Phạm vi tuyển mộ không hợp lệ.');
+        throw new Error('Chọn chế độ hiển thị và người được đăng ký. Khi chọn Riêng tư trong CLB, chỉ Thành viên CLB được đăng ký.');
     const positions = draft.positions
         .filter((position) => position.selected)
         .map((position) => ({
@@ -60,7 +60,7 @@ export function recruitmentPayload(draft, actions) {
             capacity: Number(position.capacity),
             assignmentKind: position.assignmentKind,
         }));
-    if (!positions.length) throw new Error('Chọn ít nhất một vị trí gắn với action.');
+    if (!positions.length) throw new Error('Chọn ít nhất một nhiệm vụ để mở tuyển.');
     for (const position of positions)
         if (
             !actions.some((action) => String(action.id) === String(position.actionRuleId)) ||
@@ -68,7 +68,7 @@ export function recruitmentPayload(draft, actions) {
             position.capacity < 1 ||
             !['HOST', 'STAFF'].includes(position.assignmentKind)
         )
-            throw new Error('Vị trí cần action hợp lệ, số lượng nguyên dương và loại phân công host/staff.');
+            throw new Error('Với mỗi vị trí, hãy chọn nhiệm vụ, nhập ít nhất 1 người và chọn Host hoặc Staff.');
     return {
         title: draft.title.trim(),
         description: draft.description.trim(),
@@ -84,10 +84,10 @@ const reviewMessages = {
     HOST_REQUIRED: 'Hoạt động cần ít nhất một Host.',
     ASSIGNMENT_HAS_COMPLETIONS: 'Phân công đã có lượt thực hiện nên không thể đổi người.',
     POSITION_UNAVAILABLE: 'Vị trí này không còn mở.',
-    RECRUITMENT_CLOSED: 'Đợt tuyển mộ đã ngừng nhận đơn.',
+    RECRUITMENT_CLOSED: 'Đợt tuyển nhân sự đã ngừng nhận đơn.',
 };
 
 export const staffingError = (issue) =>
     reviewMessages[issue?.code] || ([404, 405, 501].includes(issue?.status)
-        ? 'Máy chủ chưa hỗ trợ phân công và tuyển mộ hoạt động. Chưa có thay đổi nào được xác nhận.'
-        : issue?.message || 'Không thể tải hoặc cập nhật phân công và tuyển mộ.');
+        ? 'Hiện chưa dùng được tính năng phân công và tuyển nhân sự. Hãy tải lại để kiểm tra thay đổi trước khi thử lại.'
+        : issue?.message || 'Chưa thể tải hoặc cập nhật thông tin nhân sự. Hãy thử lại.');

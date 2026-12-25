@@ -64,5 +64,5 @@ test('staffing mutation preserves action identity, version and idempotency witho
             .version,
         2,
     );
-    assert.match(staffingError({ status: 404 }), /chưa hỗ trợ/);
+    assert.match(staffingError({ status: 404 }), /chưa dùng được tính năng phân công và tuyển nhân sự/);
 });

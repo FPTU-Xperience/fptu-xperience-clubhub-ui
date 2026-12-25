@@ -48,7 +48,7 @@ export function governanceCatalog(value, clubId, actorId) {
                 item.permissionCodes.some((code) => !value.permissions.some((p) => p.code === code)),
         )
     )
-        throw new Error('Danh mục quyền chưa được máy chủ xác nhận cho tài khoản và CLB này.');
+        throw new Error('Chưa tải được quyền của bạn tại CLB này. Hãy thử lại.');
     return value;
 }
 export function governanceConfiguration(value, semesterId) {
@@ -76,7 +76,7 @@ export function governanceConfiguration(value, semesterId) {
         ) ||
         new Set(value.groups.map((group) => group.id)).size !== value.groups.length
     )
-        throw new Error('Cấu trúc BQL không khớp học kỳ hoặc có dữ liệu phân công không hợp lệ.');
+        throw new Error('Chưa tải được danh sách ban quản lý của học kỳ này. Hãy tải lại.');
     return value;
 }
 export function governanceTerm(value, clubId, actorId, period) {
@@ -138,16 +138,16 @@ export function governancePage(value, clubId, semesterId = null) {
 }
 export function governanceReceipt(value, clubId, semesterId, kind) {
     if (!same(value?.clubId, clubId) || (semesterId && !same(value.semesterId, semesterId)))
-        throw new Error('Kết quả thay đổi không khớp phạm vi đang xem.');
+        throw new Error('Chưa xác nhận được thay đổi cho CLB và học kỳ đang xem. Hãy tải lại để kiểm tra.');
     if (kind === 'report') {
         if (!governanceGuid(value.id) || value.status !== 'SUBMITTED' || value.permissionsChanged !== false)
-            throw new Error('Chưa xác nhận được bản chụp báo cáo.');
+            throw new Error('Chưa xác nhận được báo cáo đã lưu. Hãy tải lại để kiểm tra.');
     } else if (
         kind !== 'nominate' &&
         kind !== 'transfer' &&
         (!governanceGuid(value.version) || !governanceGuid(value.revisionId))
     )
-        throw new Error('Chưa xác nhận được phiên bản cấu trúc mới.');
+        throw new Error('Chưa xác nhận được thay đổi của ban quản lý. Hãy tải lại để kiểm tra.');
     else if (kind === 'nominate' && (!governanceGuid(value.id) || value.status !== 'PENDING'))
         throw new Error('Chưa xác nhận được đề nghị bổ nhiệm.');
     else if (kind === 'transfer' && (!positive(value.id) || value.status !== 'Pending'))
@@ -156,7 +156,7 @@ export function governanceReceipt(value, clubId, semesterId, kind) {
 }
 export function governanceError(error) {
     return error?.status === 409
-        ? 'Dữ liệu hoặc quyền đã thay đổi. Tải lại bản mới trước khi thực hiện tiếp.'
+        ? 'Thông tin CLB hoặc quyền của bạn vừa thay đổi. Hãy tải lại trước khi tiếp tục.'
         : error?.status === 403
           ? 'Bạn không còn quyền thực hiện thao tác này trong CLB.'
           : error?.message || 'Không thể cập nhật BQL. Vui lòng thử lại.';

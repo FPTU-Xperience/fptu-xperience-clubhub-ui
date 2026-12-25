@@ -83,7 +83,7 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
     const change = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
     return (
         <V2Modal
-            title={recruitment ? 'Chỉnh sửa đợt tuyển mộ' : 'Tạo đợt tuyển mộ'}
+            title={recruitment ? 'Chỉnh sửa đợt tuyển nhân sự' : 'Tạo đợt tuyển nhân sự'}
             wide
             onClose={() => !busy && onClose()}
         >
@@ -95,7 +95,7 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
                 }}
             >
                 <fieldset disabled={busy}>
-                    <StaffingField label={<> Tên đợt tuyển mộ </>}>
+                    <StaffingField label={<> Tên đợt tuyển nhân sự </>}>
                         {' '}
                         <input
                             value={draft.title}
@@ -144,7 +144,7 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
                             </select>{' '}
                         </StaffingField>
                     </div>
-                    <h3>Vị trí theo action đã duyệt</h3>
+                    <h3>Vị trí cho các nhiệm vụ đã duyệt</h3>
                     {draft.positions.map((position, index) => (
                         <div className="v2-staffing-position-editor" key={position.actionRuleId}>
                             <label className="v2-staffing-checkbox">
@@ -207,7 +207,7 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
                         </div>
                     ))}
                     <p>
-                        Đợt tuyển mộ này cũng hiển thị trong mục Phân công và Tuyển mộ của CLB. Người được chọn vẫn
+                        Đợt tuyển này cũng xuất hiện trong mục Phân công và tuyển nhân sự của CLB. Người được chọn vẫn
                         cần hoàn thành hành động để được xét ghi nhận Xperience Point.
                     </p>
                     {error && <p role="alert">{error}</p>}
@@ -215,7 +215,7 @@ function RecruitmentEditor({ data, busy, error, onClose, onSave }) {
                         <button type="button" className="v2-button" onClick={onClose}>
                             Hủy
                         </button>
-                        <button className="v2-button v2-button--primary">{busy ? 'Đang lưu…' : 'Lưu đợt tuyển mộ'}</button>
+                        <button className="v2-button v2-button--primary">{busy ? 'Đang lưu…' : 'Lưu đợt tuyển nhân sự'}</button>
                     </footer>
                 </fieldset>
             </form>
@@ -305,10 +305,10 @@ export default function ActivityStaffingPanel({
     if (status === 'empty' && manageStaffing) {
         return (
             <section className="v2-activity-staffing">
-                <h2>{mode === 'assignments' ? 'Phân công hoạt động' : 'Tuyển dụng nhân sự'}</h2>
+                <h2>{mode === 'assignments' ? 'Phân công hoạt động' : 'Tuyển nhân sự'}</h2>
                 {mode === 'assignments' && <ActivityAssignmentRoster contactPoint={contactPoint} status={status} />}
                 <p className="v2-staffing-notice" role="status">
-                    Hoạt động này chưa có kế hoạch được CTSV duyệt. Cần có kế hoạch và nhiệm vụ đã duyệt để {mode === 'assignments' ? 'phân công theo nhiệm vụ' : 'tạo đợt tuyển dụng'}.
+                    CTSV cần duyệt kế hoạch hoạt động và các nhiệm vụ trước khi bạn có thể {mode === 'assignments' ? 'phân công theo nhiệm vụ' : 'mở đợt tuyển nhân sự'}.
                 </p>
                 <button type="button" className="v2-button" onClick={reload}>Kiểm tra lại</button>
             </section>
@@ -322,7 +322,7 @@ export default function ActivityStaffingPanel({
                 <ActivityAssignmentRoster contactPoint={contactPoint} status={status} />
             </section>}
             {(status !== 'empty' || mode !== 'assignments') && (
-                <PageState status={status} title={status === 'empty' ? 'Chưa có đợt tuyển mộ' : undefined}
+                <PageState status={status} title={status === 'empty' ? 'Chưa có đợt tuyển nhân sự' : undefined}
                     description={readError} onRetry={reload} />
             )}
         </>
@@ -352,10 +352,10 @@ export default function ActivityStaffingPanel({
         <section className="v2-activity-staffing">
             <header>
                 <div>
-                    <h2>{mode === 'assignments' ? 'Phân công hoạt động' : 'Tuyển mộ nhân sự'}</h2>
+                    <h2>{mode === 'assignments' ? 'Phân công hoạt động' : 'Tuyển nhân sự'}</h2>
                     <p>
                         {mode === 'assignments'
-                            ? 'Xem vai trò Host, Staff và hành động của từng người.'
+                            ? 'Xem ai giữ vai trò Host hoặc Staff và nhiệm vụ của từng người.'
                             : 'Xem các vị trí cần tuyển và theo dõi đơn ứng tuyển.'}
                     </p>
                 </div>
@@ -377,13 +377,13 @@ export default function ActivityStaffingPanel({
                             disabled={busy || !data.actions.length}
                             onClick={editRecruitment}
                         >
-                            Chỉnh sửa đợt tuyển mộ
+                            Chỉnh sửa đợt tuyển nhân sự
                         </button>
                     )}
                 </div>
             </header>
             {manageStaffing && approved && (mode === 'assignments' ? !canAssign : !canRecruit) && (
-                <p className="v2-staffing-notice">Chỉ có thể cập nhật khi hoạt động còn mở trong học kỳ đang hoạt động.</p>
+                <p className="v2-staffing-notice">Bạn chỉ có thể cập nhật nhân sự khi hoạt động còn mở và học kỳ của hoạt động đang diễn ra.</p>
             )}
             {manageStaffing && approved && !data.actions.length && (
                 <p className="v2-staffing-notice">Kế hoạch đã duyệt chưa có nhiệm vụ để phân công hoặc tuyển người.</p>
@@ -400,7 +400,7 @@ export default function ActivityStaffingPanel({
             {notice && <p role="status">{notice}</p>}
             {mode === 'assignments' ? (
                 <>
-                    {!manager && !caps.canVerify && <p>Danh sách host/staff của hoạt động. Minh chứng chỉ hiển thị cho chủ sở hữu và người có quyền xác minh.</p>}
+                    {!manager && !caps.canVerify && <p>Chỉ người gửi và người có quyền kiểm tra mới xem được minh chứng.</p>}
                     <ActivityAssignmentRoster rows={[...roster.values()]} contactPoint={contactPoint} />
                     {assignments.length > 0 && (
                         <div className="v2-staffing-assignment-list">
@@ -516,13 +516,13 @@ export default function ActivityStaffingPanel({
             ) : !recruitment ? (
                 canRecruit && data.actions.length > 0 ? (
                     <section className="v2-staffing-recruitment-heading">
-                        <h3>Tạo đợt tuyển mộ đầu tiên</h3>
+                        <h3>Tạo đợt tuyển nhân sự đầu tiên</h3>
                         <p>Chọn các nhiệm vụ đã duyệt cần tuyển Host hoặc Staff.</p>
                         <button type="button" className="v2-button v2-button--primary" disabled={busy} onClick={editRecruitment}>
-                            Tạo đợt tuyển mộ
+                            Tạo đợt tuyển nhân sự
                         </button>
                     </section>
-                ) : !manageStaffing && <PageState status="empty" title="Chưa có đợt tuyển mộ" />
+                ) : !manageStaffing && <PageState status="empty" title="Chưa có đợt tuyển nhân sự" />
             ) : (
                 <>
                     <div className="v2-staffing-recruitment-heading">
@@ -545,7 +545,7 @@ export default function ActivityStaffingPanel({
                                         mutate(
                                             'recruitment/status',
                                             { status: 'OPEN', expectedVersion: data.version },
-                                            'Đợt tuyển mộ đã mở nhận đơn.',
+                                            'Đã mở nhận đơn tuyển nhân sự.',
                                             'PATCH',
                                         )
                                     }
@@ -562,7 +562,7 @@ export default function ActivityStaffingPanel({
                                         mutate(
                                             'recruitment/status',
                                             { status: 'CLOSED', expectedVersion: data.version },
-                                            'Đợt tuyển mộ đã ngừng nhận đơn.',
+                                            'Đã ngừng nhận đơn tuyển nhân sự.',
                                             'PATCH',
                                         )
                                     }
@@ -582,13 +582,13 @@ export default function ActivityStaffingPanel({
                                 </p>
                                 <p>
                                     {Number.isFinite(position.rawXpPerOccurrence)
-                                        ? `${xp(position.rawXpPerOccurrence)} raw Xperience Point/lượt dự kiến`
-                                        : 'Tạm hoãn tính điểm; nhận vị trí không phát sinh điểm.'}
+                                        ? `${xp(position.rawXpPerOccurrence)} Xperience Point dự kiến mỗi lượt`
+                                        : 'Vị trí này chưa có điểm dự kiến.'}
                                 </p>
                                 {position.myAssignmentId ? (
                                     <p className="v2-staffing-notice">Bạn đã nhận vị trí này.</p>
                                 ) : position.myApplication?.status === 'PENDING' ? (
-                                    <p role="status">Đơn của bạn đang chờ duyệt. Chưa có phân công hoặc Xperience Point.</p>
+                                    <p role="status">Đơn của bạn đang chờ duyệt.</p>
                                 ) : (
                                     <>
                                         {position.myApplication?.status === 'REJECTED' && <p>Đơn chưa được duyệt: {position.myApplication.reason}</p>}
@@ -671,7 +671,7 @@ export default function ActivityStaffingPanel({
                             mutate(
                                 'recruitment',
                                 { ...body, expectedVersion: data.version },
-                                'Đã lưu đợt tuyển mộ.',
+                                'Đã lưu đợt tuyển nhân sự.',
                                 recruitment ? 'PATCH' : 'POST',
                             );
                         } catch (issue) {
@@ -692,7 +692,7 @@ export default function ActivityStaffingPanel({
                                 !candidates.some((person) => String(person.userId) === values.userId) ||
                                 !data.actions.some((action) => String(action.id) === String(actionRuleId))
                             ) {
-                                setError('Chọn người và action hợp lệ.');
+                                setError('Chọn thành viên và nhiệm vụ cần phân công.');
                                 return;
                             }
                             mutate(
@@ -781,13 +781,13 @@ export default function ActivityStaffingPanel({
                                 (row) => String(row.id) === String(submitting.actionRuleId),
                             );
                             if (!['ATTENDANCE', 'WORK_REVIEW'].includes(action?.verificationMethod)) {
-                                setError('Nguồn action không hợp lệ.');
+                                setError('Nhiệm vụ này chưa có cách xác nhận hoàn thành. Hãy liên hệ ban tổ chức.');
                                 return;
                             }
                             mutate(
                                 `assignments/${encodeURIComponent(submitting.id)}/${action.verificationMethod === 'ATTENDANCE' ? 'attendance-claims' : 'completions'}`,
                                 { ...fields, expectedVersion: data.version },
-                                'Đã nộp minh chứng để xác minh độc lập; chưa cộng XP.',
+                                'Đã gửi minh chứng. Hãy chờ người phụ trách xác nhận hoàn thành.',
                             );
                         }}
                     >

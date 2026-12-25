@@ -41,11 +41,11 @@ export default function ActivitiesPage({ api, sessionKey }) {
     return (
         <div className="v2-public-content v2-activities-page">
             <header className="v2-page-heading">
-                <h1 className="v2-page-heading-title">{recruitment ? 'Hoạt động đang tuyển dụng' : 'Tất cả hoạt động'}</h1>
+                <h1 className="v2-page-heading-title">{recruitment ? 'Hoạt động đang tuyển nhân sự' : 'Tất cả hoạt động'}</h1>
             </header>
             <nav className="v2-tabs" aria-label="Nội dung Hoạt động">
                 <button type="button" className={!recruitment ? 'active' : ''} aria-pressed={!recruitment} onClick={() => changeView(false)}>Hoạt động</button>
-                <button type="button" className={recruitment ? 'active' : ''} aria-pressed={recruitment} onClick={() => changeView(true)}>Tuyển dụng</button>
+                <button type="button" className={recruitment ? 'active' : ''} aria-pressed={recruitment} onClick={() => changeView(true)}>Tuyển nhân sự</button>
             </nav>
             <ActivityDirectory key={`${sessionKey}:${recruitment}`} api={api} sessionKey={sessionKey} recruitment={recruitment} />
         </div>
@@ -138,7 +138,7 @@ function ActivityDirectory({ api, sessionKey, recruitment }) {
                                             activity={item}
                                             interactionApi={api}
                                             onOpen={openActivity}
-                                            openLabel={recruitment ? 'Xem vị trí tuyển dụng' : undefined}
+                                            openLabel={recruitment ? 'Xem vị trí cần tuyển' : undefined}
                                         />
                                     </div>
                                 ))}
@@ -151,7 +151,7 @@ function ActivityDirectory({ api, sessionKey, recruitment }) {
                 </>
             ) : (
                 <PageState status={result.status} onRetry={result.retry}
-                    title={recruitment && result.status === 'empty' ? 'Chưa có hoạt động đang tuyển dụng' : undefined}
+                    title={recruitment && result.status === 'empty' ? 'Chưa có hoạt động đang tuyển nhân sự' : undefined}
                     description={recruitment && result.status === 'empty' ? 'Các hoạt động còn vị trí phù hợp sẽ xuất hiện tại đây.' : undefined} />
             )}
         </>

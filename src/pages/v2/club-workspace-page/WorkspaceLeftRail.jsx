@@ -30,7 +30,7 @@ import useRailDropdown from '../../../components/v2/common/leftrail/useRailDropd
 export const workspaceSections = [
     ['', 'Trang chủ', Home],
     ['activities', 'Hoạt động', CalendarDays],
-    ['quests', 'Phân công và Tuyển mộ', Flag],
+    ['quests', 'Phân công và tuyển nhân sự', Flag],
     ['members', 'Thành viên', Users],
     ['points', 'Điểm & thành tích', Award],
     ['gifts', 'Kho quà', Gift],

@@ -148,3 +148,21 @@ The club overview labels the membership summary Điều kiện tham gia and keep
 Overview and the Điều kiện và nội quy tab share the complete condition and rules panels, including authorized edit actions.
 
 Club introductory content displays embedded images on their own line and uses the image itself to open or download the file.
+
+## ClubHub wording for warnings, errors and instructions
+
+- Attendance and registration schedules identify which time to change. If a save cannot be confirmed, the message tells users where to check the result before retrying.
+- Use “Tuyển nhân sự” for event staffing on public activity pages and in the club workspace. Use “Tuyển bổ sung” when the activity form offers to fill open positions.
+- Use “Nhiệm vụ” in staffing and XP reports. Present the XP pause as an explanation of what happens when users assign or complete work.
+- Clarify who reviews experience submissions, how budgets and report points are approved, and what to check when the rewards wallet, recommendations, media uploads or notifications fail to load.
+
+## Student missions, rewards and tournament results
+
+- Add Nhiệm vụ to student navigation and show published campus rewards on the linked mission, including stock and whether the student already owns the reward.
+- Split Lịch trình của tôi into Lịch hoạt động and Cuộc thi. Read ranks from the official standings and show a separate state for entries without a rank.
+
+## Attendance choice for a new contest
+
+- Choose Đây là cuộc thi and set Yêu cầu điểm danh in the activity application. Keep the approved mode in the contest and show it during Admin review.
+- A contest without required attendance uses an online venue and a submission activity in the plan.
+- A contest with required attendance uses verified attendance for ranking eligibility. Existing contests without an approved attendance choice retain their current ranking rule.

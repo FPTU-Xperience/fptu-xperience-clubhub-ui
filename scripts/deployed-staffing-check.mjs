@@ -59,12 +59,12 @@ try {
             await page.locator('.v2-activity-profile-identity h1').waitFor();
             await page.getByRole('navigation', { name: 'Nội dung hoạt động' }).getByRole('button', { name: tab, exact: true }).click();
         };
-        await open('Tuyển dụng');
+        await open('Tuyển nhân sự');
         await page.getByRole('button', { name: 'Đăng ký vị trí', exact: true }).click();
         await page.getByText('Đơn của bạn đang chờ duyệt.', { exact: false }).waitFor();
         assert.equal(assignment, null);
-        await open('Tuyển dụng'); await page.getByText('Đơn của bạn đang chờ duyệt.', { exact: false }).waitFor();
-        actor = 200; await open('Tuyển dụng');
+        await open('Tuyển nhân sự'); await page.getByText('Đơn của bạn đang chờ duyệt.', { exact: false }).waitFor();
+        actor = 200; await open('Tuyển nhân sự');
         await page.getByRole('button', { name: 'Duyệt đơn', exact: true }).click();
         await page.getByRole('button', { name: 'Xác nhận quyết định' }).click();
         await page.getByText('Đã duyệt đơn và tạo phân công.', { exact: false }).waitFor();

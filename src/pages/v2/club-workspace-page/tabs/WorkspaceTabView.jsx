@@ -11,7 +11,7 @@ import StudentDeclarationsTab from './student-declarations/StudentDeclarationsTa
 
 const views = {
     'Hoạt động': ActivitiesTab,
-    'Phân công và Tuyển mộ': QuestsTab,
+    'Phân công và tuyển nhân sự': QuestsTab,
     'Thành viên': MembersTab,
     'Điểm & thành tích': PointsTab,
     'Kho quà': GiftsTab,

@@ -385,7 +385,10 @@ try {
         assert.equal(await openQr.count(), 0);
         blocked = true;
         await page.getByRole('button', { name: 'Tải lại', exact: true }).click();
-        await page.getByText('Chưa thể tạo phiên:', { exact: false }).waitFor();
+        await page.getByText(
+            'Để tạo phiên điểm danh, hãy công khai hoạt động và kiểm tra chính sách Xperience Point đã được duyệt.',
+            { exact: true },
+        ).waitFor();
         assert.equal(await page.getByRole('button', { name: 'Tạo phiên điểm danh', exact: true }).count(), 0);
         await page.screenshot({ path: `TestResults/attendance/blocked-${width}.png`, fullPage: true });
         await page.getByRole('button', { name: 'Vai sinh viên A', exact: true }).click();

@@ -152,7 +152,7 @@ try {
             await delay(100);
             if (name === 'personal-experience-club-reference')
                 await evaluate(
-                    `[...document.querySelectorAll('main h2')].find(e=>e.textContent==='Tham chiếu từ CLB').closest('section').scrollIntoView({block:'start'})`,
+                    `[...document.querySelectorAll('main h2')].find(e=>e.textContent==='Cách gửi hồ sơ').closest('section').scrollIntoView({block:'start'})`,
                 );
             assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'), `${name} overflow ${width}`);
             if ([1440, 375].includes(width)) await shot(`${name}-${width}`);
@@ -193,7 +193,7 @@ try {
     await delay(100);
     await evaluate(`document.querySelector('input[name="referenceMode"]:not(:checked)').click()`);
     await delay(100);
-    await fill('CLB tham chiếu', '7');
+    await fill('CLB xem hồ sơ', '7');
     await expect('Hồ sơ được CLB xem xét trước');
     assert.equal(
         await evaluate(

@@ -92,7 +92,7 @@ test('club declaration queue accepts the canonical empty page and rejects missin
     );
     assert.deepEqual(result.items, []);
     assert.equal(result.totalPages, 1);
-    await assert.rejects(() => loadClubDeclarations({ request: async () => ({ items: [] }) }, 7), /phân trang/);
+    await assert.rejects(() => loadClubDeclarations({ request: async () => ({ items: [] }) }, 7), /Chưa tải được danh sách hồ sơ trải nghiệm của CLB này/);
 });
 
 test('club list and detail preserve denial/stale/mismatched scope instead of using samples or trusting a URL', async () => {
@@ -120,7 +120,7 @@ test('club list and detail preserve denial/stale/mismatched scope instead of usi
                 },
                 7,
             ),
-        /phân trang/,
+        /Chưa tải được danh sách hồ sơ trải nghiệm của CLB này/,
     );
     await assert.rejects(
         () => loadClubDeclarationDetail({ request: async () => ({ id: 'x', clubId: 8 }) }, 7, 'x'),

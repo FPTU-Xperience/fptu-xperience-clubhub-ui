@@ -293,7 +293,7 @@ export default function V2Access({ children }) {
         return (
             <div className="v2-access-shell v2-access-page">
                 <div className="v2-access-loading">
-                    <p role="alert">{state.error.message || 'Không thể tải hồ sơ onboarding.'}</p>
+                    <p role="alert">{state.error.message || 'Chưa tải được thông tin để thiết lập hồ sơ. Hãy thử lại.'}</p>
                     <button type="button" className="v2-button" onClick={() => setAttempt((value) => value + 1)}>
                         Thử lại
                     </button>

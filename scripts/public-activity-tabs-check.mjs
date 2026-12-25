@@ -107,12 +107,12 @@ try {
         await visit('Phân công');
         await page.getByText('Chưa công bố Host.', { exact: true }).waitFor();
         await page.getByText('Chưa công bố staff chính.', { exact: true }).waitFor();
-        assert.equal(await nav.getByRole('button', { name: 'Tuyển dụng', exact: true }).count(), 0);
+        assert.equal(await nav.getByRole('button', { name: 'Tuyển nhân sự', exact: true }).count(), 0);
         staffed = true;
         for (const tab of ['Tài liệu', 'Media', 'Tài liệu', 'Phân công']) await visit(tab);
         await page.getByRole('heading', { name: 'Người điều phối', exact: true }).waitFor();
         await page.getByRole('heading', { name: 'Nhân sự chính', exact: true }).waitFor();
-        for (const tab of ['Tuyển dụng', 'Phân công', 'Tuyển dụng']) await visit(tab);
+        for (const tab of ['Tuyển nhân sự', 'Phân công', 'Tuyển nhân sự']) await visit(tab);
         await page.getByRole('heading', { name: 'Hỗ trợ workshop', exact: true }).waitFor();
         assert.equal(counts.staffing, 6, 'The profile checks positions on load and refreshes staffing on each entry');
         assert.equal(await attendanceTab.count(), 0);

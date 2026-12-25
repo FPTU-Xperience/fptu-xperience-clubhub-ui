@@ -164,9 +164,9 @@ try {
         await page.locator('.v2-activity-staffing').getByText(/Hậu cần/).first().waitFor();
         await page.screenshot({ path: `TestResults/event-tasks/direct-assignment-${width}.png`, fullPage: true });
         await page.getByRole('button', { name: '← Quay lại danh sách', exact: true }).click();
-        await page.getByRole('button', { name: 'Tuyển mộ (1)', exact: true }).click();
+        await page.getByRole('button', { name: 'Tuyển nhân sự (1)', exact: true }).click();
         await page.locator('.v2-club-recruitment-list > button').click();
-        await page.getByRole('heading', { name: 'Tuyển mộ nhân sự', exact: true }).waitFor();
+        await page.getByRole('heading', { name: 'Tuyển nhân sự', exact: true }).waitFor();
         actor = 105;
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.getByRole('button', { name: 'Tất cả (1)', exact: true }).waitFor();

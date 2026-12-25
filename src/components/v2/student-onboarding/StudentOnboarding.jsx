@@ -119,7 +119,7 @@ export default function StudentOnboarding({ user, snapshot, api, onComplete, onR
                 </section>
                 <form className="v2-onboarding-form" onSubmit={submit} aria-busy={busy}>
                     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-                        <nav className="v2-onboarding-steps" aria-label="Tiến trình onboarding">
+                        <nav className="v2-onboarding-steps" aria-label="Tiến độ thiết lập hồ sơ">
                             {['Email', 'Hồ sơ', 'Sở thích'].map((label, index) => (
                                 <span key={label} aria-current={step === index + 1 ? 'step' : undefined}>
                                     <b>{index + 1}</b>

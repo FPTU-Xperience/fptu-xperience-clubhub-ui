@@ -107,7 +107,7 @@ export function experiencePayload(form, evidenceRefs) {
         (form.referenceMode === 'CLUB' &&
             (!Number.isSafeInteger(Number(form.referenceClubId)) || Number(form.referenceClubId) <= 0))
     )
-        throw new Error('Chọn CLB tham chiếu hợp lệ.');
+        throw new Error('Chọn một CLB bạn đang tham gia để gửi hồ sơ.');
     const kind = {
         competition: 'Thi đấu / cuộc thi bên ngoài',
         certificate: 'Chứng chỉ',

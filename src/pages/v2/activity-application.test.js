@@ -5,6 +5,7 @@ import {
     ACTIVITY_SCALES,
     actionEstimate,
     changePlannedAttendees,
+    changeContestAttendance,
     applicationEstimate,
     applicationPayload,
     applicationPermission,
@@ -22,6 +23,22 @@ import {
     applicationValidationIssue,
 } from './activity-application/activity-application-data.js';
 import { applicationDraftKey, readApplicationDraft, writeApplicationDraft } from './activity-application/application-local-draft.js';
+
+test('contest mode sends a stable participant action and no venue when attendance is off', () => {
+    const draft = { ...newFixedApplication(7, 'FA26'), location: 'Phòng S201', venueIds: [12], isContest: true };
+    const offline = changeContestAttendance(draft, true);
+    assert.equal(applicationPayload(offline).contestRequiresAttendance, true);
+    assert.deepEqual(applicationPayload(offline).venueIds, [12]);
+    const online = applicationPayload(changeContestAttendance(offline, false));
+    assert.equal(online.contestRequiresAttendance, false);
+    assert.equal(online.location, 'Trực tuyến');
+    assert.equal(online.venueIds, undefined);
+    assert.equal(online.actions[0].clientId, draft.actions[0].clientId);
+    assert.equal(online.actions[0].verificationMethod, 'WORK_REVIEW');
+    const ordinary = applicationPayload({ ...offline, isContest: false });
+    assert.equal(ordinary.contestRequiresAttendance, undefined);
+    assert.equal(ordinary.actions[0].verificationMethod, 'ATTENDANCE');
+});
 
 test('new automatic funded plan uses official effort tier, shared scale and derived caps', () => {
     const fresh = newActivityPlan(7, 'FA26');

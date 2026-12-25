@@ -191,7 +191,7 @@ test('student detail never falls back to management reads or treats unavailable 
     assert.equal(value.resourceAvailability, 'ACCESS_DENIED');
     await assert.rejects(
         loadStudentRecommendations({ request: async () => ({ items: [], available: false }) }),
-        /chưa khả dụng/,
+        /Chưa tải được gợi ý dành cho bạn/,
     );
 });
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CalendarDays, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Gift, RefreshCw } from 'lucide-react';
 import PageState from '../../../components/v2/PageState';
+import { loadStudentQuestRewards } from '../../../services/campus-rewards';
 import { loadStudentQuests, questAction } from '../../../services/student-quests';
 import { clubPointPillars } from '../../../services/club-points';
 import './StudentQuests.css';
@@ -15,6 +16,32 @@ const states = {
 };
 const pillars = Object.fromEntries(clubPointPillars);
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' });
+
+function QuestRewards({ state, questId, completed }) {
+    const rewards = state.data?.get(questId.toLowerCase()) ?? [];
+    return (
+        <section className="campus-quest-rewards" aria-label="Phần thưởng nhiệm vụ">
+            <h3><Gift size={17} aria-hidden="true" /> Phần thưởng</h3>
+            {!state.data ? (
+                <p>{state.failed ? 'Chưa tải được phần thưởng.' : 'Đang tải phần thưởng…'}</p>
+            ) : rewards.length ? (
+                <ul>
+                    {rewards.map((reward) => (
+                        <li key={reward.id}>
+                            <strong>{reward.label}</strong>
+                            {reward.description && <p>{reward.description}</p>}
+                            <small>{reward.owned ? 'Đã nhận'
+                                : reward.remaining != null && reward.remaining <= 0 ? 'Đã hết suất'
+                                  : completed ? 'Chưa nhận · Hệ thống tự trao khi đủ điều kiện'
+                                    : reward.remaining != null ? `Tự động trao khi hoàn thành · Còn ${reward.remaining} suất`
+                                      : 'Tự động trao khi hoàn thành'}</small>
+                        </li>
+                    ))}
+                </ul>
+            ) : <p>Chưa có phần thưởng được công bố.</p>}
+        </section>
+    );
+}
 
 function QuestActivityLink({ api, id, index, sessionKey }) {
     const [activity, setActivity] = useState(null);
@@ -32,6 +59,7 @@ function QuestActivityLink({ api, id, index, sessionKey }) {
 export default function StudentQuests({ api, sessionKey, questId }) {
     const [result, setResult] = useState({ loading: true }),
         [revision, refresh] = useState(0);
+    const [rewards, setRewards] = useState({});
     const [busy, setBusy] = useState(null),
         [error, setError] = useState('');
     const lock = useRef(false),
@@ -39,6 +67,7 @@ export default function StudentQuests({ api, sessionKey, questId }) {
     useEffect(() => {
         let active = true;
         setResult({ loading: true });
+        setRewards({});
         loadStudentQuests(api)
             .then((data) => {
                 if (active) setResult(data);
@@ -46,6 +75,10 @@ export default function StudentQuests({ api, sessionKey, questId }) {
             .catch((issue) => {
                 if (active) setResult({ error: issue.message });
             });
+        loadStudentQuestRewards(api).then(
+            (data) => { if (active) setRewards({ data }); },
+            () => { if (active) setRewards({ failed: true }); },
+        );
         return () => {
             active = false;
         };
@@ -115,6 +148,7 @@ export default function StudentQuests({ api, sessionKey, questId }) {
                                 {participation && (
                                     <p>{participation.verifiedContributionCount} đóng góp đã xác minh</p>
                                 )}
+                                <QuestRewards state={rewards} questId={quest.id} completed={state === 'COMPLETED'} />
                                 <div className="campus-quest-links">
                                     {quest.eligibleActivityIds?.map((id, index) => (
                                         <QuestActivityLink key={id} api={api} id={id} index={index} sessionKey={sessionKey} />
