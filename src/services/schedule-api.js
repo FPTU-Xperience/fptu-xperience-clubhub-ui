@@ -31,7 +31,7 @@ export function createStudyScheduleApi(api) {
     const path = (period) => `/api/users/me/study-schedule/${periodPath(period)}/${segment(period.block)}`;
     const remember = (user, period, result) => {
         if (typeof result?.version !== 'string' || typeof result?.calendarVersion !== 'string')
-            throw new Error('Máy chủ chưa trả version lịch học hợp lệ. Hãy tải lại lịch.');
+            throw new Error('Chưa thể cập nhật lịch học. Hãy tải lại lịch trước khi lưu.');
         versions.set(scope(user, period), {
             expectedVersion: result.version,
             expectedCalendarVersion: result.calendarVersion,

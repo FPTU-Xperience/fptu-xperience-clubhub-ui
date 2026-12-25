@@ -31,20 +31,19 @@ export function ReportXpPreview({ snapshot, applicable }) {
             {snapshot ? (
                 <>
                     <p>
-                        {snapshot.rows.length} dòng sinh viên/action · {format(xpReportTotal(snapshot.rows))} điểm thô
+                        {snapshot.rows.length} dòng điểm · {format(xpReportTotal(snapshot.rows))} điểm
                         đề xuất · {snapshot.changes.length} thay đổi.
                     </p>
                     <p>
                         {snapshot.dirty
-                            ? 'Có chỉnh sửa đang chờ lưu cùng báo cáo.'
-                            : 'Bảng Xperience Point đã tải, sẽ được gắn với báo cáo khi lưu.'}{' '}
-                        Điểm chỉ được ghi nhận sau bước xét duyệt quyết toán của CTSV.
+                            ? 'Bạn có thay đổi về điểm chưa lưu.'
+                            : 'Bảng điểm sẽ được lưu cùng báo cáo.'}{' '}
+                        Điểm chỉ được ghi nhận sau khi CTSV duyệt quyết toán.
                     </p>
                 </>
             ) : (
                 <p>
-                    Chưa có bảng Xperience Point từ máy chủ. Lưu/nộp hiện tại chỉ gửi nội dung báo cáo, chưa gửi hoặc
-                    cộng Xperience Point.
+                    Báo cáo hiện chưa có bảng Xperience Point. Chọn Tự điền từ minh chứng nếu bạn muốn gửi bảng điểm cùng báo cáo.
                 </p>
             )}
         </div>
@@ -120,7 +119,7 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                 <div>
                     <h2>Báo cáo Xperience Point</h2>
                     <p className="v2-report-editor-hint">
-                        Tổng hợp điểm theo từng sinh viên và từng action, kiểm tra thay đổi trước khi nộp.
+                        Kiểm tra điểm đề xuất của từng sinh viên theo nhiệm vụ trước khi nộp báo cáo.
                     </p>
                 </div>
                 {applicable && (
@@ -148,7 +147,7 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                     )}
                     {!validScope && (
                         <p className="v2-report-xp-notice">
-                            Cần chọn đúng CLB, kỳ báo cáo và hoạt động nguồn để tổng hợp Xperience Point.
+                            Chọn CLB, kỳ báo cáo và hoạt động cần tổng hợp điểm.
                         </p>
                     )}
                     {error && (
@@ -158,15 +157,15 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                     )}
                     <dl className="v2-report-editor-summary">
                         <div>
-                            <dt>Điểm thô đề xuất</dt>
+                            <dt>Điểm đề xuất</dt>
                             <dd>{snapshot ? format(xpReportTotal(rows)) : 'Chưa có dữ liệu'}</dd>
                         </div>
                         <div>
-                            <dt>Sinh viên / action</dt>
-                            <dd>{snapshot ? `${students.length} sinh viên · ${actions.length} action` : '—'}</dd>
+                            <dt>Sinh viên / Nhiệm vụ</dt>
+                            <dd>{snapshot ? `${students.length} sinh viên · ${actions.length} nhiệm vụ` : '—'}</dd>
                         </div>
                         <div>
-                            <dt>Ngân sách Xperience Point thô</dt>
+                            <dt>Quỹ điểm được cấp</dt>
                             <dd>{snapshot ? format(snapshot.budgetRaw) : '—'}</dd>
                         </div>
                     </dl>
@@ -195,14 +194,14 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                             </select>
                         </label>
                         <label className="v2-report-editor-field">
-                            Action
+                            Nhiệm vụ
                             <select
-                                aria-label="Lọc action Xperience Point"
+                                aria-label="Lọc theo nhiệm vụ"
                                 value={action}
                                 onChange={(event) => setAction(event.target.value)}
                                 disabled={!snapshot || loading}
                             >
-                                <option value="">Tất cả action</option>
+                                <option value="">Tất cả nhiệm vụ</option>
                                 {actions.map(([id, title]) => (
                                     <option key={id} value={id}>
                                         {title}
@@ -213,9 +212,9 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                     </div>
                     <div className="v2-report-xp-views" role="group" aria-label="Chế độ xem Xperience Point">
                         {[
-                            ['rows', 'Sinh viên / action'],
+                            ['rows', 'Sinh viên / Nhiệm vụ'],
                             ['students', 'Theo sinh viên'],
-                            ['actions', 'Theo action'],
+                            ['actions', 'Theo nhiệm vụ'],
                             ['changes', 'Lịch sử thay đổi'],
                         ].map(([id, title]) => (
                             <button
@@ -241,16 +240,16 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                     ) : (
                         <>
                             <p className="v2-report-editor-hint">
-                                Đang xem {filtered.length} dòng · {format(xpReportTotal(filtered))} điểm thô đề xuất
+                                Đang xem {filtered.length} dòng · {format(xpReportTotal(filtered))} điểm đề xuất
                             </p>
                             {view === 'rows' && (
                                 <XpTable
-                                    label="Xperience Point theo sinh viên và action"
+                                    label="Xperience Point theo sinh viên và nhiệm vụ"
                                     columns={[
                                         'Sinh viên',
-                                        'Hoạt động / action',
+                                        'Hoạt động / Nhiệm vụ',
                                         'Lượt × điểm',
-                                        'Điểm thô',
+                                        'Điểm đề xuất',
                                         'Minh chứng',
                                         'Thao tác',
                                     ]}
@@ -302,7 +301,7 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                                         view === 'students' ? 'Sinh viên' : 'Action',
                                         'Số dòng',
                                         'Số lượt',
-                                        'Điểm thô đề xuất',
+                                        'Điểm đề xuất',
                                     ]}
                                 >
                                     {[...grouped].map(([id, row]) => (
@@ -324,7 +323,7 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                                 <XpTable
                                     label="Lịch sử chỉnh sửa Xperience Point"
                                     columns={[
-                                        'Sinh viên / action',
+                                        'Sinh viên / Nhiệm vụ',
                                         'Trước → sau',
                                         'Lý do / minh chứng',
                                         'Người sửa / thời gian',
@@ -421,7 +420,7 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                                 onChange={(event) => setEditing({ ...editing, reason: event.target.value })}
                             />
                         </label>
-                        <p>Điểm sau chỉnh sửa: {format(Number(editing.quantity) * editing.points)} điểm thô</p>
+                        <p>Điểm sau chỉnh sửa: {format(Number(editing.quantity) * editing.points)} điểm đề xuất</p>
                         {error && <p role="alert">{error}</p>}
                         <div className="v2-report-xp-views">
                             <button type="button" className="v2-button" onClick={() => setEditing(null)}>

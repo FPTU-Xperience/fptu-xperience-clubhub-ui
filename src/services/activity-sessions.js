@@ -35,7 +35,7 @@ export function validateSessions(value, activityId, student = false) {
         new Set(value.items.map((row) => row.id)).size !== value.items.length ||
         (student && (!Number.isSafeInteger(value.totalPages) || value.totalPages < 0))
     )
-        throw new Error('Máy chủ chưa trả về danh sách phiên điểm danh hợp lệ.');
+        throw new Error('Chưa tải được danh sách phiên điểm danh. Hãy thử lại.');
     return value;
 }
 export function validateAttendanceRoster(value, activityId, sessionId, registeredUsers = false) {
@@ -61,7 +61,7 @@ export function validateAttendanceRoster(value, activityId, sessionId, registere
         (!registeredUsers && new Set(value.items.map((row) => row.memberId)).size !== value.items.length) ||
         new Set(value.items.map((row) => row.userId)).size !== value.items.length
     )
-        throw new Error('Danh sách điểm danh không khớp phiên đang xem.');
+        throw new Error('Chưa tải được danh sách điểm danh của phiên này. Hãy tải lại phiên.');
     return value;
 }
 export function sessionPayload(draft, expectedVersion, editing = false) {
@@ -77,8 +77,11 @@ export function sessionPayload(draft, expectedVersion, editing = false) {
         endAt = instant(draft.endAt),
         opensAt = instant(draft.opensAt),
         closesAt = instant(draft.closesAt);
-    if (!(startAt <= opensAt && opensAt < closesAt && closesAt <= endAt) || !['ONLINE', 'ONSITE'].includes(draft.mode))
-        throw new Error('Cửa sổ điểm danh cần nằm trong thời gian phiên; chọn hình thức trực tuyến hoặc trực tiếp.');
+    if (opensAt >= closesAt) throw new Error('Giờ đóng điểm danh phải sau giờ mở điểm danh.');
+    if (opensAt < startAt) throw new Error('Giờ mở điểm danh phải bằng hoặc sau giờ bắt đầu phiên.');
+    if (closesAt > endAt) throw new Error('Giờ đóng điểm danh phải bằng hoặc trước giờ kết thúc phiên.');
+    if (!['ONLINE', 'ONSITE'].includes(draft.mode))
+        throw new Error('Chọn Trực tuyến hoặc Trực tiếp trong ô Hình thức.');
     return {
         expectedVersion,
         startAt,
@@ -103,7 +106,7 @@ export function checkInPayload(session, challenge, location) {
         session?.sourceActions?.canCheckIn !== true ||
         !['ONLINE', 'ONSITE'].includes(session.attendanceWindow?.mode)
     )
-        throw new Error('Phiên chưa cho phép điểm danh. Tải lại để kiểm tra thời gian và điều kiện.');
+        throw new Error('Bạn chưa thể điểm danh. Hãy tải lại để xem giờ mở điểm danh và trạng thái của phiên.');
     if (!value || value.length > 4096) throw new Error('Nhập mã xác thực hiện tại từ người tổ chức.');
     if (
         session.attendanceWindow.mode === 'ONSITE' &&
@@ -125,7 +128,7 @@ export function validateCheckIn(value, activityId, sessionId) {
         value.status !== 'VERIFIED' ||
         !guid(value.version)
     )
-        throw new Error('Máy chủ chưa xác nhận điểm danh. Tải lại để đối chiếu trước khi thử tiếp.');
+        throw new Error('Chưa xác nhận được lượt điểm danh. Hãy tải lại phiên và kiểm tra kết quả trước khi thử lại.');
     return value;
 }
 
@@ -142,7 +145,7 @@ export function validateManualAttendance(value, activityId, sessionId, status, a
         (attendanceId != null && row.attendanceId !== attendanceId) ||
         (['Present', 'Late'].includes(status) && row.status !== 'VERIFIED')
     )
-        throw new Error('Máy chủ chưa xác nhận đúng lượt điểm danh. Tải lại để đối chiếu.');
+        throw new Error('Chưa xác nhận được thay đổi. Hãy tải lại danh sách và kiểm tra trạng thái điểm danh.');
     return row;
 }
 export async function sessionMutation(api, activityId, path, body, key, method = 'POST', signal) {
@@ -161,7 +164,7 @@ export function validateSessionMutation(value, activityId, previousVersion, crea
         String(value?.activityId) !== String(activityId) ||
         (creating ? !Array.isArray(value.items) || value.items.length < 1 : !Number.isSafeInteger(value.id))
     )
-        throw new Error('Máy chủ chưa xác nhận thay đổi phiên. Tải lại trước khi thử tiếp.');
+        throw new Error('Chưa xác nhận được thay đổi của phiên. Hãy tải lại danh sách phiên trước khi thử lại.');
     return value;
 }
 export function attendanceError(error) {
@@ -169,15 +172,15 @@ export function attendanceError(error) {
         return 'Dữ liệu điểm danh của phiên chưa sẵn sàng. Liên hệ ban tổ chức nếu tải lại vẫn gặp lỗi.';
     if (error?.status === 503)
         return 'Tạm thời không tải được dữ liệu điểm danh. Vui lòng thử lại.';
-    if (error?.code === 'ATTENDANCE_CODE_USED') return 'Mã đã được dùng hoặc sinh viên đã có lượt điểm danh.';
+    if (error?.code === 'ATTENDANCE_CODE_USED') return 'Mã này đã được dùng hoặc bạn đã điểm danh. Hãy kiểm tra trạng thái điểm danh của bạn.';
     if (error?.code === 'REGISTRATION_REQUIRED') return 'Bạn cần đăng ký hoạt động trước khi điểm danh.';
     if (error?.code === 'ATTENDANCE_CLOSED') return 'Phiên này hiện đã đóng điểm danh.';
     if (error?.code === 'INVALID_ATTENDANCE_CHALLENGE' || /QR is invalid|invalid.*challenge|expired.*session/i.test(error?.message || ''))
         return 'Mã xác thực không hợp lệ, đã hết hạn hoặc thuộc phiên khác. Lấy mã mới từ người tổ chức.';
     if (/geofence|accurate location/i.test(error?.message || ''))
-        return 'Vị trí chưa đáp ứng khu vực hoặc độ chính xác của phiên. Lấy lại vị trí hoặc gửi minh chứng để đề nghị xác nhận.';
-    if ([404, 405, 501].includes(error?.status)) return 'Nguồn điểm danh này chưa khả dụng trên máy chủ.';
-    if (error?.status === 409) return 'Dữ liệu hoặc cửa sổ điểm danh đã thay đổi. Tải lại trước khi thử tiếp.';
-    if (error?.status === 403) return 'Bạn chưa đủ quyền hoặc chưa đáp ứng điều kiện điểm danh của phiên.';
+        return 'Bạn đang ngoài khu vực điểm danh hoặc GPS chưa đủ chính xác. Hãy lấy lại vị trí hoặc gửi minh chứng cho ban tổ chức.';
+    if ([404, 405, 501].includes(error?.status)) return 'Hiện chưa thể điểm danh cho phiên này. Hãy liên hệ ban tổ chức nếu bạn cần hỗ trợ.';
+    if (error?.status === 409) return 'Thông tin phiên hoặc giờ điểm danh vừa thay đổi. Hãy tải lại phiên trước khi thử lại.';
+    if (error?.status === 403) return 'Tài khoản của bạn chưa thể điểm danh cho phiên này. Hãy liên hệ ban tổ chức để kiểm tra quyền tham gia.';
     return error?.message || 'Không thể tải hoặc cập nhật điểm danh.';
 }

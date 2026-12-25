@@ -26,6 +26,10 @@
 .campus-quest-links:empty { display: none; }
 .campus-quest-links a { display: inline-flex; align-items: center; gap: 5px; color: #9a3412; text-decoration: underline; text-underline-offset: 3px; }
 .campus-quest-links svg { flex-shrink: 0; }
+.campus-quest-rewards { display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: #fff5ed; }
+.campus-quest-rewards h3 { display: flex; align-items: center; gap: 7px; margin: 0; color: #9a3412; font-size: .88rem; }
+.campus-quest-rewards ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.campus-quest-rewards p, .campus-quest-rewards small { color: #526173; font-size: .82rem; }
 .campus-quest-grid article > button { margin-top: auto; align-self: flex-start; }
 .campus-quests .v2-button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 9px; font: inherit; font-weight: 650; background: #fff; cursor: pointer; }
 .campus-quests .v2-button.primary { color: #fff; background: #b64117; border-color: #b64117; }

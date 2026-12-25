@@ -44,3 +44,16 @@ export async function loadActivityCampusRewards(api, activityId, semester) {
         return { rewards: direct, questUnavailable: true };
     }
 }
+
+export async function loadStudentQuestRewards(api) {
+    const rewards = await loadCampusRewards(api, false);
+    const byQuest = new Map();
+    for (const reward of rewards) {
+        if (reward.status !== 'PUBLISHED' || reward.condition !== 'QUEST_COMPLETED' || !reward.questId) continue;
+        const key = String(reward.questId).toLowerCase();
+        const matches = byQuest.get(key) ?? [];
+        matches.push(reward);
+        byQuest.set(key, matches);
+    }
+    return byQuest;
+}

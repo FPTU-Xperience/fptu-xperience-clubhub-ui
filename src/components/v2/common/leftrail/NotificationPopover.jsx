@@ -24,7 +24,7 @@ export default function NotificationPopover({ status, data = [], retry, onClose,
     const loading = status === 'loading';
     const messages = {
         empty: 'Bạn chưa có thông báo mới.',
-        unavailable: 'Thông báo hiện chưa khả dụng.',
+        unavailable: 'Tính năng thông báo đang tạm gián đoạn.',
         forbidden: 'Bạn không có quyền xem thông báo này.',
         unauthorized: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
         error: 'Không thể tải thông báo. Vui lòng thử lại.',
@@ -43,7 +43,7 @@ export default function NotificationPopover({ status, data = [], retry, onClose,
                     <RefreshCw size={14} aria-hidden="true" /><span>Làm mới</span>
                 </button>
             </div>}
-            {refreshError && <p role="status" className="v2-notice-refresh-error">Chưa thể làm mới thông báo.</p>}
+            {refreshError && <p role="status" className="v2-notice-refresh-error">Chưa tải được thông báo mới. Danh sách bên dưới là lần tải gần nhất.</p>}
             {mutation?.error && <p role="alert" className="v2-notice-state">{mutation.error}</p>}
             <div className="v2-notice-body" aria-busy={loading} tabIndex={0} aria-label="Nội dung thông báo">
                 {loading ? <div className="v2-notice-state" role="status">

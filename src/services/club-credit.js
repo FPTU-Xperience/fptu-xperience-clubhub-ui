@@ -13,7 +13,7 @@ export function creditWallet(value, userId, clubId) {
         !['earnedTotal', 'revokedTotal', 'spentTotal', 'balance'].every((key) => Number.isFinite(value[key])) ||
         ['earnedTotal', 'revokedTotal', 'spentTotal'].some((key) => value[key] < 0) ||
         Math.abs(value.earnedTotal - value.revokedTotal - value.spentTotal - value.balance) > 0.0001)
-        throw new Error('Máy chủ chưa xác nhận số dư credit của đúng tài khoản và CLB.');
+        throw new Error('Chưa tải được số dư ví của bạn tại CLB này. Hãy thử lại.');
     return value;
 }
 export function creditGraph(value, userId, clubId) {
@@ -22,13 +22,13 @@ export function creditGraph(value, userId, clubId) {
         value.points.some((row, index, rows) => !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
             !['earned', 'spent', 'balance'].every((key) => Number.isFinite(row[key])) || row.spent < 0 ||
             Math.abs(row.earned - row.spent - row.balance) > 0.0001 || index > 0 && row.date <= rows[index - 1].date))
-        throw new Error('Biểu đồ credit chưa khớp nguồn dữ liệu chính thức.');
+        throw new Error('Chưa tải được biểu đồ credit. Hãy thử lại.');
     return value;
 }
 export function creditPage(value) {
     if (!Array.isArray(value?.items) || !Number.isSafeInteger(value.page) || value.page < 1 ||
         !Number.isSafeInteger(value.totalItems) || value.totalItems < 0 || !Number.isSafeInteger(value.totalPages) || value.totalPages < 0)
-        throw new Error('Máy chủ chưa trả danh sách có phân trang hợp lệ.');
+        throw new Error('Chưa tải được danh sách. Hãy thử lại.');
     return value;
 }
 export function rewardCatalog(value, clubId) {
@@ -47,7 +47,7 @@ export async function cosmeticInventory(api, userId) {
     for (let page = 1; page <= 100; page++) {
         const value = creditPage(await api.request(`/api/users/me/cosmetics?page=${page}&pageSize=100`));
         if (!same(value.userId, userId) || value.page !== page || total != null && value.totalItems !== total)
-            throw new Error('Kho vật phẩm đã thay đổi hoặc không đúng tài khoản. Tải lại để đối chiếu.');
+            throw new Error('Kho vật phẩm vừa thay đổi hoặc chưa tải đúng tài khoản. Hãy tải lại kho.');
         total = value.totalItems; items.push(...value.items);
         if (page >= value.totalPages) {
             if (items.length !== total || items.some((item) => !validCosmetic(item.cosmetic) || !creditGuid(item.sourceReceiptId)) ||
@@ -63,7 +63,7 @@ export function rewardReceipt(value, userId, clubId, reward) {
         !creditGuid(value.walletVersion) || !Number.isFinite(value.balance) || ![0, reward.price].includes(value.amount) ||
         !Array.isArray(value.grants) || value.grants.length !== reward.grants.length || new Set(value.grants).size !== value.grants.length ||
         value.grants.some((id) => !reward.grants.some((grant) => grant.cosmeticId === id)))
-        throw new Error('Máy chủ chưa xác nhận đúng giao dịch đổi quà. Tải lại ví và lịch sử trước khi thử tiếp.');
+        throw new Error('Chưa xác nhận được lần đổi quà này. Hãy kiểm tra lịch sử trong ví trước khi đổi lại.');
     return value;
 }
 export const rewardMutation = (api, clubId, suffix, body, key, method = 'POST') => api.request(`/api/clubs/${encodeURIComponent(clubId)}/rewards${suffix}`, {

@@ -231,10 +231,10 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
                 </fieldset>
             </section>
             <section className="personal-experience-panel">
-                <h2>Tham chiếu từ CLB</h2>
+                <h2>Cách gửi hồ sơ</h2>
                 <p>
-                    Bạn có thể gửi trực tiếp hoặc chọn thông qua CLB mình trực thuộc để tham chiếu/xác nhận. Tham chiếu
-                    CLB không thay thế quyết định xét duyệt của CTSV.
+                    Bạn có thể gửi hồ sơ thẳng cho CTSV hoặc nhờ CLB bạn đang tham gia xem trước. CTSV
+                    là bên quyết định kết quả cuối cùng.
                 </p>
                 <fieldset disabled={busy || Boolean(revisionRecord)} className="personal-experience-reference">
                     <legend className="personal-experience-sr">Hình thức gửi trải nghiệm</legend>
@@ -247,7 +247,7 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
                         />
                         <span>
                             <strong>Gửi trực tiếp</strong>
-                            <small>Không qua tham chiếu CLB; gửi minh chứng để CTSV xét duyệt.</small>
+                            <small>Gửi hồ sơ và minh chứng thẳng cho CTSV xét duyệt.</small>
                         </span>
                     </label>
                     <label>
@@ -258,20 +258,20 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
                             onChange={() => change('referenceMode', 'CLUB')}
                         />
                         <span>
-                            <strong>Thông qua CLB trực thuộc</strong>
-                            <small>Đề nghị CLB tham chiếu trước khi chuyển xét duyệt.</small>
+                            <strong>Gửi qua CLB</strong>
+                            <small>Nhờ CLB xem hồ sơ trước khi gửi cho CTSV.</small>
                         </span>
                     </label>
                 </fieldset>
                 {form.referenceMode === 'CLUB' && (
                     <>
-                        <Field label="CLB tham chiếu">
+                        <Field label="CLB xem hồ sơ">
                             <select
                                 value={form.referenceClubId}
                                 disabled={busy || Boolean(revisionRecord) || !clubAccess.length}
                                 onChange={(e) => change('referenceClubId', e.target.value)}
                             >
-                                <option value="">Chọn CLB bạn đang trực thuộc</option>
+                                <option value="">Chọn CLB bạn đang tham gia</option>
                                 {revisionRecord?.referringClubId && (
                                     <option value={revisionRecord.referringClubId}>
                                         CLB #{revisionRecord.referringClubId}
@@ -487,12 +487,12 @@ function ExperienceDetail({ row, client, api, onBack, semesterId, clubAccess }) 
                 {record.canUpgradeLegacy && <button type="button" className="v2-button v2-button--primary" onClick={() => setEditing(true)}>Bổ sung hồ sơ cũ</button>}
                 {record.referringClubId && (
                     <p className="personal-experience-notice">
-                        Tham chiếu CLB #{record.referringClubId} ·{' '}
+                        Gửi qua CLB #{record.referringClubId} ·{' '}
                         {record.ctsvSubmissionStatus === 'SUBMITTED'
                             ? 'Đã chuyển CTSV'
                             : {
                                   PENDING: 'Chờ CLB xét',
-                                  APPROVED: 'CLB đã thông qua, chờ chuyển CTSV',
+                                  APPROVED: 'CLB đã đồng ý. Hồ sơ chưa gửi cho CTSV',
                                   CHANGES_REQUESTED: 'CLB yêu cầu bổ sung',
                               }[record.clubReviewStatus] || 'Đang xử lý'}
                         .{record.clubReviewReason && <span> Phản hồi CLB: {record.clubReviewReason}</span>}
@@ -563,7 +563,7 @@ function ExperienceDetail({ row, client, api, onBack, semesterId, clubAccess }) 
                         </button>
                     ))}
                 </div>
-                {!record.evidenceRefs?.length && !evidenceUrl && <p>Chưa có minh chứng riêng tư trong bản ghi này.</p>}
+                {!record.evidenceRefs?.length && !evidenceUrl && <p>Chưa có minh chứng riêng tư cho hồ sơ này.</p>}
                 {record.reviewNote && <p>Phản hồi xét duyệt: {record.reviewNote}</p>}
                 {error && (
                     <p role="alert" className="personal-experience-error">

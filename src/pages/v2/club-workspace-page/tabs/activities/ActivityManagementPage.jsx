@@ -38,7 +38,7 @@ const tabs = [
     ['documents', 'Tài liệu'],
     ['media', 'Media'],
     ['assignments', 'Phân công'],
-    ['recruitment', 'Tuyển dụng'],
+    ['recruitment', 'Tuyển nhân sự'],
     ['attendance', 'Điểm danh'],
     ['rewards', 'Phần thưởng'],
     ['contest', 'Cuộc thi'],
@@ -150,7 +150,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
             return;
         }
         if (editorDraft.description.length > 1000) {
-            setError('Mô tả hoạt động vượt giới hạn lưu trữ 1.000 ký tự.');
+            setError('Rút gọn mô tả hoạt động còn tối đa 1.000 ký tự.');
             return;
         }
         if (!(new Date(`${editorDraft.endTime}:00+07:00`) > new Date(`${editorDraft.startTime}:00+07:00`))) {

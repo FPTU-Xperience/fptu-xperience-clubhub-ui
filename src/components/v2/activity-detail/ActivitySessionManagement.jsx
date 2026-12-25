@@ -41,7 +41,7 @@ function SessionForm({ activity, session, busy, error, onSave }) {
         >
             <fieldset disabled={busy}>
                 <p>
-                    Thời gian theo giờ Việt Nam. Cửa sổ điểm danh cần nằm trong phiên và phiên phải nằm trong hoạt động.
+                    Nhập theo giờ Việt Nam. Chọn giờ cho phiên trong lịch hoạt động, rồi chọn giờ mở và đóng điểm danh trong phiên đó.
                 </p>
                 <div className="v2-session-grid">
                     {[
@@ -439,11 +439,12 @@ export default function ActivitySessionManagement({ activity, onChanged }) {
                         </button>
                     ) : (
                         <p>
-                            {data.creationBlockReason === 'APPROVED_SCORING_SOURCE_REQUIRED'
-                                ? 'Chưa thể tạo phiên: hoạt động cần nguồn và chính sách ghi nhận được máy chủ phê duyệt. Luồng action đang tạm hoãn tính điểm chưa hỗ trợ tạo phiên điểm danh.'
+                            {data.creationBlockReason === 'CONTEST_ATTENDANCE_NOT_REQUIRED' ? 'Cuộc thi này không yêu cầu điểm danh.'
+                                : data.creationBlockReason === 'APPROVED_SCORING_SOURCE_REQUIRED'
+                                ? 'Để tạo phiên điểm danh, hãy công khai hoạt động và kiểm tra chính sách Xperience Point đã được duyệt.'
                                 : data.creationBlockReason === 'ACTIVITY_LOCKED'
                                   ? 'Hoạt động hiện không cho phép tạo thêm phiên.'
-                                  : 'Bạn chưa có quyền tạo phiên hoặc máy chủ chưa cung cấp thao tác này.'}
+                                  : 'Bạn chưa thể tạo phiên cho hoạt động này. Hãy kiểm tra quyền quản lý hoạt động.'}
                         </p>
                     )}
                     {!data.items.length && <p>Chưa có phiên điểm danh.</p>}

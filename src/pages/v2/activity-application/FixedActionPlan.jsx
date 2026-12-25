@@ -104,7 +104,7 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
                             <Trash2 size={15} /> Xóa
                         </button>}
                     </div>
-                    {draft.withoutXp && !custom && !range ? <small>Điểm danh cho {action.expectedPeople || 0} người dự kiến</small> : <div className="v2-report-editor-grid">
+                    {draft.withoutXp && !custom && !range ? <small>{draft.isContest && draft.contestRequiresAttendance === false ? 'Nộp bài cho' : 'Điểm danh cho'} {action.expectedPeople || 0} người dự kiến</small> : <div className="v2-report-editor-grid">
                         {custom && <Field label="Tên hành động" name={`action-name-${index}`} maxLength={120} value={action.name}
                             onChange={(value) => changeAction(action.clientId, 'name', value)} />}
                         {!draft.withoutXp && <Field label="XP mỗi người" name={`action-xp-${index}`} type="number" min={allowsZeroXp ? '0' : '0.0001'} max="100000" step="0.0001"
@@ -157,7 +157,7 @@ export function FixedRecruitment({ draft, update, Field }) {
                 }} /> {defaultRole[action.contributionRole] === 'HOST' ? 'Host' : 'Staff'} · {available} chỗ còn trống
             </label>;
         })}
-        {draft.recruitment.enabled && <Field label="Phạm vi tuyển mộ" value={draft.recruitment.visibility}
+        {draft.recruitment.enabled && <Field label="Ai có thể đăng ký" value={draft.recruitment.visibility}
             options={[[ 'PRIVATE', 'Nội bộ CLB' ], [ 'PUBLIC', 'Toàn trường' ]]}
             onChange={(value) => update((current) => ({ ...current, recruitment: { ...current.recruitment,
                 visibility: value, eligibility: value === 'PRIVATE' ? 'CLUB_MEMBERS' : 'SCHOOL_STUDENTS' } }))} />}

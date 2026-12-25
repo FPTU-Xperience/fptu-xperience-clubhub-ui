@@ -222,6 +222,9 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
             </header>
             {(issue || catalogError) && <p role="alert">{issue || catalogError}</p>}
             {notice && <p role="status">{notice}</p>}
+            {data.requiresAttendance != null && (
+                <p>{data.requiresAttendance ? 'Thí sinh cần điểm danh để được xếp hạng.' : 'Cuộc thi không yêu cầu điểm danh.'}</p>
+            )}
             {(canReviewSubmissions || allowSubmissions) && (data.submissionsAvailable === true ? (
                 <ContestSubmissions api={api} activityId={activityId} maxScore={data.maxJudgePoints} gradeBusy={busy}
                     onGrade={canReviewSubmissions ? (entry, score, reason) => save('POST', '/scores', {

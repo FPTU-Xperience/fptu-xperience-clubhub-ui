@@ -35,7 +35,7 @@ export default function RawFundingBalance({ api, clubId, semesterId }) {
             .then((data) => {
                 if (data?.unit !== 'RAW_POINTS' || !Array.isArray(data.entries) || !Array.isArray(data.reservations)
                     || !balances.every(({ key }) => Number.isFinite(data[key]))) {
-                    throw new Error('Dữ liệu quỹ điểm không hợp lệ.');
+                    throw new Error('Chưa tải được số liệu quỹ điểm. Hãy thử lại.');
                 }
                 if (active) setState({ requestKey, data });
             })

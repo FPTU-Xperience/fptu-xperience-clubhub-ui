@@ -18,7 +18,7 @@ export default function ActivityVisibilityControl({ api, activity, disabled, onS
                     reason: `Quản lý CLB chuyển phạm vi sang ${internal ? 'nội bộ CLB' : 'công khai cùng campus'}.` }),
             });
             if (String(saved?.id) !== String(activity.id) || saved.isInternal !== internal || !saved.version)
-                throw new Error('Máy chủ chưa xác nhận phạm vi hiển thị.');
+                throw new Error('Chưa xác nhận được ai có thể xem hoạt động. Hãy tải lại trước khi thay đổi lần nữa.');
             publishPublicMediaSaved('activity', activity.id);
             onSaved();
         } catch (issue) { setError(issue.message || 'Không thể lưu phạm vi hiển thị.'); }

@@ -46,7 +46,7 @@ export default function ClubDeclarationActions({ api, clubId, record, permission
                     ? saved.ctsvSubmissionStatus !== 'SUBMITTED'
                     : saved.clubReviewStatus !== (decision === 'ENDORSE' ? 'APPROVED' : 'CHANGES_REQUESTED'))
             )
-                throw new Error('Chưa xác nhận được kết quả thao tác tại CLB. Tải lại trước khi thử tiếp.');
+                throw new Error('Chưa xác nhận được hồ sơ đã cập nhật. Hãy tải lại hồ sơ và kiểm tra trạng thái trước khi thử lại.');
             setReason('');
             onChanged();
         } catch (issue) {

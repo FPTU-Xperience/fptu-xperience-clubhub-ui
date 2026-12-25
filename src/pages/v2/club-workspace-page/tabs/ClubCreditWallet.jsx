@@ -18,22 +18,22 @@ export default function ClubCreditWallet({ clubId, readOnly = false, revision = 
             api.request(base + `/wallet/me/graph?days=${days}`).then((value) => creditGraph(value, user.id, clubId)),
             api.request(base + `/points/me/ledger?page=${page}&pageSize=20`).then((value) => {
                 creditPage(value);
-                if (String(value.userId) !== String(user.id) || String(value.clubId) !== String(clubId)) throw new Error('Lịch sử không đúng tài khoản/CLB.');
+                if (String(value.userId) !== String(user.id) || String(value.clubId) !== String(clubId)) throw new Error('Chưa tải được lịch sử đổi quà của bạn tại CLB này.');
                 return value;
             }),
         ]).then(([wallet, graph, ledger]) => {
-            if (wallet.version !== graph.version) throw new Error('Điểm đang được cập nhật. Tải lại để xem cùng một phiên bản.');
+            if (wallet.version !== graph.version) throw new Error('Số dư credit đang cập nhật. Hãy tải lại để xem số dư mới.');
             if (active && current.current === identity) setResult({ identity, wallet, graph, ledger });
         }).catch((error) => { if (active && current.current === identity) setResult({ identity, error: error.message }); });
         return () => { active = false; };
     }, [api, identity, reload, revision]);
     if (readOnly) return <p>Chế độ quan sát không hiển thị ví cá nhân.</p>;
     return <section className="club-credit-wallet" aria-label="Ví credit CLB">
-        <header><div><h2>Ví credit của tôi</h2><p>1 XP đã xác minh trong CLB = 1 credit. Đổi quà không làm giảm XP hoặc radar.</p></div>
+        <header><div><h2>Ví credit của tôi</h2><p>Mỗi Xperience Point được xác nhận tại CLB tương đương 1 credit để đổi quà. Đổi quà chỉ trừ credit trong ví.</p></div>
             <button className="v2-button" onClick={() => setReload((value) => value + 1)}>Tải lại ví</button></header>
         {state.error ? <p role="alert">{state.error}</p> : !state.wallet ? <p role="status">Đang tải ví và biểu đồ…</p> : <>
             <dl className="credit-summary">{[['Đã nhận', state.wallet.earnedTotal], ['Đã thu hồi', state.wallet.revokedTotal], ['Đã đổi', state.wallet.spentTotal], ['Số dư khả dụng', state.wallet.balance]].map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{creditNumber(amount)}</dd></div>)}</dl>
-            {state.wallet.hasDebt && <p role="alert">Credit đã dùng vượt phần XP còn được xác nhận. Ví giữ khoản âm và tạm chặn đổi quà đến khi bù đủ.</p>}
+            {state.wallet.hasDebt && <p role="alert">Số dư credit đang âm sau khi điểm được điều chỉnh. Bạn có thể đổi quà khi ví có đủ credit.</p>}
             <label>Khoảng biểu đồ <select value={days} onChange={(event) => setDays(Number(event.target.value))}>{[7, 30, 90, 365].map((value) => <option key={value} value={value}>{value} ngày</option>)}</select></label>
             <CreditChart graph={state.graph} />
             <h3>Lịch sử cộng/trừ credit</h3>

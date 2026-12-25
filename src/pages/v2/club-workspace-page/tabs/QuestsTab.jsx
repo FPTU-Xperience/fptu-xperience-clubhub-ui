@@ -56,7 +56,7 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
         return (
             <PageState
                 status="empty"
-                title="Chọn học kỳ để xem phân công và tuyển mộ"
+                title="Chọn học kỳ để xem phân công và tuyển nhân sự"
                 description="Chọn một học kỳ chính thức của CLB để tải dữ liệu."
             />
         );
@@ -68,8 +68,8 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
         <section className="v2-workspace-section v2-club-task-page">
             <header>
                 <div>
-                    <h1>Phân công và Tuyển mộ</h1>
-                    <p>Theo dõi hành động được giao và các đợt tuyển mộ của CLB trong học kỳ đã chọn.</p>
+                    <h1>Phân công và tuyển nhân sự</h1>
+                    <p>Theo dõi nhiệm vụ được giao và các đợt tuyển nhân sự của CLB trong học kỳ đã chọn.</p>
                 </div>
                 <button type="button" className="v2-button" onClick={() => setRetry((value) => value + 1)}>
                     Tải lại dữ liệu
@@ -80,7 +80,7 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
                     {state.warnings.map((message) => (
                         <p key={message}>{message}</p>
                     ))}
-                    <p>Tải lại để xem đầy đủ phân công và đợt tuyển mộ.</p>
+                    <p>Tải lại để xem đầy đủ phân công và đợt tuyển nhân sự.</p>
                 </div>
             )}
             {selected ? (
@@ -89,9 +89,9 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
                         ← Quay lại danh sách
                     </button>
                     <h2>{selected.activityTitle}</h2>
-                    <DetailTabBar className="v2-workspace-view-tabs v2-club-task-views" role="group" aria-label="Phân công và tuyển mộ của hoạt động">
+                    <DetailTabBar className="v2-workspace-view-tabs v2-club-task-views" role="group" aria-label="Phân công và tuyển nhân sự của hoạt động">
                         {[
-                            ['recruitment', 'Tuyển mộ và duyệt đơn'],
+                            ['recruitment', 'Tuyển nhân sự và duyệt đơn'],
                             ['assignments', 'Phân công và minh chứng'],
                         ].map(([key, title]) => (
                             <button
@@ -115,10 +115,10 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
                 </div>
             ) : (
                 <>
-                    <div className="v2-club-task-filters" role="group" aria-label="Lọc phân công và đợt tuyển mộ">
+                    <div className="v2-club-task-filters" role="group" aria-label="Lọc phân công và đợt tuyển nhân sự">
                         {[
                             ['all', 'Tất cả'],
-                            ['recruitment', 'Tuyển mộ'],
+                            ['recruitment', 'Tuyển nhân sự'],
                             ['assignments', 'Phân công'],
                         ].map(([key, title]) => (
                             <button
@@ -138,8 +138,8 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
                             status={state.warnings?.length ? 'error' : 'empty'}
                             title={
                                 state.warnings?.length
-                                    ? 'Chưa tải đủ dữ liệu phân công và tuyển mộ'
-                                    : 'Không tìm thấy phân công hoặc đợt tuyển mộ phù hợp'
+                                    ? 'Chưa tải đủ dữ liệu phân công và tuyển nhân sự'
+                                    : 'Không tìm thấy phân công hoặc đợt tuyển nhân sự phù hợp'
                             }
                             onRetry={state.warnings?.length ? () => setRetry((value) => value + 1) : undefined}
                         />
@@ -155,7 +155,7 @@ export default function QuestsTab({ workspace, manager = false, readOnly = false
                                     }}
                                 >
                                     <span className="v2-club-task-kind">
-                                        {item.kind === 'recruitment' ? 'Đợt tuyển mộ' : 'Phân công hoạt động'}
+                                        {item.kind === 'recruitment' ? 'Đợt tuyển nhân sự' : 'Phân công hoạt động'}
                                     </span>
                                     <strong>{item.title || item.activityTitle}</strong>
                                     {item.kind === 'recruitment' ? (

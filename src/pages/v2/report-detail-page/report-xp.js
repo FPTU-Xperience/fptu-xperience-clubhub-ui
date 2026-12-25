@@ -34,7 +34,7 @@ export function validateReportXp(value, scope) {
         !Array.isArray(value.rows) ||
         !Array.isArray(value.changes)
     )
-        throw new Error('Dữ liệu báo cáo Xperience Point không đúng CLB, kỳ, hoạt động hoặc phiên bản.');
+        throw new Error('Chưa tải được bảng điểm của báo cáo này. Hãy kiểm tra CLB, học kỳ và hoạt động đã chọn rồi thử lại.');
     const sources = new Set();
     for (const row of value.rows) {
         if (
@@ -55,7 +55,7 @@ export function validateReportXp(value, scope) {
             !row.evidence.trim() ||
             sources.has(String(row.sourceId))
         )
-            throw new Error('Dòng Xperience Point thiếu nguồn, sinh viên, action, minh chứng hoặc có số điểm không hợp lệ.');
+            throw new Error('Bảng điểm có thông tin thiếu hoặc chưa hợp lệ. Hãy kiểm tra minh chứng rồi chọn Tự điền từ minh chứng.');
         sources.add(String(row.sourceId));
     }
     for (const change of value.changes) {
@@ -81,28 +81,28 @@ export function validateReportXp(value, scope) {
                     change.before.rawPoints < 0 ||
                     typeof change.before.evidence !== 'string'))
         )
-            throw new Error('Lịch sử thay đổi Xperience Point trả về không hợp lệ.');
+            throw new Error('Chưa tải được lịch sử chỉnh sửa bảng điểm. Hãy tải lại báo cáo.');
     }
-    if (xpReportTotal(value.rows) > value.budgetRaw) throw new Error('Bảng Xperience Point vượt ngân sách điểm thô.');
+    if (xpReportTotal(value.rows) > value.budgetRaw) throw new Error('Tổng điểm đề xuất vượt quỹ điểm đã cấp.');
     return value;
 }
 
 export function editReportXp(snapshot, sourceId, edit, actor, at = new Date().toISOString()) {
     if (snapshot.capabilities?.canEdit !== true) throw new Error('Bạn không có quyền chỉnh sửa bảng Xperience Point này.');
     const before = snapshot.rows.find((row) => row.sourceId === sourceId);
-    if (!before) throw new Error('Không tìm thấy dòng Xperience Point. Tự điền lại dữ liệu.');
+    if (!before) throw new Error('Mục điểm này đã thay đổi. Hãy chọn Tự điền từ minh chứng để cập nhật bảng.');
     const quantity = Number(edit.quantity),
         evidence = edit.evidence.trim(),
         reason = edit.reason.trim();
     if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error('Số lượt phải là số nguyên từ 0 trở lên.');
-    if (!evidence || reason.length < 5) throw new Error('Nhập minh chứng và lý do chỉnh sửa ít nhất 5 ký tự.');
+    if (!evidence || reason.length < 5) throw new Error('Nhập minh chứng và viết lý do chỉnh sửa dài ít nhất 5 ký tự.');
     const after = { ...before, quantity, evidence, rawPoints: quantity * before.points };
     if (
         !Number.isFinite(after.rawPoints) ||
         xpReportTotal(snapshot.rows) - before.rawPoints + after.rawPoints > snapshot.budgetRaw
     )
-        throw new Error('Điểm đề xuất vượt ngân sách Xperience Point của hoạt động.');
-    if (quantity === before.quantity && evidence === before.evidence) throw new Error('Dòng Xperience Point chưa có thay đổi.');
+        throw new Error('Tổng điểm đề xuất vượt quỹ điểm đã cấp cho hoạt động. Hãy điều chỉnh số lượt.');
+    if (quantity === before.quantity && evidence === before.evidence) throw new Error('Hãy thay đổi số lượt hoặc minh chứng trước khi lưu.');
     return {
         ...snapshot,
         rows: snapshot.rows.map((row) => (row.sourceId === sourceId ? after : row)),

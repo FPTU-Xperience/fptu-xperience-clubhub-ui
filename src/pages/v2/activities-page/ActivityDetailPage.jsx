@@ -36,7 +36,7 @@ const tabs = [
     ['documents', 'Tài liệu'],
     ['media', 'Media'],
     ['assignments', 'Phân công'],
-    ['recruitment', 'Tuyển dụng'],
+    ['recruitment', 'Tuyển nhân sự'],
     ['attendance', 'Điểm danh'],
 ];
 export function PublicActivityProfile({

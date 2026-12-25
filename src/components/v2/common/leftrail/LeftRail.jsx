@@ -43,6 +43,11 @@ export default function LeftRail({ user, profile, avatarUrl, api, onStartGuide }
                         <span className="v2-left-rail-nav-label">{label}</span>
                     </NavLink>
                 ))}
+                {!affairs && (
+                    <NavLink to="/quests" className="v2-left-rail-nav-row">
+                        <span className="v2-left-rail-nav-label">Nhiệm vụ</span>
+                    </NavLink>
+                )}
                 {affairs ? (
                     <div
                         className="v2-left-rail-nav-group"

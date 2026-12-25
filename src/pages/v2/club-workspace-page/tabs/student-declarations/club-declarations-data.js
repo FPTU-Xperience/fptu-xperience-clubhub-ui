@@ -48,7 +48,7 @@ export async function loadClubDeclarations(
     if (query.trim()) params.set('query', query.trim());
     if (status) params.set('status', status === 'REVISIONREQUESTED' ? 'REVISION_REQUESTED' : status);
     if (period === 'workspace') {
-        if (!semester) throw new Error('Chọn học kỳ có mã hợp lệ.');
+        if (!semester) throw new Error('Chọn học kỳ trong danh sách.');
         params.set('semesterId', semester);
     }
     if (period === 'unassigned') params.set('unassigned', 'true');
@@ -67,7 +67,7 @@ export async function loadClubDeclarations(
             (row) => !row?.id || !belongsToClub(row, clubId) || String(row.referringClubId) !== String(clubId),
         )
     )
-        throw new Error('Danh sách trải nghiệm trả về chưa đúng phạm vi CLB hoặc phân trang.');
+        throw new Error('Chưa tải được danh sách hồ sơ trải nghiệm của CLB này. Hãy thử lại.');
     return { ...value, totalPages: Math.max(1, value.totalPages) };
 }
 export async function loadClubDeclarationDetail(api, clubId, id) {
