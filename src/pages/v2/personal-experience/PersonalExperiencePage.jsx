@@ -27,6 +27,14 @@ const date = (value) =>
 const category = (code) => EXPERIENCE_CATEGORIES.find(([id]) => id === code)?.[1] || code;
 const status = (value) =>
     EXPERIENCE_STATES[String(value).toUpperCase().replaceAll('REVISIONREQUESTED', 'REVISION_REQUESTED')] || value;
+function experienceSourceLabel({ sourceType, sourceId }) {
+    if (sourceType === 'CLOSING_DUTY' && sourceId === 'HOST') return 'Hoạt động · Chủ trì';
+    if (sourceType === 'CLOSING_DUTY' && sourceId === 'STAFF') return 'Hoạt động · Ban tổ chức';
+    if (sourceType === 'CLUB') return 'Hoạt động CLB';
+    if (sourceType === 'CLOSING_ACTION' || sourceType === 'CLOSING_DUTY') return 'Hoạt động';
+    if (sourceType === 'REAL_WORLD') return 'Kinh nghiệm thực tế';
+    return 'Trải nghiệm tự khai';
+}
 function Field({ label, required = false, children }) {
     return (
         <label className="personal-experience-field">
@@ -531,13 +539,7 @@ function ExperienceDetail({ row, client, api, onBack, semesterId, clubAccess }) 
                     </div>
                     <div>
                         <dt>Nguồn trải nghiệm</dt>
-                        <dd>
-                            {record.sourceType === 'CLUB'
-                                ? 'Hoạt động CLB'
-                                : record.sourceType === 'REAL_WORLD'
-                                  ? 'Kinh nghiệm thực tế'
-                                  : 'Trải nghiệm tự khai bên ngoài'}
-                        </dd>
+                        <dd>{experienceSourceLabel(record)}</dd>
                     </div>
                 </dl>
                 <h3>Minh chứng</h3>
@@ -840,7 +842,7 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                                             <span className="personal-experience-status">{status(row.status)}</span>
                                         </div>
                                         <p>
-                                            {row.sourceType === 'CLUB' ? 'Hoạt động CLB' : 'Trải nghiệm tự khai'} ·{' '}
+                                            {experienceSourceLabel(row)} ·{' '}
                                             {date(row.occurredAt)} · {row.semesterId || 'Chưa gán học kỳ'}
                                         </p>
                                         <p>
