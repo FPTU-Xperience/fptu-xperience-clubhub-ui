@@ -8,6 +8,7 @@ import { getCoverColors, getCoverShapes, canUseCoverItem, readCoverInventory } f
 import { normalizeCoverTransform, normalizeCoverText, normalizeShapeHsl } from './profile-page/cover-design.js';
 import { usePublicMediaRevision } from '../../services/use-public-media-revision.js';
 import { canonicalProfileSnapshot, selfProfilePatch } from '../../services/self-profile-contract.js';
+import { rankProfileClubs } from './profile-page/profile-club-ranking.js';
 
 export const PROFILE_STORAGE_VERSION = 1;
 const MAX_DISPLAY_NAME = 120;
@@ -350,10 +351,11 @@ export function mapProfileMemberships(rows) {
         }));
 }
 
-export async function loadProfileMemberships(api) {
+export async function loadProfileMemberships(api, signal) {
     const memberships = mapProfileMemberships(await api.getMyMemberships());
-    if (!api.getClub) return memberships;
-    return Promise.all(
+    const ranked = rankProfileClubs(memberships, api, signal);
+    if (!api.getClub) return ranked;
+    const enriched = await Promise.all(
         memberships.map(async (membership) => {
             try {
                 const club = await api.getClub(membership.clubId);
@@ -368,26 +370,26 @@ export async function loadProfileMemberships(api) {
             }
         }),
     );
+    const clubsById = new Map(enriched.map((club) => [club.clubId, club]));
+    return (await ranked).map((club) => clubsById.get(club.clubId));
 }
 
 export function useProfileMemberships(api, sessionKey) {
     const mediaRevision = usePublicMediaRevision('club');
-    const [result, setResult] = useState({ status: 'loading', data: [] });
+    const [result, setResult] = useState({ sessionKey, status: 'loading', data: [] });
     useEffect(() => {
-        let active = true;
-        setResult({ status: 'loading', data: [] });
-        loadProfileMemberships(api)
+        const controller = new AbortController();
+        setResult({ sessionKey, status: 'loading', data: [] });
+        loadProfileMemberships(api, controller.signal)
             .then((data) => {
-                if (active) setResult({ status: 'ready', data });
+                if (!controller.signal.aborted) setResult({ sessionKey, status: 'ready', data });
             })
             .catch(() => {
-                if (active) setResult({ status: 'error', data: [] });
+                if (!controller.signal.aborted) setResult({ sessionKey, status: 'error', data: [] });
             });
-        return () => {
-            active = false;
-        };
+        return () => controller.abort();
     }, [api, sessionKey, mediaRevision]);
-    return result;
+    return result.sessionKey === sessionKey ? result : { status: 'loading', data: [] };
 }
 
 export function classifyProfileError(error) {

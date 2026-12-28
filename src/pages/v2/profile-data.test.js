@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { formatBirthDate, parseBirthDate } from './profile-date.js';
+import { rankProfileClubs } from './profile-page/profile-club-ranking.js';
 import {
     PROFILE_STORAGE_VERSION,
     createInitialProfile,
@@ -16,6 +17,36 @@ import {
     projectOwnMemberProfile,
     mapMemberProfileDetail,
 } from './profile-data.js';
+
+test('profile clubs use distinct verified activities and break ties by recent attendance', async () => {
+    const clubs = [1, 2, 3, 4].map((clubId) => ({ clubId }));
+    const activity = (clubId, activityId, startTime, verificationStatus = 'VERIFIED') =>
+        ({ clubId, activityId, startTime, verificationStatus });
+    const pages = [
+        [
+            activity(1, 10, '2026-12-10'),
+            activity(1, 10, '2026-12-08'),
+            activity(2, 20, '2026-12-20'),
+            activity(4, 40, '2026-12-24', 'REVOKED'),
+        ],
+        [
+            activity(3, 31, '2026-12-01'),
+            activity(3, 32, '2026-12-02'),
+        ],
+    ];
+    const calls = [];
+    const ranked = await rankProfileClubs(clubs, {
+        getMyActivityHistory: async (query) => {
+            calls.push(query);
+            return { items: pages[query.page - 1], totalPages: pages.length };
+        },
+    });
+    assert.deepEqual(ranked.map((club) => club.clubId), [3, 2, 1, 4]);
+    assert.deepEqual(calls.map((query) => query.page), [1, 2]);
+    assert.ok(calls.every((query) => query.verificationStatus === 'VERIFIED'));
+    const unavailable = await rankProfileClubs(clubs, { getMyActivityHistory: async () => { throw Error('offline'); } });
+    assert.deepEqual(unavailable, clubs);
+});
 
 test('member detail keeps canonical profile separate from historical application answers', () => {
     const snapshot = { reason: 'Original reason', hobbies: 'Old hobby' };

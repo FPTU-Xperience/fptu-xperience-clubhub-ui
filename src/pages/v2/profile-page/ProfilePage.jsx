@@ -5,42 +5,30 @@ import {
     BookOpen,
     Camera,
     Eye,
-    BookOpenText,
     FolderOpen,
-    GraduationCap,
     Image as ImageIcon,
-    LayoutGrid,
     LockKeyhole,
     Pencil,
     ShieldCheck,
-    Settings,
     Sparkles,
     Info,
     Undo2,
 } from 'lucide-react';
 import PageState from '../../../components/v2/PageState';
-import DetailTabBar from '../../../components/v2/common/DetailTabBar';
+import { ProfileSidebar, ProfileStat, ProfileTabs, useProfileTabs } from './ProfileSections';
 import ProfileHeader from './ProfileHeader';
 import PublicProfileView from './PublicProfileView';
 import ProfileAvatarModal from './ProfileAvatarModal';
 import { previewProfile, toSharedProfile, useProfileMemberships } from '../profile-data';
 import EditProfileModal from './EditProfileModal';
 import ProfileCoverModal from './ProfileCoverModal';
-import ProfileClubLogo from './ProfileClubLogo';
 import ProfileSettings from './ProfileSettings';
 import ProfileJourney from './ProfileJourney';
 import './ProfilePage.scss';
-import { useSearchParams } from 'react-router-dom';
 import { useProfileExperience } from '../../../services/profile-experience.js';
 import { experienceIndexValues } from '../../../services/experience-index-values.js';
 
 const pillarLabels = ['Học tập', 'Nghiên cứu', 'Quốc tế', 'Thể thao & văn hóa', 'Cộng đồng', 'Khởi nghiệp'];
-const profileTabs = [
-    { id: 'overview', label: 'Tổng quan', icon: LayoutGrid },
-    { id: 'journey', label: 'Hành trình', icon: BookOpenText },
-    { id: 'certificates', label: 'Chứng chỉ', icon: Award },
-    { id: 'settings', label: 'Cài đặt', icon: Settings },
-];
 
 function Radar({ pillars }) {
     const values = pillars?.current || Array(6).fill(0);
@@ -92,17 +80,6 @@ function Radar({ pillars }) {
     );
 }
 
-function Stat({ icon: Icon, label, value, note }) {
-    return (
-        <section className="v2-profile-stat">
-            <Icon size={21} aria-hidden="true" />
-            <span>{label}</span>
-            <strong>{value}</strong>
-            <small>{note}</small>
-        </section>
-    );
-}
-
 export default function ProfilePage({ user, sessionKey, api, profileImages, profileResult: result }) {
     const certificateDisplay = useCertificateDisplay(api, sessionKey);
     const featuredStorageKey = `clubhub:v2:featured-certificates:${sessionKey}`;
@@ -129,18 +106,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
     };
     const { images, error: imageError, saveImage } = profileImages;
     const [shared, setShared] = useState(false);
-    const [searchParams, setSearchParams] = useSearchParams();
-    const rawTab = searchParams.get('tab');
-    const certificatesRequested = searchParams.get('section') === 'certificates';
-    const requestedTab = rawTab === 'evidence' ? 'journey' : rawTab ?? (certificatesRequested ? 'certificates' : null);
-    const tab = profileTabs.find(({ id }) => id === requestedTab)?.id ?? 'overview';
-    const selectTab = (nextTab) => {
-        const next = new URLSearchParams(searchParams);
-        if (certificatesRequested) next.delete('section');
-        if (nextTab === 'overview') next.delete('tab');
-        else next.set('tab', nextTab);
-        setSearchParams(next, { replace: true });
-    };
+    const { tab, selectTab } = useProfileTabs();
     const [editing, setEditing] = useState(false);
     const [imageModal, setImageModal] = useState('');
     const [coverBadge, setCoverBadge] = useState(null);
@@ -294,19 +260,35 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
 
     if (shared) {
         const publicProfile = toSharedProfile(data);
+        const summary = experience.summary;
+        const hasAttendance = summary?.availability?.attendance;
         return (
             <PublicProfileView
+                key={sessionKey}
                 profile={publicProfile.profile}
                 academic={publicProfile.academic}
                 images={images}
                 appearance={certificateDisplay.data}
+                accountName={user.name || user.fullName}
+                memberships={memberships}
+                overview={{
+                    eriNote: indices ? 'Độ giàu trải nghiệm · thang 0–130'
+                        : experience.radarError || 'Đang tải chỉ số trải nghiệm',
+                    xpNote: summary ? `Học kỳ ${summary.semesterId} · không phải số dư đổi quà`
+                        : experience.error || 'Đang tải báo cáo học kỳ',
+                    attendance: hasAttendance ? summary.verifiedAttendanceCount : undefined,
+                    attendanceNote: hasAttendance ? 'Đã xác minh' : 'Nguồn điểm danh chưa khả dụng',
+                    radarNote: experience.radar
+                        ? `Radar chính thức · học kỳ ${experience.radar.value.semesterId || experience.radar.value.semesterCode}`
+                        : experience.radarError || 'Đang tải radar chính thức…',
+                }}
+                editing={editing || saving || Boolean(profileDraft)}
+                preview
                 footer={draftControls}
                 actions={<button className="v2-button" type="button" onClick={() => setShared(false)}>
                     <Undo2 size={16} /> Về hồ sơ cá nhân
                 </button>}
-                notice={<section className="v2-profile-privacy-banner" role="status">
-                    <Eye size={18} /> Đang xem trước thông tin chia sẻ.
-                </section>}
+                status={imageError && <p className="v2-profile-form-error" role="alert">{imageError}</p>}
             />
         );
     }
@@ -359,77 +341,21 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                 </p>
             )}
             <div className="v2-profile-columns">
-                <aside>
-                    <section className="v2-profile-panel v2-profile-sidebar-panel">
-                        <h2><GraduationCap size={17} aria-hidden="true" /> Tên tài khoản từ hệ thống</h2>
-                        <p className="v2-profile-real-name">{user.name || user.fullName || 'Chưa cập nhật'}</p>
-                    </section>
-                    <section className="v2-profile-panel v2-profile-sidebar-panel">
-                        <h2>Giới thiệu</h2>
-                        <p>{data.profile.about || 'Chưa thêm giới thiệu.'}</p>
-                    </section>
-                    <section className="v2-profile-panel v2-profile-sidebar-panel">
-                        <h2><Sparkles size={17} aria-hidden="true" /> Sở thích</h2>
-                        {data.profile.interests.length ? (
-                            <ul className="v2-profile-tags">
-                                {data.profile.interests.map((interest) => <li key={interest}>{interest}</li>)}
-                            </ul>
-                        ) : <p>Chưa cập nhật sở thích.</p>}
-                    </section>
-                    <section className="v2-profile-panel">
-                        <h2>Kỹ năng & thế mạnh</h2>
-                        <ul className="v2-profile-tags">
-                            {data.profile.skills.map((skill) => (
-                                <li key={skill}>{skill}</li>
-                            ))}
-                        </ul>
-                        <p className="v2-profile-note">Thông tin do sinh viên tự cập nhật.</p>
-                    </section>
-                    <section className="v2-profile-panel">
-                        <h2>Câu lạc bộ đồng hành</h2>
-                        {memberships.status === 'loading' && <p>Đang tải câu lạc bộ…</p>}
-                        {memberships.status === 'error' && <p role="alert">Không thể tải câu lạc bộ lúc này.</p>}
-                        {memberships.status === 'ready' && !participations.length && (
-                            <p>Chưa tham gia câu lạc bộ nào.</p>
-                        )}
-                        {participations.map((club) => (
-                            <div className="v2-profile-club" key={club.clubId}>
-                                <ProfileClubLogo club={club} />
-                                <div>
-                                    <strong>{club.clubName}</strong>
-                                    <small>{club.role}</small>
-                                </div>
-                            </div>
-                        ))}
-                    </section>
-                </aside>
+                <ProfileSidebar key={sessionKey} profile={data.profile} accountName={user.name || user.fullName} memberships={memberships} />
                 <div className="v2-profile-main">
-                    <DetailTabBar className="v2-profile-tab-list" role="tablist" aria-label="Nội dung hồ sơ">
-                        {profileTabs.map(({ id, label, icon: Icon }) => (
-                            <button
-                                key={id}
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === id}
-                                onClick={() => selectTab(id)}
-                            >
-                                <Icon size={17} aria-hidden="true" />
-                                {label}
-                            </button>
-                        ))}
-                    </DetailTabBar>
+                    <ProfileTabs tab={tab} selectTab={selectTab} />
                     {tab === 'overview' ? (
                         <>
                             <ActivityCertificates key={sessionKey} api={api} display={certificateDisplay}
                                 viewAllTo="?tab=certificates" featuredIds={featuredIds} />
                             <div className="v2-profile-stats">
-                                <Stat
+                                <ProfileStat
                                     icon={Sparkles}
                                     label="Chỉ số trải nghiệm (ERI)"
                                     value={indices?.eri.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) ?? '—'}
                                     note={indices ? 'Độ giàu trải nghiệm · thang 0–130' : experience.radarError || 'Đang tải chỉ số trải nghiệm'}
                                 />
-                                <Stat
+                                <ProfileStat
                                     icon={Award}
                                     label="Xperience Point thô"
                                     value={experience.summary?.rawExperiencePoints?.toLocaleString('vi-VN') ?? '—'}
@@ -439,7 +365,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                             : experience.error || 'Đang tải báo cáo học kỳ'
                                     }
                                 />
-                                <Stat
+                                <ProfileStat
                                     icon={BookOpen}
                                     label="Lượt điểm danh xác minh"
                                     value={
@@ -453,7 +379,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                             : 'Nguồn điểm danh chưa khả dụng'
                                     }
                                 />
-                                <Stat
+                                <ProfileStat
                                     icon={FolderOpen}
                                     label="Câu lạc bộ tham gia"
                                     value={memberships.status === 'ready' ? participations.length : '—'}

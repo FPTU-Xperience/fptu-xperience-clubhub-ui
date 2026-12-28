@@ -45,7 +45,7 @@ export default function ProfileHeader({
                 </div>
                 <div className="v2-profile-grow">
                     <div><h1>{profile.displayName}</h1></div>
-                    {profile.headline && <p>{profile.headline}</p>}
+                    <p>{profile.headline}</p>
                     {(academicLabel || showAcademicPlaceholder) && (
                         <small>
                             <MapPin size={15} aria-hidden="true" />

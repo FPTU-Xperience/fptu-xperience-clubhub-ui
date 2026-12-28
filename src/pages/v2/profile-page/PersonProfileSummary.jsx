@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import PageState from '../../../components/v2/PageState';
 import useWorkspaceResource from '../club-workspace-page/tabs/useWorkspaceResource';
+import { mapProfileMemberships } from '../profile-data';
 import PublicProfileView from './PublicProfileView';
 
 export default function PersonProfileSummary({ api, userId, viewerId, fallbackName, clubId, memberId }) {
@@ -18,6 +19,8 @@ export default function PersonProfileSummary({ api, userId, viewerId, fallbackNa
             about: current?.about,
             skills: current?.skills,
             interests: current?.interests,
+            // The member endpoint authorizes this club only.
+            clubs: mapProfileMemberships([detail.member]),
         };
     }, [api, clubId, memberId]);
     const profile = useWorkspaceResource(userId, load, `${viewerId}:${clubId ?? ''}:${memberId ?? ''}`);
@@ -38,6 +41,7 @@ export default function PersonProfileSummary({ api, userId, viewerId, fallbackNa
     const initials = name.trim().split(/\s+/).slice(-2).map((word) => word[0]).join('').toUpperCase();
     return (
         <PublicProfileView
+            key={userId}
             profile={{
                 displayName: name,
                 initials,
@@ -46,7 +50,9 @@ export default function PersonProfileSummary({ api, userId, viewerId, fallbackNa
                 interests: profile.data?.interests,
             }}
             academic={{ campus: profile.data?.campusCode }}
-            notice={hasFallback && <p className="v2-profile-privacy-banner">Thông tin từ danh sách bạn vừa mở.</p>}
+            accountName={!clubId ? profile.data?.fullName : undefined}
+            memberships={profile.data?.clubs?.length ? { status: 'ready', data: profile.data.clubs } : undefined}
+            status={hasFallback && <p className="v2-profile-privacy-banner">Thông tin từ danh sách bạn vừa mở.</p>}
         />
     );
 }

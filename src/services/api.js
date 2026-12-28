@@ -265,8 +265,8 @@ class ApiService {
         return this.request(`/api/users/me/experience-ledger?${new URLSearchParams(params)}`);
     }
 
-    async getMyActivityHistory(params = {}) {
-        return this.request(`/api/users/me/activity-history?${new URLSearchParams(params)}`);
+    async getMyActivityHistory(params = {}, options) {
+        return this.request(`/api/users/me/activity-history?${new URLSearchParams(params)}`, options);
     }
 
     async getStudentActivities(params = {}) {
