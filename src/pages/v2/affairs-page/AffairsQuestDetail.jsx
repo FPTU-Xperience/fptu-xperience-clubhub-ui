@@ -90,7 +90,7 @@ export default function AffairsQuestDetail({ quest, api, adminUrl, onClose }) {
                     <div>
                         <div className="affairs-detail-tags">
                             <span>{row.semesterCode || 'Chưa có học kỳ'}</span>
-                            <span className={`affairs-status is-${row.status}`}>
+                            <span className="campus-quest-status affairs-quest-status" data-state={row.status}>
                                 {statuses[row.status] || row.status}
                             </span>
                         </div>
@@ -213,8 +213,8 @@ export default function AffairsQuestDetail({ quest, api, adminUrl, onClose }) {
                     <div>
                         <h4>Ghi nhận từ đóng góp thực tế</h4>
                         <p>
-                            XP được ghi nhận tại hoạt động nguồn. Hoàn thành nhiệm vụ không cộng thêm XP lần nữa và
-                            không tự trao vật phẩm.
+                            XP được ghi nhận theo hoạt động nguồn. Phần thưởng đã liên kết được trao tự động khi sinh
+                            viên hoàn thành nhiệm vụ.
                         </p>
                     </div>
                 </aside>
