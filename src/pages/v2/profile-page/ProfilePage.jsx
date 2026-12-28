@@ -11,7 +11,6 @@ import {
     Image as ImageIcon,
     LayoutGrid,
     LockKeyhole,
-    MapPin,
     Pencil,
     ShieldCheck,
     Settings,
@@ -21,13 +20,12 @@ import {
 } from 'lucide-react';
 import PageState from '../../../components/v2/PageState';
 import DetailTabBar from '../../../components/v2/common/DetailTabBar';
-import ProfileAvatar from './ProfileAvatar';
+import ProfileHeader from './ProfileHeader';
+import PublicProfileView from './PublicProfileView';
 import ProfileAvatarModal from './ProfileAvatarModal';
 import { previewProfile, toSharedProfile, useProfileMemberships } from '../profile-data';
-import { campusLabel } from '../profile-options';
 import EditProfileModal from './EditProfileModal';
 import ProfileCoverModal from './ProfileCoverModal';
-import ProfileCoverArt from './ProfileCoverArt';
 import ProfileClubLogo from './ProfileClubLogo';
 import ProfileSettings from './ProfileSettings';
 import ProfileJourney from './ProfileJourney';
@@ -94,12 +92,12 @@ function Radar({ pillars }) {
     );
 }
 
-function Stat({ icon: Icon, label, value, note, hidden }) {
+function Stat({ icon: Icon, label, value, note }) {
     return (
         <section className="v2-profile-stat">
             <Icon size={21} aria-hidden="true" />
             <span>{label}</span>
-            <strong>{hidden ? '—' : value}</strong>
+            <strong>{value}</strong>
             <small>{note}</small>
         </section>
     );
@@ -169,7 +167,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
     const experience = useProfileExperience(api, user?.id, sessionKey);
     const indices = experienceIndexValues(experience.radar?.value, user?.id);
     const staged = result.data && profileDraft ? previewProfile(result.data, profileDraft) : result.data;
-    const data = staged ? (shared ? toSharedProfile(staged) : staged) : null;
+    const data = staged;
     const showCertificates = Boolean(data && !shared && tab === 'certificates');
     useEffect(() => {
         if (showCertificates)
@@ -194,9 +192,6 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
         }
     };
     const participations = memberships.data;
-    const coverPreset =
-        data?.profile.coverPreset === 'custom' && !images.cover ? 'default' : data?.profile.coverPreset || 'default';
-    const customCover = coverPreset === 'custom' && images.cover;
     const saveSelectedImage = async ({
         file,
         preset,
@@ -264,101 +259,104 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
         );
     }
 
+    const draftControls = <>
+        {profileDraft && (
+            <footer className="v2-profile-save-bar">
+                <p role="status">Đang xem trước thay đổi, chưa lưu.</p>
+                <button
+                    type="button"
+                    className="v2-button"
+                    disabled={saving}
+                    onClick={() => {
+                        setProfileDraft(null);
+                        setSaveError('');
+                    }}
+                >
+                    Hủy
+                </button>
+                <button
+                    type="button"
+                    className="v2-button v2-button--primary"
+                    disabled={saving}
+                    onClick={saveChanges}
+                >
+                    {saving ? 'Đang lưu…' : 'Lưu thay đổi'}
+                </button>
+            </footer>
+        )}
+        {saveError && (
+            <p className="v2-profile-form-error" role="alert">
+                {saveError}
+            </p>
+        )}
+        {notice && <p role="status">{notice}</p>}
+    </>;
+
+    if (shared) {
+        const publicProfile = toSharedProfile(data);
+        return (
+            <PublicProfileView
+                profile={publicProfile.profile}
+                academic={publicProfile.academic}
+                images={images}
+                appearance={certificateDisplay.data}
+                footer={draftControls}
+                actions={<button className="v2-button" type="button" onClick={() => setShared(false)}>
+                    <Undo2 size={16} /> Về hồ sơ cá nhân
+                </button>}
+                notice={<section className="v2-profile-privacy-banner" role="status">
+                    <Eye size={18} /> Đang xem trước thông tin chia sẻ.
+                </section>}
+            />
+        );
+    }
+
     return (
         <div className="v2-public-content v2-personal-page v2-profile-page" data-guide-editing={editing || saving || Boolean(profileDraft)}>
-            <section className="v2-profile-cover">
-                <ProfileCoverArt
-                    backgroundPaint={data.profile.coverBackgroundPaint || ''}
-                    color={coverPreset === 'custom' ? data.profile.coverBackgroundColor || 'default' : coverPreset}
-                    shape={data.profile.coverShape || 'petals'}
-                    imageUrl={customCover || ''}
-                    shapeTransform={data.profile.coverShapeTransform}
-                    shapeHsl={data.profile.coverShapeHsl}
-                    shapeUsePalette={data.profile.coverShapeUsePalette}
-                    coverText={data.profile.coverText}
-                />
-                {certificateDisplay.data?.badgePng && <img
-                    src={`data:image/png;base64,${certificateDisplay.data.badgePng}`}
-                    alt="Badge hoạt động"
-                    style={{ position: 'absolute', left: `${certificateDisplay.data.badgeX}%`, top: `${certificateDisplay.data.badgeY}%`,
-                        width: `${certificateDisplay.data.badgeSize}%`, transform: 'translate(-50%, -50%)', pointerEvents: 'none' }}
-                />}
-                {!shared && (
+            <ProfileHeader
+                profile={data.profile}
+                academic={data.academic}
+                images={images}
+                appearance={certificateDisplay.data}
+                showAcademicPlaceholder
+                coverAction={<button
+                    className="v2-profile-cover-edit"
+                    type="button"
+                    disabled={saving || !!profileDraft}
+                    onClick={() => setImageModal('cover')}
+                >
+                    <ImageIcon size={16} /> Đổi ảnh bìa
+                </button>}
+                avatarAction={<button
+                    type="button"
+                    className="v2-profile-avatar-edit"
+                    aria-label="Đổi ảnh đại diện"
+                    disabled={saving || !!profileDraft}
+                    onClick={() => setImageModal('avatar')}
+                >
+                    <Camera size={17} />
+                </button>}
+                actions={<>
+                    <button className="v2-button" type="button" onClick={() => setShared(true)}>
+                        <Eye size={16} /> Xem dưới view công khai
+                    </button>
                     <button
-                        className="v2-profile-cover-edit"
+                        className="v2-button v2-button--primary"
                         type="button"
-                        disabled={saving || !!profileDraft}
-                        onClick={() => setImageModal('cover')}
+                        disabled={saving}
+                        onClick={() => {
+                            setEditing(true);
+                            setNotice('');
+                        }}
                     >
-                        <ImageIcon size={16} /> Đổi ảnh bìa
+                        <Pencil size={16} /> Chỉnh sửa
                     </button>
-                )}
-            </section>
-            <section className="v2-profile-identity">
-                <div className="v2-profile-avatar-wrap">
-                    <ProfileAvatar profile={data.profile} imageUrl={images.avatar} large />
-                    {certificateDisplay.data?.framePng && <img
-                        src={`data:image/png;base64,${certificateDisplay.data.framePng}`}
-                        alt="Khung avatar hoạt động"
-                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }}
-                    />}
-                    {!shared && (
-                        <button
-                            type="button"
-                            className="v2-profile-avatar-edit"
-                            aria-label="Đổi ảnh đại diện"
-                            disabled={saving || !!profileDraft}
-                            onClick={() => setImageModal('avatar')}
-                        >
-                            <Camera size={17} />
-                        </button>
-                    )}
-                </div>
-                <div className="v2-profile-grow">
-                    <div>
-                        <h1>{data.profile.displayName}</h1>
-                    </div>
-                    <p>{data.profile.headline}</p>
-                    <small>
-                        <MapPin size={15} />
-                        <span>
-                            {[campusLabel(data.academic.campus), data.academic.major, data.academic.year]
-                                .filter(Boolean)
-                                .join(' · ') || 'Chưa cập nhật thông tin học vụ'}
-                        </span>
-                    </small>
-                </div>
-                <div className="v2-profile-actions">
-                    <button className="v2-button" type="button" onClick={() => setShared((value) => !value)}>
-                        {shared ? <Undo2 size={16} /> : <Eye size={16} />}
-                        {shared ? 'Về hồ sơ cá nhân' : 'Xem dưới view công khai'}
-                    </button>
-                    {!shared && (
-                        <button
-                            className="v2-button v2-button--primary"
-                            type="button"
-                            disabled={saving}
-                            onClick={() => {
-                                setEditing(true);
-                                setNotice('');
-                            }}
-                        >
-                            <Pencil size={16} />
-                            Chỉnh sửa
-                        </button>
-                    )}
-                </div>
-            </section>
+                </>}
+            />
             {imageError && (
                 <p className="v2-profile-form-error" role="alert">
                     {imageError}
                 </p>
-            )}
-            {shared && (
-                <section className="v2-profile-privacy-banner" role="status">
-                    <Eye size={18} />
-                    Đang xem trước thông tin chia sẻ. Mã sinh viên, điểm chi tiết và lịch sử riêng tư được ẩn.
-                </section>
             )}
             <div className="v2-profile-columns">
                 <aside>
@@ -422,23 +420,19 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                     </DetailTabBar>
                     {tab === 'overview' ? (
                         <>
-                            {!shared && (
-                                <ActivityCertificates key={sessionKey} api={api} display={certificateDisplay}
-                                    viewAllTo="?tab=certificates" featuredIds={featuredIds} />
-                            )}
+                            <ActivityCertificates key={sessionKey} api={api} display={certificateDisplay}
+                                viewAllTo="?tab=certificates" featuredIds={featuredIds} />
                             <div className="v2-profile-stats">
                                 <Stat
                                     icon={Sparkles}
                                     label="Chỉ số trải nghiệm (ERI)"
                                     value={indices?.eri.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) ?? '—'}
-                                    hidden={shared}
                                     note={indices ? 'Độ giàu trải nghiệm · thang 0–130' : experience.radarError || 'Đang tải chỉ số trải nghiệm'}
                                 />
                                 <Stat
                                     icon={Award}
                                     label="Xperience Point thô"
                                     value={experience.summary?.rawExperiencePoints?.toLocaleString('vi-VN') ?? '—'}
-                                    hidden={shared}
                                     note={
                                         experience.summary
                                             ? `Học kỳ ${experience.summary.semesterId} · không phải số dư đổi quà`
@@ -474,7 +468,7 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                             ? `Radar chính thức · học kỳ ${experience.radar.value.semesterId || experience.radar.value.semesterCode}`
                                             : experience.radarError || 'Đang tải radar chính thức…'}
                                     </p>
-                                    {!shared && indices && (
+                                    {indices && (
                                         <>
                                             <dl className="v2-profile-index-breakdown">
                                                 <dt>Độ sâu</dt><dd>{indices.d.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}/100</dd>
@@ -485,75 +479,26 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                         </>
                                     )}
                                 </div>
-                                {!shared && experience.radar && (
+                                {experience.radar && (
                                     <Radar pillars={{ current: experience.radar.axes, previous: [] }} />
                                 )}
                             </section>
                         </>
                     ) : tab === 'certificates' ? (
-                        shared ? (
-                            <section className="v2-profile-panel">
-                                <h2>Chứng chỉ hoạt động</h2>
-                                <p>Chứng chỉ chỉ hiển thị trong hồ sơ cá nhân.</p>
-                            </section>
-                        ) : (
-                            <div id="profile-certificates">
-                                <ActivityCertificates key={sessionKey} api={api} display={certificateDisplay}
-                                    showAll featuredIds={featuredIds} onToggleFeatured={toggleFeatured}
-                                    onCoverBadge={openCoverBadge} coverBadgeDisabled={saving || Boolean(profileDraft)} />
-                            </div>
-                        )
+                        <div id="profile-certificates">
+                            <ActivityCertificates key={sessionKey} api={api} display={certificateDisplay}
+                                showAll featuredIds={featuredIds} onToggleFeatured={toggleFeatured}
+                                onCoverBadge={openCoverBadge} coverBadgeDisabled={saving || Boolean(profileDraft)} />
+                        </div>
                     ) : tab === 'settings' ? (
-                        shared ? (
-                            <section className="v2-profile-panel">
-                                <p>Cài đặt chỉ hiển thị trong hồ sơ cá nhân.</p>
-                            </section>
-                        ) : (
-                            <ProfileSettings key={sessionKey} api={api} />
-                        )
+                        <ProfileSettings key={sessionKey} api={api} />
                     ) : (
-                        shared ? (
-                            <section className="v2-profile-panel">
-                                <h2>Hành trình sinh viên</h2>
-                                <p>Hành trình chỉ hiển thị trong hồ sơ cá nhân.</p>
-                            </section>
-                        ) : (
-                            <ProfileJourney key={sessionKey} api={api} userId={user.id}
-                                coverBadgeDisabled={saving || Boolean(profileDraft)} onCoverBadge={openCoverBadge} />
-                        )
+                        <ProfileJourney key={sessionKey} api={api} userId={user.id}
+                            coverBadgeDisabled={saving || Boolean(profileDraft)} onCoverBadge={openCoverBadge} />
                     )}
                 </div>
             </div>
-            {profileDraft && (
-                <footer className="v2-profile-save-bar">
-                    <p role="status">Đang xem trước thay đổi, chưa lưu.</p>
-                    <button
-                        type="button"
-                        className="v2-button"
-                        disabled={saving}
-                        onClick={() => {
-                            setProfileDraft(null);
-                            setSaveError('');
-                        }}
-                    >
-                        Hủy
-                    </button>
-                    <button
-                        type="button"
-                        className="v2-button v2-button--primary"
-                        disabled={saving}
-                        onClick={saveChanges}
-                    >
-                        {saving ? 'Đang lưu…' : 'Lưu thay đổi'}
-                    </button>
-                </footer>
-            )}
-            {saveError && (
-                <p className="v2-profile-form-error" role="alert">
-                    {saveError}
-                </p>
-            )}
-            {notice && <p role="status">{notice}</p>}
+            {draftControls}
             {editing && (
                 <EditProfileModal
                     snapshot={staged}

@@ -20,9 +20,7 @@ export default function PersonProfilePage({ api, viewerId }) {
         ? person.fullName
         : undefined;
     return (
-        <div className="v2-public-content v2-profile-page">
-            <PersonProfileSummary api={api} userId={userId} viewerId={viewerId} fallbackName={fallbackName}
-                clubId={hasMembership ? clubId : undefined} memberId={hasMembership ? memberId : undefined} />
-        </div>
+        <PersonProfileSummary api={api} userId={userId} viewerId={viewerId} fallbackName={fallbackName}
+            clubId={hasMembership ? clubId : undefined} memberId={hasMembership ? memberId : undefined} />
     );
 }

@@ -1,8 +1,7 @@
 import { useCallback } from 'react';
 import PageState from '../../../components/v2/PageState';
 import useWorkspaceResource from '../club-workspace-page/tabs/useWorkspaceResource';
-import { campusLabel } from '../profile-options';
-import ProfileAvatar from './ProfileAvatar';
+import PublicProfileView from './PublicProfileView';
 
 export default function PersonProfileSummary({ api, userId, viewerId, fallbackName, clubId, memberId }) {
     const load = useCallback(async (id) => {
@@ -25,41 +24,29 @@ export default function PersonProfileSummary({ api, userId, viewerId, fallbackNa
     const statusCode = profile.error?.status;
     const hasFallback = statusCode === 404 && Boolean(fallbackName);
     const name = profile.data?.fullName || (hasFallback ? fallbackName : '');
-    const campus = campusLabel(profile.data?.campusCode);
-    const about = profile.data?.about;
-    const topics = [
-        ['Kỹ năng', profile.data?.skills],
-        ['Sở thích', profile.data?.interests],
-    ];
-
     if (!name) {
         const status = statusCode === 404 ? 'empty' : statusCode === 403 ? 'forbidden' : profile.status;
-        return <PageState status={status} onRetry={profile.retry}
-            title={statusCode === 404 ? 'Hồ sơ không khả dụng' : undefined}
-            description={statusCode === 404 ? 'Máy chủ chưa trả về hồ sơ của tài khoản này.' : undefined} />;
+        return (
+            <div className="v2-public-content v2-profile-page">
+                <PageState status={status} onRetry={profile.retry}
+                    title={statusCode === 404 ? 'Hồ sơ không khả dụng' : undefined}
+                    description={statusCode === 404 ? 'Máy chủ chưa trả về hồ sơ của tài khoản này.' : undefined} />
+            </div>
+        );
     }
 
     const initials = name.trim().split(/\s+/).slice(-2).map((word) => word[0]).join('').toUpperCase();
     return (
-        <div className="v2-person-profile">
-            <header className="v2-page-heading">
-                <ProfileAvatar large profile={{ initials }} />
-                <h1 className="v2-page-heading-title">{name}</h1>
-                {campus && <p>{campus}</p>}
-                {hasFallback && <p>Thông tin từ danh sách bạn vừa mở.</p>}
-            </header>
-            {about && (
-                <section className="v2-profile-panel">
-                    <h2>Giới thiệu</h2>
-                    <p>{about}</p>
-                </section>
-            )}
-            {topics.map(([title, items]) => Array.isArray(items) && items.length > 0 && (
-                <section className="v2-profile-panel" key={title}>
-                    <h2>{title}</h2>
-                    <ul className="v2-profile-tags">{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
-                </section>
-            ))}
-        </div>
+        <PublicProfileView
+            profile={{
+                displayName: name,
+                initials,
+                about: profile.data?.about,
+                skills: profile.data?.skills,
+                interests: profile.data?.interests,
+            }}
+            academic={{ campus: profile.data?.campusCode }}
+            notice={hasFallback && <p className="v2-profile-privacy-banner">Thông tin từ danh sách bạn vừa mở.</p>}
+        />
     );
 }
