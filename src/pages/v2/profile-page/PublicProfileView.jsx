@@ -1,28 +1,17 @@
-import { Award, BookOpen, Eye, FolderOpen, Sparkles } from 'lucide-react';
+import { Eye } from 'lucide-react';
 import ProfileHeader from './ProfileHeader';
-import { ProfileSidebar, ProfileStat, ProfileTabs, useProfileTabs } from './ProfileSections';
+import { ProfileOverviewStats, ProfileSidebar, ProfileTabs, useProfileTabs } from './ProfileSections';
 
 const privateTabs = {
     journey: ['Hành trình sinh viên', 'Hành trình chỉ hiển thị trong hồ sơ cá nhân.'],
     certificates: ['Chứng chỉ hoạt động', 'Chứng chỉ chỉ hiển thị trong hồ sơ cá nhân.'],
-    settings: [null, 'Cài đặt chỉ hiển thị trong hồ sơ cá nhân.'],
 };
 
-function PublicProfileOverview({ memberships, overview }) {
-    const unavailable = 'Chưa có dữ liệu công khai';
+function PublicProfileOverview({ overview }) {
     return (
         <>
-            <div className="v2-profile-stats">
-                <ProfileStat icon={Sparkles} label="Chỉ số trải nghiệm (ERI)" value="—"
-                    note={overview?.eriNote ?? unavailable} />
-                <ProfileStat icon={Award} label="Xperience Point thô" value="—"
-                    note={overview?.xpNote ?? unavailable} />
-                <ProfileStat icon={BookOpen} label="Lượt điểm danh xác minh"
-                    value={overview?.attendance ?? '—'} note={overview?.attendanceNote ?? unavailable} />
-                <ProfileStat icon={FolderOpen} label="Câu lạc bộ tham gia"
-                    value={overview && memberships?.status === 'ready' ? memberships.data.length : '—'}
-                    note={overview ? 'Danh sách đã duyệt từ hệ thống' : unavailable} />
-            </div>
+            <ProfileOverviewStats eriNote={overview?.eriNote} clubCount={overview?.clubCount}
+                clubNote={overview?.clubNote} activityCount={overview?.activityCount} activityNote={overview?.activityNote} />
             <section className="v2-profile-panel v2-profile-experience">
                 <div>
                     <h2>{overview
@@ -38,7 +27,7 @@ function PublicProfileOverview({ memberships, overview }) {
 export default function PublicProfileView({
     profile, academic, images, appearance, accountName, memberships, overview, actions, status, footer, editing, preview = false,
 }) {
-    const { tab, selectTab } = useProfileTabs();
+    const { tabs, tab, selectTab } = useProfileTabs({ publicView: true });
     return (
         <div className="v2-public-content v2-personal-page v2-profile-page" data-guide-editing={editing}>
             <ProfileHeader profile={profile} academic={academic} images={images} appearance={appearance}
@@ -52,12 +41,12 @@ export default function PublicProfileView({
             <div className="v2-profile-columns">
                 <ProfileSidebar profile={profile} accountName={accountName} memberships={memberships} />
                 <div className="v2-profile-main">
-                    <ProfileTabs tab={tab} selectTab={selectTab} />
+                    <ProfileTabs tabs={tabs} tab={tab} selectTab={selectTab} />
                     {tab === 'overview' ? (
-                        <PublicProfileOverview memberships={memberships} overview={overview} />
+                        <PublicProfileOverview overview={overview} />
                     ) : (
                         <section className="v2-profile-panel">
-                            {privateTabs[tab][0] && <h2>{privateTabs[tab][0]}</h2>}
+                            <h2>{privateTabs[tab][0]}</h2>
                             <p>{privateTabs[tab][1]}</p>
                         </section>
                     )}

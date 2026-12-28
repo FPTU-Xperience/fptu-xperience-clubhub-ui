@@ -1,7 +1,34 @@
 import { useEffect, useState } from 'react';
-import { createPersonalExperienceClient } from '../pages/v2/personal-experience/personal-experience-data.js';
 
 export const CORE_PILLARS = ['Academic', 'Research', 'Global', 'CultureSports', 'Community', 'Entrepreneurship'];
+export const PROFILE_PILLAR_LABELS = {
+    Academic: 'Học tập',
+    Research: 'Nghiên cứu',
+    Global: 'Quốc tế',
+    CultureSports: 'Thể thao & văn hóa',
+    Community: 'Cộng đồng',
+    Entrepreneurship: 'Khởi nghiệp',
+    RealWorldWork: 'Thực tế',
+};
+
+export function profileRealWorldScore(value) {
+    const pillar = value?.plusOne?.pillar === 'RealWorldWork'
+        ? value.plusOne
+        : Array.isArray(value?.pillars) ? value.pillars.find((item) => item.pillar === 'RealWorldWork') : undefined;
+    const score = pillar?.saturatedScore;
+    return Number.isFinite(score) && score >= 0 && score <= 100 ? score : null;
+}
+
+export function profileTitlePillar(title) {
+    return CORE_PILLARS.find((pillar) => title === `Thế mạnh ${pillar}`);
+}
+
+export function profileTitleLabel(title) {
+    if (typeof title !== 'string') return '';
+    const pillar = profileTitlePillar(title);
+    return pillar ? `Thế mạnh ${PROFILE_PILLAR_LABELS[pillar]}` : title.trim();
+}
+
 export function profileRadarValues(value, userId) {
     if (
         String(value?.studentId) !== String(userId) ||
@@ -22,22 +49,14 @@ export function useProfileExperience(api, userId, sessionKey) {
     useEffect(() => {
         let active = true;
         setState({ scope, loading: true });
-        Promise.allSettled([
-            createPersonalExperienceClient(api, userId).summary(),
-            api
-                .request('/api/v1/declarations/me/radar?scope=PERIOD')
-                .then((value) => ({ value, axes: profileRadarValues(value, userId) })),
-        ]).then(([summary, radar]) => {
-            if (active)
-                setState({
-                    scope,
-                    loading: false,
-                    summary: summary.status === 'fulfilled' ? summary.value : null,
-                    error: summary.status === 'rejected' ? summary.reason.message : '',
-                    radar: radar.status === 'fulfilled' ? radar.value : null,
-                    radarError: radar.status === 'rejected' ? radar.reason.message : '',
-                });
-        });
+        api.request('/api/v1/declarations/me/radar?scope=PERIOD')
+            .then((value) => ({ value, axes: profileRadarValues(value, userId), realWorldScore: profileRealWorldScore(value) }))
+            .then((radar) => {
+                if (active) setState({ scope, loading: false, radar });
+            })
+            .catch((error) => {
+                if (active) setState({ scope, loading: false, radarError: error.message });
+            });
         return () => {
             active = false;
         };

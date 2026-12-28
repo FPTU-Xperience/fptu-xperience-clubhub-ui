@@ -1,22 +1,26 @@
 import { useId, useState } from 'react';
-import { Award, BookOpenText, ChevronDown, ChevronUp, GraduationCap, LayoutGrid, Settings, Sparkles } from 'lucide-react';
+import { Award, BookOpenText, CalendarCheck, ChevronDown, ChevronUp, FolderOpen, GraduationCap, LayoutGrid, Settings, Sparkles } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import DetailTabBar from '../../../components/v2/common/DetailTabBar';
 import ProfileClubLogo from './ProfileClubLogo';
 
 const VISIBLE_CLUB_COUNT = 5;
-const profileTabs = [
+const publicProfileTabs = [
     { id: 'overview', label: 'Tổng quan', icon: LayoutGrid },
     { id: 'journey', label: 'Hành trình', icon: BookOpenText },
     { id: 'certificates', label: 'Chứng chỉ', icon: Award },
+];
+const profileTabs = [
+    ...publicProfileTabs,
     { id: 'settings', label: 'Cài đặt', icon: Settings },
 ];
-export function useProfileTabs() {
+export function useProfileTabs({ publicView = false } = {}) {
+    const tabs = publicView ? publicProfileTabs : profileTabs;
     const [searchParams, setSearchParams] = useSearchParams();
     const rawTab = searchParams.get('tab');
     const certificatesRequested = searchParams.get('section') === 'certificates';
     const requestedTab = rawTab === 'evidence' ? 'journey' : rawTab ?? (certificatesRequested ? 'certificates' : null);
-    const tab = profileTabs.find(({ id }) => id === requestedTab)?.id ?? 'overview';
+    const tab = tabs.find(({ id }) => id === requestedTab)?.id ?? 'overview';
     const selectTab = (nextTab) => {
         const next = new URLSearchParams(searchParams);
         if (certificatesRequested) next.delete('section');
@@ -24,13 +28,14 @@ export function useProfileTabs() {
         else next.set('tab', nextTab);
         setSearchParams(next, { replace: true });
     };
-    return { tab, selectTab };
+    return { tabs, tab, selectTab };
 }
 
-export function ProfileTabs({ tab, selectTab }) {
+export function ProfileTabs({ tabs, tab, selectTab }) {
     return (
-        <DetailTabBar className="v2-profile-tab-list" role="tablist" aria-label="Nội dung hồ sơ">
-            {profileTabs.map(({ id, label, icon: Icon }) => (
+        <DetailTabBar className="v2-profile-tab-list" role="tablist" aria-label="Nội dung hồ sơ"
+            style={{ '--profile-tab-count': tabs.length }}>
+            {tabs.map(({ id, label, icon: Icon }) => (
                 <button
                     key={id}
                     type="button"
@@ -46,16 +51,32 @@ export function ProfileTabs({ tab, selectTab }) {
     );
 }
 
-export function ProfileStat({ icon: Icon, label, value, note }) {
+function ProfileStat({ icon: Icon, label, value, note }) {
     return (
         <section className="v2-profile-stat">
             <Icon size={21} aria-hidden="true" />
             <span>{label}</span>
-            <strong>{value}</strong>
+            <strong>{value ?? '—'}</strong>
             <small>{note}</small>
         </section>
     );
 }
+
+export function ProfileOverviewStats({
+    eri, title, clubCount, activityCount, eriNote, titleNote, clubNote, activityNote,
+}) {
+    const unavailable = 'Chưa có dữ liệu công khai';
+    return (
+        <div className="v2-profile-stats">
+            <ProfileStat icon={Sparkles} label="Chỉ số trải nghiệm (ERI)" value={eri} note={eriNote ?? unavailable} />
+            <ProfileStat icon={Award} label="Danh hiệu" value={title} note={titleNote ?? unavailable} />
+            <ProfileStat icon={FolderOpen} label="CLB đã tham gia" value={clubCount} note={clubNote ?? unavailable} />
+            <ProfileStat icon={CalendarCheck} label="Hoạt động đã tham gia" value={activityCount}
+                note={activityNote ?? unavailable} />
+        </div>
+    );
+}
+
 export function ProfileSidebar({ profile, accountName, memberships }) {
     const clubs = memberships?.data ?? [];
     const [expanded, setExpanded] = useState(false);

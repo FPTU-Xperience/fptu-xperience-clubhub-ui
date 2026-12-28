@@ -31,7 +31,7 @@ test('recruitment falls back to authorized club calls only when the new route is
     await assert.rejects(loadStudentActivityFeed({ request() { attempts++; throw outage; } }, undefined, { recruitmentOnly: true }), outage);
     assert.equal(attempts, 1);
 });
-import { profileRadarValues, CORE_PILLARS } from './profile-experience.js';
+import { profileRadarValues, profileRealWorldScore, profileTitleLabel, CORE_PILLARS } from './profile-experience.js';
 import { validateStaffingMutationReceipt } from './activity-staffing.js';
 
 test('deferred scoring is accepted only with the explicit server discriminator and null estimate', () => {
@@ -204,6 +204,16 @@ test('profile radar uses server saturation in canonical order and rejects legacy
     assert.deepEqual(profileRadarValues(value, 4), [1, 2, 3, 4, 5, 6]);
     assert.throws(() => profileRadarValues({ ...value, isAuthoritative: false }, 4), /chính thức/);
     assert.throws(() => profileRadarValues({ ...value, radarAxes: [] }, 4), /sáu trụ cột/);
+});
+
+test('profile uses the separate real-world score and the official title', () => {
+    const plusOne = { pillar: 'RealWorldWork', saturatedScore: 62.5 };
+    assert.equal(profileRealWorldScore({ plusOne }), 62.5);
+    assert.equal(profileRealWorldScore({ pillars: [{ ...plusOne, saturatedScore: 0 }] }), 0);
+    assert.equal(profileRealWorldScore({ plusOne: { ...plusOne, saturatedScore: 101 } }), null);
+    assert.equal(profileRealWorldScore({ plusOne: { ...plusOne, pillar: 'Research' } }), null);
+    assert.equal(profileTitleLabel('Thế mạnh Research'), 'Thế mạnh Nghiên cứu');
+    assert.equal(profileTitleLabel('Người Toàn Diện'), 'Người Toàn Diện');
 });
 
 test('staffing receipts accept the implemented resource ID and increasing version without fabricating activityId', () => {
