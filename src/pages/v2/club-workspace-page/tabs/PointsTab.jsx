@@ -4,6 +4,7 @@ import { Award, Sparkles, Gift, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
 import {
     clubPointPillars,
+    clubPointSources,
     clubPointStatistics,
     clubPointSummary,
     personalClubPoints,
@@ -17,6 +18,7 @@ import './PointsTab.scss';
 const statusLabels = {
     APPROVED: 'Đã ghi nhận',
     REVOKED: 'Đã thu hồi',
+    INVALIDATED: 'Không còn hiệu lực',
     SUBMITTED: 'Chờ xác minh',
     REVISION_REQUESTED: 'Cần bổ sung',
     REJECTED: 'Không thông qua',
@@ -162,15 +164,16 @@ export default function PointsTab({ workspace, manager = false, readOnly = false
                                             <div>
                                                 <h3>Điểm ghi nhận từ đóng góp đã xác minh</h3>
                                                 <p>
-                                                    XP chỉ tính các đóng góp được duyệt của bạn tại CLB này. Khoản đã
-                                                    thu hồi được giữ trong lịch sử và loại khỏi tổng điểm hiện tại.
+                                                    XP bao gồm các đóng góp đã duyệt tại CLB này, kể cả điểm từ báo cáo
+                                                    kết thúc hoạt động. Điểm đã thu hồi chỉ hiện trong lịch sử. Số dư
+                                                    Credit được lấy riêng từ ví đổi quà.
                                                 </p>
                                             </div>
                                         </div>
                                         <section className="v2-club-points-panel">
                                             <h3>Sổ ghi nhận đóng góp trong học kỳ</h3>
                                             <div className="v2-club-points-scroll">
-                                                <table>
+                                                <table className="v2-club-points-ledger">
                                                     <thead>
                                                         <tr>
                                                             <th>Đóng góp</th>
@@ -185,9 +188,10 @@ export default function PointsTab({ workspace, manager = false, readOnly = false
                                                                 <td>
                                                                     <strong>{row.title}</strong>
                                                                     <small>
+                                                                        {clubPointSources[row.sourceType]}
                                                                         {row.activityId
-                                                                            ? `Hoạt động #${row.activityId}`
-                                                                            : 'Đóng góp CLB'}
+                                                                            ? ` · Hoạt động #${row.activityId}`
+                                                                            : ''}
                                                                     </small>
                                                                 </td>
                                                                 <td>

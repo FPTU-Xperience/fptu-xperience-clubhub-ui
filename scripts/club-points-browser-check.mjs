@@ -81,10 +81,10 @@ try {
                     unit: 'CLUB_CREDIT',
                     policyVersion: 'CLUB_VERIFIED_XP_1_TO_1_V1',
                     version: id(2),
-                    earnedTotal: 80,
+                    earnedTotal: actor === 100 ? 80 : 0,
                     revokedTotal: 0,
-                    spentTotal: 60,
-                    balance: 20,
+                    spentTotal: actor === 100 ? 60 : 0,
+                    balance: actor === 100 ? 20 : 0,
                 });
             if (path.endsWith('/wallet/me/graph'))
                 return send({
@@ -121,13 +121,16 @@ try {
                     rawPoints: 30,
                     ...extra,
                 });
+                const action = { activityId: 2526, sourceType: 'CLOSING_ACTION' };
                 const items = [
-                    row(1),
-                    row(2, { semesterId: 'SU2026', rawPoints: 50 }),
+                    row(1, { ...action, title: 'Chủ trì hoạt động', rawPoints: 10 }),
+                    ...(actor === 100 ? [row(2, { semesterId: 'SU2026', rawPoints: 50 })] : []),
                     row(3, { clubId: 2, title: 'Đóng góp CLB khác', rawPoints: 900 }),
                     row(4, { status: 'REVOKED', rawPoints: 500 }),
+                    row(5, { ...action, title: 'Điểm danh QR', rawPoints: 5 }),
+                    row(6, { ...action, status: 'INVALIDATED', recognitionStatus: 'NOT_REQUESTED' }),
                 ];
-                return send({ items, page: 1, total: 4, totalPages: 1 });
+                return send({ items, page: 1, total: items.length, totalPages: 1 });
             }
             throw new Error('Unexpected points request ' + path);
         });
@@ -147,8 +150,14 @@ try {
                 .filter({ has: page.getByText(label, { exact: true }) })
                 .locator('strong');
         await page.getByRole('heading', { name: 'Sổ ghi nhận đóng góp trong học kỳ', exact: true }).waitFor();
-        assert.equal(await stat('XP của tôi trong học kỳ').innerText(), '30');
-        assert.equal(await stat('XP tích lũy tại CLB').innerText(), '80');
+        assert.equal(await stat('XP của tôi trong học kỳ').innerText(), '15');
+        assert.equal(await stat('XP tích lũy tại CLB').innerText(), '65');
+        assert.equal(await page.getByText('2 đóng góp đã ghi nhận', { exact: true }).count(), 1);
+        for (const title of ['Chủ trì hoạt động', 'Điểm danh QR']) {
+            const entry = page.getByRole('row').filter({ hasText: title });
+            assert.match(await entry.innerText(), /Báo cáo kết thúc · Hoạt động #2526/);
+        }
+        assert.equal(await page.getByText('Không còn hiệu lực', { exact: true }).count(), 1);
         assert.equal(await stat('Credit đổi quà tại CLB').innerText(), '20');
         assert.equal(await page.getByText('Đóng góp CLB khác', { exact: true }).count(), 0);
         assert.equal(await page.getByText('Đã thu hồi', { exact: true }).count(), 1);
@@ -159,7 +168,7 @@ try {
         );
         await page.getByText('Ví đổi quà và lịch sử credit', { exact: true }).click();
         await page.getByRole('img', { name: /Biểu đồ credit/ }).waitFor();
-        assert.equal(await stat('XP của tôi trong học kỳ').innerText(), '30');
+        assert.equal(await stat('XP của tôi trong học kỳ').innerText(), '15');
         await page.getByRole('button', { name: 'Đổi học kỳ', exact: true }).click();
         await page.getByRole('heading', { name: 'Sổ ghi nhận đóng góp trong học kỳ', exact: true }).waitFor();
         assert.equal(await stat('XP của tôi trong học kỳ').innerText(), '50');
@@ -172,6 +181,13 @@ try {
         await page.getByRole('heading', { name: 'Sổ ghi nhận đóng góp trong học kỳ', exact: true }).waitFor();
         assert.equal(await page.getByRole('tab').count(), 0);
         assert.equal(clubReads, count);
+        await page.getByRole('button', { name: 'Đổi CLB', exact: true }).click();
+        await page.getByRole('button', { name: 'Đổi học kỳ', exact: true }).click();
+        await page.getByRole('heading', { name: 'Sổ ghi nhận đóng góp trong học kỳ', exact: true }).waitFor();
+        assert.equal(await stat('XP của tôi trong học kỳ').innerText(), '15');
+        assert.equal(await stat('XP tích lũy tại CLB').innerText(), '15');
+        assert.equal(await stat('Credit đổi quà tại CLB').innerText(), '0');
+        await page.screenshot({ path: `TestResults/club-points/member-${width}.png`, fullPage: true });
         wrongActor = true;
         await page.getByRole('button', { name: 'Tải lại điểm', exact: true }).click();
         await page.getByRole('alert').filter({ hasText: 'Không đối chiếu' }).waitFor();
