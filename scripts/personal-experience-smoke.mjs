@@ -299,7 +299,7 @@ try {
     await expect('Lỗi danh sách trải nghiệm');
     assert.equal(await evaluate(`!!document.querySelector('.personal-experience-empty')`), false);
     await open('summary-error');
-    await expect('Báo cáo tổng hợp chưa sẵn sàng');
+    await expect('Chưa tải được báo cáo trải nghiệm.');
     await expect('Chứng chỉ tiếng Anh quốc tế');
     await open('empty');
     await expect('Chưa có trải nghiệm phù hợp');
