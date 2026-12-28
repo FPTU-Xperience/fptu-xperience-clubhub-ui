@@ -56,6 +56,7 @@ function ClubDetailContent({ club, api, sessionKey, affairs, exposureRef, member
             )}
             activities={hasActivityFeed ? activities : null}
             membershipAction={membershipAction}
+            showMissions={!affairs}
         />
     );
 }

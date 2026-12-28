@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import {
-    ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Gift, Globe, LayoutGrid, Mail, MapPin,
+    ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Gift, Globe, LayoutGrid, Mail, MapPin, Trophy,
     MessageCircle, Phone, ShieldCheck, UserPlus, Users,
 } from 'lucide-react';
 import { DiscoveryTagSection } from '../DiscoveryTagFields';
@@ -11,6 +11,7 @@ import { EditorialBody, EditorialEditor, useEditorialContent } from '../common/E
 import ClubPublicActivities from './ClubPublicActivities';
 import ClubPublicContests from './ClubPublicContests';
 import ClubRewardPlacements from '../common/ClubRewardPlacements';
+import AchievementMissions from '../common/AchievementMissions';
 import { readClubRuleItems } from './club-rule-items';
 import './ClubPublicContent.scss';
 
@@ -20,6 +21,7 @@ const TABS = [
     { id: 'activities', label: 'Hoạt động', icon: CalendarDays },
     { id: 'membership', label: 'Điều kiện và nội quy', icon: UserPlus },
     { id: 'rewards', label: 'Phần thưởng', icon: Gift },
+    { id: 'missions', label: 'Nhiệm vụ', icon: Trophy },
     { id: 'contact', label: 'Liên hệ', icon: Mail },
 ];
 
@@ -219,7 +221,7 @@ function Overview({ club, select, editorial, onEditSchedule, membershipPanels, t
     );
 }
 
-export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, onEditMembership, onEditSchedule, tagEditor, featuredGift }) {
+export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, onEditMembership, onEditSchedule, tagEditor, featuredGift, showMissions = true }) {
     const uid = useId();
     const [previewTab, setPreviewTab] = useState('overview');
     const [editing, setEditing] = useState(false);
@@ -229,7 +231,11 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
         descriptionFiles: [...pendingDescriptionFiles, ...source.descriptionFiles] } : source;
     const editAdditional = editable && editorial.data?.canEdit && editorial.data.body ? () => setEditing(true) : undefined;
     const requestedTab = selectedTab ?? previewTab;
-    const visibleTabs = TABS.filter(({ id }) => id !== 'rewards' || Boolean(api && Number(club.id) > 0));
+    const hasClubApi = Boolean(api && Number(club.id) > 0);
+    const visibleTabs = TABS.filter(({ id }) => {
+        if (id === 'missions') return hasClubApi && showMissions;
+        return id !== 'rewards' || hasClubApi;
+    });
     const active = requestedTab === 'rules' ? 'membership' : visibleTabs.find(({ id }) => id === requestedTab)?.id ?? 'overview';
     const tabs = useRef({});
     const select = onTabChange ?? setPreviewTab;
@@ -284,6 +290,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
                     allowManage={editable} featuredGift={featuredGift} />
             </div>
         ),
+        missions: <AchievementMissions key={sessionKey + ':' + club.id} api={api} clubId={club.id} embedded />,
         contact: (
             <div className="club-public-reading">
                 <ContactPanel club={club} />

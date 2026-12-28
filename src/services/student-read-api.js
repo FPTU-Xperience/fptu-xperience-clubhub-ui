@@ -1,7 +1,7 @@
 import { getActivityStaffing } from './activity-staffing.js';
 
-export async function loadStudentActivityFeed(api, clubId, { recruitmentOnly = false } = {}) {
-    if (!recruitmentOnly) return readActivityPages(api, '/api/v2/activities/feed', clubId);
+export async function loadStudentActivityFeed(api, clubId, { recruitmentOnly = false, signal } = {}) {
+    if (!recruitmentOnly) return readActivityPages(api, '/api/v2/activities/feed', clubId, signal);
     try {
         return await readActivityPages(api, '/api/activities/recruitment-directory', clubId);
     } catch (error) {
@@ -35,12 +35,12 @@ export async function loadClubContests(api, clubId) {
     return contests;
 }
 
-async function readActivityPages(api, path, clubId) {
+async function readActivityPages(api, path, clubId, signal) {
     const items = [];
     let scopeVersion;
     for (let page = 1; ; page++) {
         const query = new URLSearchParams({ page, pageSize: 100, ...(clubId ? { clubId } : {}) });
-        const value = await api.request(`${path}?${query}`);
+        const value = await api.request(`${path}?${query}`, signal ? { signal } : undefined);
         if (
             !Array.isArray(value?.items) ||
             value.page !== page ||

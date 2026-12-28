@@ -10,6 +10,7 @@ import { getAdminSectionUrl, isAffairsViewer } from '../affairs-access';
 import './CampusRewardCatalog.css';
 const kinds = { COLOR: 'Bộ màu', SHAPE: 'Badge ảnh bìa', FRAME: 'Khung avatar', BUNDLE: 'Bộ quà' };
 const conditions = {
+    TAGGED_ATTENDANCE: 'Điểm danh hoạt động theo tag',
     ACTIVITY_ATTENDANCE: 'Điểm danh đã xác minh',
     QUEST_COMPLETED: 'Hoàn thành nhiệm vụ',
     CONTEST_RANK: 'Đạt thứ hạng trong cuộc thi',
@@ -202,8 +203,8 @@ export default function CampusRewardCatalog() {
                                     <div className="campus-reward-rule">
                                         <strong>{conditions[row.condition]}</strong>
                                         <span>
-                                            {row.condition === 'CONTEST_RANK'
-                                                ? `Hạng ${row.fromRank}–${row.toRank}`
+                                            {row.condition === 'TAGGED_ATTENDANCE' ? `#${row.activityTag}`
+                                                : row.condition === 'CONTEST_RANK' ? `Hạng ${row.fromRank}–${row.toRank}`
                                                 : row.semesterId}
                                         </span>
                                     </div>

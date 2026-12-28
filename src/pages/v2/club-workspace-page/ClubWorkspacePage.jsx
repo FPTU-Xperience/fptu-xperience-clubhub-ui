@@ -13,6 +13,7 @@ import WorkspaceTabView from './tabs/WorkspaceTabView';
 import WorkspaceLeftRail, { getWorkspaceSections } from './WorkspaceLeftRail';
 import ActivityManagementPage from './tabs/activities/ActivityManagementPage';
 import WorkspaceHome from './WorkspaceHome';
+import AchievementMissions from '../../../components/v2/common/AchievementMissions';
 import ReportDetailPage from '../report-detail-page/ReportDetailPage';
 import ReportEditorPage from '../report-detail-page/ReportEditorPage';
 import { reportTemplateContext } from '../report-detail-page/report-templates';
@@ -127,7 +128,7 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                             <span className={`v2-workspace-role ${manager ? 'is-manager' : ''}`}>
                                 {observation ? 'CTSV · Chỉ xem' : clubRoleSummary(access)}
                             </span>
-                            {!activityApplication && <WorkspaceSemesterSelect activityApplications={relativePath === 'activities'} />}
+                            {!activityApplication && relativePath !== 'missions' && <WorkspaceSemesterSelect activityApplications={relativePath === 'activities'} />}
                         </div>
                     </header>
                     <div className="v2-workspace-content">
@@ -177,6 +178,8 @@ export function ClubWorkspaceView({ api, sessionKey, viewer, result, observation
                                 dashboard={dashboard}
                                 observation={observation}
                             />
+                        ) : relativePath === 'missions' && activeSection ? (
+                            <AchievementMissions key={sessionKey + ':' + result.clubId} api={api} clubId={result.clubId} manage={manager} />
                         ) : (
                             <WorkspaceTabView
                                 label={sectionLabel}

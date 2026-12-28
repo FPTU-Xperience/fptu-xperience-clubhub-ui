@@ -75,3 +75,26 @@ test('activity rewards use published, directly attached or eligible-quest reward
     assert.deepEqual(rewards.map((row) => row.id), ['attendance', 'rank', 'quest']);
     assert.equal(rewards.at(-1).questTitle, 'Nhiệm vụ đã liên kết');
 });
+
+test('tagged campus rewards match visible tags in the activity campus and semester', async () => {
+    const calls = [];
+    const reward = (id, campusCode, extra = {}) => ({
+        id, label: id, campusCode, activityTag: 'THETHAO', status: 'PUBLISHED', condition: 'TAGGED_ATTENDANCE',
+        grants: [], canClaim: false, autoAward: true, ...extra,
+    });
+    const api = { request: async (path) => {
+        calls.push(path);
+        if (path === '/api/clubs/2') return { campusCode: 'HCM' };
+        assert.match(path, /semester=FALL2026/);
+        return { page: 1, totalPages: 1, items: [
+            reward('hcm', 'HCM'), reward('han', 'HAN'), reward('draft', 'HCM', { status: 'DRAFT' }),
+            reward('other-tag', 'HCM', { activityTag: 'anniversary' }),
+        ] };
+    } };
+    const activity = { clubId: 2, status: 'LIVE', discoveryTags: [{ id: 'custom:abc', kind: 'custom', label: 'thethao' }] };
+    const value = await loadActivityCampusRewards(api, 5, 'FALL2026', activity);
+    assert.deepEqual(value.rewards.map((item) => item.id), ['hcm']);
+    assert.equal(calls.filter((path) => path === '/api/clubs/2').length, 1);
+    const postponed = await loadActivityCampusRewards(api, 5, 'FALL2026', { ...activity, status: 'POSTPONED' });
+    assert.deepEqual(postponed.rewards, []);
+});
