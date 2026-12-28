@@ -158,15 +158,17 @@
 .v2-profile-experience > div:first-child > span, .v2-profile-section-heading span { color: var(--v2-orange); font-size: 9px; font-weight: 750; letter-spacing: 1.2px; }
 .v2-profile-experience h2 { font-size: 19px; line-height: 1.35; }
 .v2-profile-radar { min-width: 0; margin: 0; color: #e2e8f0; }
-.v2-profile-radar svg { display: block; width: 100%; max-height: 300px; }
+.v2-profile-radar > svg { display: block; width: 100%; max-height: 300px; }
 .v2-profile-radar line { stroke: currentColor; }
-.v2-profile-radar text { fill: var(--v2-muted); font-size: 9px; }
 .v2-profile-radar-current { fill: #ec6b3322; stroke: var(--v2-orange); stroke-width: 2; }
 .v2-profile-radar-dot { fill: var(--v2-orange); }
-.v2-profile-radar-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 15px; color: var(--v2-muted); font-size: 11px; }
-.v2-profile-radar-legend span { display: flex; gap: 5px; align-items: center; }
-.v2-profile-radar-legend i { width: 10px; height: 2px; background: var(--v2-orange); }
-.v2-profile-radar-legend .v2-profile-real-world-key { background: #f97316; }
+.v2-profile-radar-axis { color: var(--v2-muted); }
+.v2-profile-radar-axis rect { fill: transparent; }
+.v2-profile-radar-axis:hover, .v2-profile-radar-axis:focus-visible { color: var(--v2-ink); }
+.v2-profile-radar-axis:focus-visible rect { stroke: var(--v2-orange); }
+.v2-profile-radar-ring:focus-visible .v2-profile-real-world-track { stroke: var(--v2-muted); }
+.v2-profile-radar-tooltip rect { fill: var(--theme-surface-raised, #fff); stroke: var(--v2-line); }
+.v2-profile-radar-tooltip text { fill: var(--v2-ink); font-size: 11px; font-weight: 650; }
 .v2-profile-title-position > ul { display: grid; gap: 13px; margin: 16px 0 0; padding: 0; list-style: none; }
 .v2-profile-title-position li > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; }
 .v2-profile-title-position li small { margin-inline-start: 6px; color: var(--theme-accent, #c2410c); font-size: 10px; }
