@@ -50,6 +50,97 @@
     .personal-experience-panel .personal-experience-heading h2 {
         margin: 0;
     }
+    .personal-experience-report {
+        container-type: inline-size;
+    }
+    .personal-experience-report .personal-experience-heading {
+        align-items: center;
+        margin-bottom: 16px;
+    }
+    .personal-experience-report .personal-experience-report-period {
+        margin: 4px 0 0;
+        color: #64748b;
+        font-size: 13px;
+    }
+    .personal-experience-report-stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin: 0;
+    }
+    .personal-experience-report-stats > div {
+        display: flex;
+        flex-direction: column;
+        padding: 14px 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #f8fafc;
+    }
+    .personal-experience-report-stats > .personal-experience-report-xp {
+        border-color: #fed7aa;
+        background: #fff7ed;
+        color: #9a3412;
+    }
+    .personal-experience-report-stats dt {
+        flex: 1;
+        font-size: 13px;
+        font-weight: 550;
+    }
+    .personal-experience-report-stats dd {
+        min-height: 32px;
+        margin: 6px 0 0;
+        font-size: 26px;
+        line-height: 32px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+    .personal-experience-report-skeleton {
+        display: inline-block;
+        width: 44px;
+        height: 20px;
+        border-radius: 5px;
+        background: currentColor;
+        opacity: 0.12;
+    }
+    .personal-experience-report .personal-experience-report-error {
+        margin: 0;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: #f8fafc;
+        color: #475569;
+    }
+    .personal-experience-filters,
+    .personal-experience-period-filter {
+        display: grid;
+        min-width: 0;
+        gap: 12px;
+    }
+    .personal-experience-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        margin-top: 18px;
+        padding-top: 16px;
+        border-top: 1px solid #e2e8f0;
+    }
+    .personal-experience-period-filter {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+    }
+    .personal-experience-filters :is(input, select, .v2-button) {
+        height: 44px;
+        box-sizing: border-box;
+    }
+    .personal-experience-filters :is(input, select) {
+        padding-block: 0;
+    }
+    @container (max-width: 520px) {
+        .personal-experience-filters {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .personal-experience-report-stats > div {
+            padding: 12px;
+        }
+    }
     .personal-experience-grid,
     .personal-experience-metadata {
         display: grid;

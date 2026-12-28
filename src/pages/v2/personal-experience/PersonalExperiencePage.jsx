@@ -634,7 +634,10 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
     const verifying = search.get('view') === 'verification';
     useEffect(() => {
         let active = true;
-        setSummary({ loading: true });
+        setSummary((previous) => ({
+            loading: true,
+            data: String(previous.data?.userId) === String(user.id) ? previous.data : undefined,
+        }));
         client.summary().then(
             (data) => {
                 if (active && String(data.userId) === String(user.id)) setSummary({ data });
@@ -747,9 +750,12 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                 )
             ) : (
                 <>
-                    <section className="personal-experience-panel">
+                    <section className="personal-experience-panel personal-experience-report">
                         <div className="personal-experience-heading">
-                            <h2>Báo cáo trải nghiệm</h2>
+                            <div>
+                                <h2>Báo cáo trải nghiệm</h2>
+                                {summary.data && <p className="personal-experience-report-period">Học kỳ {summary.data.semesterId}</p>}
+                            </div>
                             <button
                                 type="button"
                                 className="v2-button"
@@ -760,35 +766,42 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                                 Tải lại
                             </button>
                         </div>
-                        {summary.loading ? (
-                            <p>Đang tải báo cáo học kỳ hiện tại…</p>
-                        ) : summary.error ? (
-                            <p className="personal-experience-notice" role="status">
-                                Báo cáo học kỳ hiện tại chưa khả dụng: {summary.error.message}. Danh sách trải nghiệm
-                                được tải riêng bên dưới.
-                            </p>
+                        {summary.loading && <span className="personal-experience-sr" role="status">Đang tải báo cáo trải nghiệm.</span>}
+                        {summary.error ? (
+                            <p className="personal-experience-report-error" role="status">Chưa tải được báo cáo trải nghiệm.</p>
                         ) : (
-                            <p>
-                                Học kỳ {summary.data.semesterId} · {summary.data.recognizedContributionCount ?? '—'}{' '}
-                                trải nghiệm được ghi nhận ·{' '}
-                                {typeof summary.data.rawExperiencePoints === 'number'
-                                    ? summary.data.rawExperiencePoints.toLocaleString('vi-VN')
-                                    : '—'}{' '}
-                                Xperience Point thô. Điểm ghi nhận không phải số dư đổi quà.
-                            </p>
+                            <dl className="personal-experience-report-stats" aria-busy={summary.loading || undefined}>
+                                <div className="personal-experience-report-xp">
+                                    <dt>Xperience Point thô</dt>
+                                    <dd>
+                                        {summary.data?.rawExperiencePoints.toLocaleString('vi-VN') ?? (
+                                            <span className="personal-experience-report-skeleton" aria-hidden="true" />
+                                        )}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Trải nghiệm đã ghi nhận</dt>
+                                    <dd>
+                                        {summary.data?.recognizedContributionCount.toLocaleString('vi-VN') ?? (
+                                            <span className="personal-experience-report-skeleton" aria-hidden="true" />
+                                        )}
+                                    </dd>
+                                </div>
+                            </dl>
                         )}
-                        <div className="personal-experience-grid">
+                        <div className="personal-experience-filters" role="group" aria-label="Bộ lọc trải nghiệm">
                             <form
                                 key={semester}
+                                className="personal-experience-period-filter"
                                 onSubmit={(event) => {
                                     event.preventDefault();
                                     update('semester', new FormData(event.currentTarget).get('semester').trim());
                                 }}
                             >
-                                <Field label="Học kỳ của danh sách">
-                                    <input name="semester" defaultValue={semester} placeholder="Tất cả học kỳ" />
+                                <Field label="Học kỳ">
+                                    <input name="semester" maxLength={40} defaultValue={semester} placeholder="Tất cả học kỳ" />
                                 </Field>
-                                <button type="submit" className="v2-button">Lọc theo học kỳ</button>
+                                <button type="submit" className="v2-button" aria-label="Áp dụng bộ lọc học kỳ">Áp dụng</button>
                             </form>
                             <SelectField
                                 label="Trạng thái xét duyệt"
