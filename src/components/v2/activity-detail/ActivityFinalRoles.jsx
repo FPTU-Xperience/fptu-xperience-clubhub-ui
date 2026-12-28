@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { useEffect, useRef, useState } from 'react';
 
 const labels = { PARTICIPANT: 'Người tham gia', STAFF: 'Staff', HOST: 'Host' };
@@ -57,7 +58,7 @@ export default function ActivityFinalRoles({ api, activityId }) {
             {data?.available && !data.items.length && <p>Chưa có kết quả để hiển thị.</p>}
             {data?.items.map((item) => (
                 <div key={item.userId}>
-                    <strong>{item.displayName || `Sinh viên ${item.userId}`}</strong>
+                    <strong><PersonProfileLink userId={item.userId}>{item.displayName || `Sinh viên ${item.userId}`}</PersonProfileLink></strong>
                     {data.canConfirm && item.eligibleRoles.length ? (
                         <form key={item.version || 'new'} className="v2-activity-recap-form" onSubmit={(event) => save(event, item)}>
                             <label>Vai trò đã xác nhận

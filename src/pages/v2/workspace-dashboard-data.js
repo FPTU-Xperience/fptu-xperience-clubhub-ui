@@ -58,6 +58,7 @@ export function summarizeWorkspaceDashboard(results, manager, now = Date.now()) 
               .filter((member) => String(member.status).toUpperCase() === 'APPROVED')
               .map((member) => ({
                   id: member.id,
+                  ...(member.userId && { userId: member.userId }),
                   name: member.fullName,
                   role: member.role,
                   joinedAt: member.reviewedAtUtc || member.requestedAtUtc,
@@ -68,7 +69,7 @@ export function summarizeWorkspaceDashboard(results, manager, now = Date.now()) 
         memberCount,
         approvedMembers,
         publicLeaders: Array.isArray(clubData?.publicLeaders)
-            ? clubData.publicLeaders.map((leader) => ({ name: leader.displayName, role: leader.roleLabel }))
+            ? clubData.publicLeaders.map((leader) => ({ name: leader.displayName, role: leader.roleLabel, ...(leader.userId && { userId: leader.userId }) }))
             : null,
         isRecruiting: typeof clubData?.isRecruiting === 'boolean' ? clubData.isRecruiting : null,
         activityCount: activeActivities?.length ?? null,
@@ -95,7 +96,7 @@ export function summarizeWorkspaceDashboard(results, manager, now = Date.now()) 
         pendingMemberships: membershipRows
             ? membershipRows
                   .filter((membership) => String(membership.status).toUpperCase() === 'PENDING')
-                  .map((membership) => ({ id: membership.id, name: membership.fullName }))
+                  .map((membership) => ({ id: membership.id, name: membership.fullName, ...(membership.userId && { userId: membership.userId }) }))
             : null,
         approvedReportCount: Number.isInteger(reportData?.total)
             ? reportData.total

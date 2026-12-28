@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../components/v2/PersonProfileLink';
 import { usePersonalMedia } from '../../../components/media/PersonalMediaContext';
 import { useWorkspaceSemester } from './WorkspaceSemesterContext';
 import { workspaceSemesterPath } from './workspace-semester-data';
@@ -150,7 +151,7 @@ export default function WorkspaceHome({ workspace, manager, base, viewer, dashbo
                                         {(summary.pendingMemberships || []).slice(0, 3).map((member) => (
                                             <li key={member.id}>
                                                 <Users size={15} aria-hidden="true" />
-                                                <span>{member.name || 'Thành viên mới'}</span>
+                                                <span><PersonProfileLink userId={member.userId}>{member.name || 'Thành viên mới'}</PersonProfileLink></span>
                                             </li>
                                         ))}
                                     </ul>

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { formatBirthDate, parseBirthDate } from './profile-date.js';
+import { loadProfileActivityStats, rankProfileClubs } from './profile-page/profile-club-ranking.js';
 import {
     PROFILE_STORAGE_VERSION,
     createInitialProfile,
@@ -16,6 +17,39 @@ import {
     projectOwnMemberProfile,
     mapMemberProfileDetail,
 } from './profile-data.js';
+
+test('profile clubs use distinct verified activities and break ties by recent attendance', async () => {
+    const clubs = [1, 2, 3, 4].map((clubId) => ({ clubId }));
+    const activity = (clubId, activityId, startTime, verificationStatus = 'VERIFIED') =>
+        ({ clubId, activityId, startTime, verificationStatus });
+    const pages = [
+        [
+            activity(1, 10, '2026-12-10'),
+            activity(1, 10, '2026-12-08'),
+            activity(2, 20, '2026-12-20'),
+            activity(4, 40, '2026-12-24', 'REVOKED'),
+        ],
+        [
+            activity(3, 31, '2026-12-01'),
+            activity(3, 32, '2026-12-02'),
+            activity(null, 41, '2026-12-02'),
+        ],
+    ];
+    const calls = [];
+    const stats = await loadProfileActivityStats({
+        getMyActivityHistory: async (query) => {
+            calls.push(query);
+            return { items: pages[query.page - 1], totalPages: pages.length };
+        },
+    });
+    assert.equal(stats.activityCount, 5);
+    assert.deepEqual(rankProfileClubs(clubs, stats).map((club) => club.clubId), [3, 2, 1, 4]);
+    assert.deepEqual(calls.map((query) => query.page), [1, 2]);
+    assert.ok(calls.every((query) => query.verificationStatus === 'VERIFIED'));
+    const unavailable = await loadProfileActivityStats({ getMyActivityHistory: async () => { throw Error('offline'); } });
+    assert.equal(unavailable, null);
+    assert.deepEqual(rankProfileClubs(clubs, unavailable), clubs);
+});
 
 test('member detail keeps canonical profile separate from historical application answers', () => {
     const snapshot = { reason: 'Original reason', hobbies: 'Old hobby' };
@@ -230,41 +264,27 @@ test('profile clubs show only approved memberships from the API response', () =>
     assert.deepEqual(mapProfileMemberships(null), []);
 });
 
-test('profile memberships load club logos and preserve approved clubs when a logo lookup fails', async () => {
-    const requested = [];
+test('profile memberships reuse the returned logo and code without per-club requests', async () => {
+    let membershipRequests = 0;
+    let detailRequests = 0;
+    const approved = Array.from({ length: 82 }, (_, index) => ({
+        clubId: index + 1, clubName: `Club ${index + 1}`, clubCode: `C${index + 1}`,
+        status: 'APPROVED',
+        ...(index === 0 && { logoUrl: 'https://cdn.example.com/1.png' }),
+    }));
     const clubs = await loadProfileMemberships({
-        getMyMemberships: async () => [
-            { clubId: 7, clubName: 'F-Code', status: 'APPROVED' },
-            { clubId: 8, clubName: 'F-Style', status: 'PENDING' },
-            { clubId: 9, clubName: 'Club 9', status: 'APPROVED' },
-            {
-                clubId: 10,
-                clubName: 'Club 10',
-                clubCode: 'C10',
-                status: 'APPROVED',
-                logoUrl: 'https://cdn.example.com/10.png',
-            },
-        ],
-        getClub: async (id) => {
-            requested.push(id);
-            if (id === 9) throw new Error('Unavailable');
-            if (id === 10) return { id, code: 'C10', logoUrl: 'https://cdn.example.com/updated-10.png' };
-            return { id, code: 'F-CODE', logoUrl: 'https://cdn.example.com/7.png' };
+        getMyMemberships: async () => {
+            membershipRequests++;
+            return [...approved, { clubId: 83, clubName: 'Pending', status: 'PENDING' }];
         },
+        getClub: async () => { detailRequests++; },
     });
-    assert.deepEqual(requested, [7, 9, 10]);
-    assert.deepEqual(
-        clubs.map((club) => club.clubCode),
-        ['F-CODE', '', 'C10'],
-    );
-    assert.deepEqual(
-        clubs.map((club) => [club.clubId, club.logoUrl]),
-        [
-            [7, 'https://cdn.example.com/7.png'],
-            [9, ''],
-            [10, 'https://cdn.example.com/updated-10.png'],
-        ],
-    );
+    assert.equal(membershipRequests, 1);
+    assert.equal(detailRequests, 0);
+    assert.equal(clubs.length, 82);
+    assert.equal(clubs[0].logoUrl, 'https://cdn.example.com/1.png');
+    assert.equal(clubs.at(-1).clubCode, 'C82');
+    assert.equal(clubs.at(-1).logoUrl, '');
 });
 
 test('production profile sources stay isolated from demo dependencies', () => {

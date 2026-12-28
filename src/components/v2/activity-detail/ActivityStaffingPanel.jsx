@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import PageState from '../PageState';
@@ -41,11 +42,12 @@ function ActivityAssignmentRoster({ rows = [], contactPoint, status }) {
                         <h3>{title}</h3>
                         {people.length > 0 ? (
                             <ul>
-                                {people.map(({ id, displayName, actionName }) => (
-                                    <li key={id}><h4>{displayName}</h4>{actionName && <span>{actionName}</span>}</li>
+                                {people.map(({ id, userId, displayName, actionName }) => (
+                                    <li key={id}><h4><PersonProfileLink userId={userId}>{displayName}</PersonProfileLink></h4>{actionName && <span>{actionName}</span>}</li>
                                 ))}
                             </ul>
-                        ) : <p>{host || (status === 'loading' ? 'Đang tải…' : status === 'error' ? 'Chưa tải được dữ liệu.' : empty)}</p>}
+                        ) : <p>{host ? <PersonProfileLink userId={contactPoint.userId}>{host}</PersonProfileLink>
+                            : status === 'loading' ? 'Đang tải…' : status === 'error' ? 'Chưa tải được dữ liệu.' : empty}</p>}
                     </section>
                 );
             })}
@@ -409,7 +411,7 @@ export default function ActivityStaffingPanel({
                                 <article key={assignment.id}>
                                     <div className="v2-staffing-row">
                                         <div>
-                                            <h3>{assignment.displayName}</h3>
+                                            <h3><PersonProfileLink userId={assignment.userId}>{assignment.displayName}</PersonProfileLink></h3>
                                             <p>
                                                 {assignment.assignmentKind === 'HOST' ? 'Host' : 'Staff'} ·{' '}
                                                 {assignment.actionName}
@@ -624,7 +626,7 @@ export default function ActivityStaffingPanel({
                         <h3>{canReview ? 'Đơn đăng ký nhân sự' : 'Đơn đăng ký của bạn'}</h3>
                         <div className="v2-staffing-assignment-list">
                             {data.applications.map((application) => <article key={application.id}>
-                                <h4>{application.displayName}</h4>
+                                <h4><PersonProfileLink userId={application.userId}>{application.displayName}</PersonProfileLink></h4>
                                 <p>{recruitment.positions.find((position) => position.id === application.positionId)?.actionName || 'Vị trí đã lưu'} · {({ PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối' })[application.status]}</p>
                                 {application.reason && <p>Lý do: {application.reason}</p>}
                                 {canReview && application.canReview === true && <button type="button" className="v2-button" disabled={busy} onClick={() => { setReviewing(application); setError(''); }}>Duyệt đơn</button>}

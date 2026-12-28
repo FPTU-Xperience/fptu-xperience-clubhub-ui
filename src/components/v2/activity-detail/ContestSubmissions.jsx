@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { useEffect, useRef, useState } from 'react';
 
 const dateTime = new Intl.DateTimeFormat('vi-VN', {
@@ -142,7 +143,7 @@ export default function ContestSubmissions({ api, activityId, onGrade, maxScore,
                             <th scope="col">Thời gian nộp</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
                         <tbody>{data.items.map(({ entry, fullName, canGrade }) => (
                             <tr key={entry.id}>
-                                <td>{fullName}</td>
+                                <td><PersonProfileLink userId={entry.userId}>{fullName}</PersonProfileLink></td>
                                 <td><button type="button" onClick={() => openFile(entry)}>{fileAction(entry)}</button></td>
                                 <td>{dateTime.format(new Date(entry.submittedAtUtc))}</td>
                                 <td>{entry.gradedAtUtc ? 'Đã chấm' : 'Chờ chấm'}</td>

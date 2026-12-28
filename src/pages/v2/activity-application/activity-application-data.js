@@ -169,7 +169,7 @@ export function upgradeActivityDraft(draft) {
     const actions = [attendeeAction, hostAction, ...(staffAction ? [staffAction] : []), ...draft.actions
         .filter((action) => !used.has(action.clientId))
         .map((action) => ({ ...action, contributionRole: 'Contributor', expectedPeople: attendees }))];
-    const actionIds = draft.recruitment.actionIds.filter((id) => id !== attendeeAction.clientId && actions.some((action) => action.clientId === id));
+    const actionIds = draft.recruitment.actionIds.filter((id) => id !== hostAction.clientId && id !== attendeeAction.clientId && actions.some((action) => action.clientId === id));
     return {
         ...draft, fixedActionXp: true, includeStaff: Boolean(staffAction), independentActionsConfirmed: true,
         objectives: [newApplicationObjective(draft.objective)], actions,
@@ -187,10 +187,14 @@ export function staffingAction(actions, kind) {
 }
 export const recruitmentCapacity = (draft, action) =>
     Number(action.expectedPeople) - draft.staffing.filter((row) => row.actionClientId === action.clientId).length;
+export function recruitingStaff(draft) {
+    return draft.recruitment.enabled && draft.actions.some((action) =>
+        action.contributionRole === 'Organizer' && draft.recruitment.actionIds.includes(action.clientId));
+}
 function staffingIssue(draft, candidates) {
     const rows = draft.staffing;
     for (const [kind, label, memberRole] of STAFFING_KINDS) {
-        if (kind === 'STAFF' && draft.fixedActionXp && !draft.includeStaff) continue;
+        if (kind === 'STAFF' && ((draft.fixedActionXp && !draft.includeStaff) || recruitingStaff(draft))) continue;
         if (!rows.some((row) => row.assignmentKind === kind))
             return { message: `Chọn ít nhất một ${memberRole} làm ${label}.`, field: `staffing-${kind}` };
     }
@@ -371,6 +375,8 @@ export function validateApplication(draft, now = Date.now(), throughStage = 3, p
         return 'Xác nhận các hành động độc lập để tránh cộng trùng Xperience Point.';
     if (throughStage === 1) return '';
     if (draft.recruitment.enabled) {
+        if (draft.actions.some((action) => action.contributionRole === 'Leader' && draft.recruitment.actionIds.includes(action.clientId)))
+            return 'Host phải là thành viên CLB, không được tuyển bổ sung.';
         if (
             !draft.recruitment.actionIds.length ||
             draft.recruitment.actionIds.some((id) => !draft.actions.some((action) => action.clientId === id))

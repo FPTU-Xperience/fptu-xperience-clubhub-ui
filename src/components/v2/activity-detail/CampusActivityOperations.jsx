@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { useEffect, useRef, useState } from 'react';
 
 const utc = (value) => new Date(`${value}:00+07:00`).toISOString();
@@ -65,7 +66,7 @@ export default function CampusActivityOperations({ api, activityId, encode = JSO
                             {role === 'STAFF' && data?.staffCapacity != null && <p>{staffCount}/{data.staffCapacity} suất đã phân công</p>}
                             <ul>{people.map((duty) => (
                                 <li key={duty.id}>
-                                    <h4>{duty.displayName}</h4>
+                                    <h4><PersonProfileLink userId={duty.userId}>{duty.displayName}</PersonProfileLink></h4>
                                     <p>{duty.responsibility}</p>
                                     {duty.confirmedAtUtc ? <p>Đã xác nhận hoàn thành</p> : (
                                         <div className="v2-staffing-header-actions">

@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { Link } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import ContestSubmissions from './ContestSubmissions';
@@ -118,7 +119,7 @@ export function ContestStandingsTable({ standings, busy, onScore }) {
                     {standings.map((row) => (
                         <tr key={row.userId}>
                             <td>{row.rank || '—'}</td>
-                            <td>{row.displayName}</td>
+                            <td><PersonProfileLink userId={row.userId}>{row.displayName}</PersonProfileLink></td>
                             <td>{row.rank ? number(row.score) : 'Chưa có kết quả'}</td>
                             {onScore && <td><button type="button" disabled={busy} onClick={() => onScore(row.userId)}>Chấm điểm</button></td>}
                         </tr>
@@ -502,7 +503,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                             <ul>
                                 {data.scoreHistory.map((row) => (
                                     <li key={row.id}>
-                                        {labels[row.kind]} · {row.actionKey} · người tham gia #{row.userId} ·{' '}
+                                        {labels[row.kind]} · {row.actionKey} · <PersonProfileLink userId={row.userId}>Người tham gia #{row.userId}</PersonProfileLink> ·{' '}
                                         {number(row.score)} · {row.reason} · {row.evidence}
                                     </li>
                                 ))}

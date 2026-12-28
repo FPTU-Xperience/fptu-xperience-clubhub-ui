@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../../../components/v2/PersonProfileLink';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Download, ExternalLink, FileCheck2, RefreshCw } from 'lucide-react';
@@ -63,7 +64,9 @@ function DeclarationDetail({ api, clubId, item, permissions, onClose, onChanged 
                     <dl>
                         <div>
                             <dt>Sinh viên</dt>
-                            <dd>{student({ ...item, ...record })}</dd>
+                            <dd><PersonProfileLink userId={record.userId ?? item.userId ?? record.studentId ?? item.studentId}>
+                                {student({ ...item, ...record })}
+                            </PersonProfileLink></dd>
                         </div>
                         <div>
                             <dt>Mã sinh viên / tài khoản</dt>
@@ -359,7 +362,7 @@ function StudentDeclarationList({ api, workspace, permissions }) {
                                                         </button>
                                                     </td>
                                                     <td>
-                                                        <strong>{student(item)}</strong>
+                                                        <strong><PersonProfileLink userId={item.userId ?? item.studentId}>{student(item)}</PersonProfileLink></strong>
                                                         <small>
                                                             {item.studentCode ||
                                                                 item.studentEmail ||

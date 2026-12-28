@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import V2Modal from '../common/modal/V2Modal';
@@ -225,7 +226,7 @@ function SessionRoster({ activity, session, revision }) {
                     <div className="v2-session-list">
                         {state.data.items.map((row) => (
                             <article key={row.userId}>
-                                <h4>{row.fullName}</h4>
+                                <h4><PersonProfileLink userId={row.userId}>{row.fullName}</PersonProfileLink></h4>
                                 <p>
                                     {row.attendance
                                         ? formatAttendanceStatus(row.attendance.attendanceStatus)

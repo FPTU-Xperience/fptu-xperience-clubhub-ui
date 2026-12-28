@@ -82,11 +82,11 @@ export function mapClubPublicDetail(raw = {}, viewerAccess = []) {
               ...(Array.isArray(raw.managers)
                   ? raw.managers
                         .filter((x) => x.isActive)
-                        .map((x) => ({ displayName: x.managerName, roleLabel: 'Chủ nhiệm' }))
+                        .map((x) => ({ displayName: x.managerName, roleLabel: 'Chủ nhiệm', userId: x.managerUserId }))
                   : []),
               ...(approvedMembers || [])
                   .filter((x) => String(x.role || '').toUpperCase() === 'TREASURER')
-                  .map((x) => ({ displayName: x.fullName, roleLabel: 'Thủ quỹ' })),
+                  .map((x) => ({ displayName: x.fullName, roleLabel: 'Thủ quỹ', userId: x.userId })),
           ];
     return {
         ...entry,
@@ -111,6 +111,7 @@ export function mapClubPublicDetail(raw = {}, viewerAccess = []) {
         memberCount: Number.isFinite(raw.memberCount) ? raw.memberCount : (approvedMembers?.length ?? null),
         publicLeaders: Array.isArray(publicLeaders)
             ? publicLeaders.map((leader) => ({
+                  ...(leader.userId && { userId: leader.userId }),
                   displayName: String(firstDefined(leader.displayName, leader.name, 'Đang cập nhật')),
                   roleLabel: String(firstDefined(leader.roleLabel, leader.role, 'Ban chủ nhiệm')),
               }))

@@ -8,6 +8,7 @@ import { getCoverColors, getCoverShapes, canUseCoverItem, readCoverInventory } f
 import { normalizeCoverTransform, normalizeCoverText, normalizeShapeHsl } from './profile-page/cover-design.js';
 import { usePublicMediaRevision } from '../../services/use-public-media-revision.js';
 import { canonicalProfileSnapshot, selfProfilePatch } from '../../services/self-profile-contract.js';
+import { loadProfileActivityStats, rankProfileClubs } from './profile-page/profile-club-ranking.js';
 
 export const PROFILE_STORAGE_VERSION = 1;
 const MAX_DISPLAY_NAME = 120;
@@ -351,43 +352,29 @@ export function mapProfileMemberships(rows) {
 }
 
 export async function loadProfileMemberships(api) {
-    const memberships = mapProfileMemberships(await api.getMyMemberships());
-    if (!api.getClub) return memberships;
-    return Promise.all(
-        memberships.map(async (membership) => {
-            try {
-                const club = await api.getClub(membership.clubId);
-                return {
-                    ...membership,
-                    clubCode: club?.code || club?.clubCode || membership.clubCode,
-                    logoUrl: club && Object.hasOwn(club, 'logoUrl') ? club.logoUrl || '' : membership.logoUrl,
-                };
-            } catch {
-                // A failed logo lookup must not hide an approved membership.
-                return membership;
-            }
-        }),
-    );
+    return mapProfileMemberships(await api.getMyMemberships());
 }
 
 export function useProfileMemberships(api, sessionKey) {
     const mediaRevision = usePublicMediaRevision('club');
-    const [result, setResult] = useState({ status: 'loading', data: [] });
+    const [result, setResult] = useState({ sessionKey, status: 'loading', data: [] });
     useEffect(() => {
-        let active = true;
-        setResult({ status: 'loading', data: [] });
-        loadProfileMemberships(api)
-            .then((data) => {
-                if (active) setResult({ status: 'ready', data });
-            })
-            .catch(() => {
-                if (active) setResult({ status: 'error', data: [] });
+        const controller = new AbortController();
+        setResult({ sessionKey, status: 'loading', data: [] });
+        Promise.allSettled([loadProfileMemberships(api), loadProfileActivityStats(api, controller.signal)])
+            .then(([memberships, activity]) => {
+                if (controller.signal.aborted) return;
+                const stats = activity.status === 'fulfilled' ? activity.value : null;
+                setResult({
+                    sessionKey,
+                    status: memberships.status === 'fulfilled' ? 'ready' : 'error',
+                    data: memberships.status === 'fulfilled' ? rankProfileClubs(memberships.value, stats) : [],
+                    activityCount: stats?.activityCount ?? null,
+                });
             });
-        return () => {
-            active = false;
-        };
+        return () => controller.abort();
     }, [api, sessionKey, mediaRevision]);
-    return result;
+    return result.sessionKey === sessionKey ? result : { status: 'loading', data: [] };
 }
 
 export function classifyProfileError(error) {

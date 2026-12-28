@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { useEffect, useState } from 'react';
 import { ScanLine } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
@@ -95,7 +96,7 @@ export default function ActivityAttendance({ activity, manager: workspaceManager
                             {items.map((item) => (
                                 <article key={manager ? item.memberId : item.id}>
                                     <div>
-                                        <strong>{manager ? item.fullName : item.attendanceDate}</strong>
+                                        <strong>{manager ? <PersonProfileLink userId={item.userId}>{item.fullName}</PersonProfileLink> : item.attendanceDate}</strong>
                                         {manager && item.role && <small>{item.role}</small>}
                                         {!manager && item.note && <small>{item.note}</small>}
                                     </div>

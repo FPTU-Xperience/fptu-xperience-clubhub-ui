@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../components/v2/PersonProfileLink';
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useEditorialContent } from '../../../components/v2/common/EditorialContent';
 import { saveDescriptionFiles, useDescriptionDraft } from '../../../components/v2/common/description-attachments';
@@ -28,6 +29,7 @@ import {
     newFixedApplication,
     readApplicationObjectives,
     upgradeActivityDraft,
+    recruitingStaff,
     recruitmentCapacity,
     staffingAction,
     applicationValidationIssue,
@@ -922,7 +924,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                                 onChange={(value) => setStaffingSearch((current) => ({ ...current, [kind]: value }))} />
                                         )}
                                         {!filled && <Field
-                                            label={`${label} · ${memberRole} *`}
+                                            label={`${label} · ${memberRole}${kind === 'STAFF' && recruitingStaff(draft) ? ' (không bắt buộc)' : ' *'}`}
                                             name={`staffing-${kind}`}
                                             value=""
                                             disabled={choices.length === 0}
@@ -932,7 +934,9 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         {status && <small role="status">{status}</small>}
                                         {assigned.map((row) => (
                                             <div key={row.userId} className={draft.fixedActionXp ? 'v2-application-assignment' : undefined}>
-                                                {draft.fixedActionXp ? <span>{row.displayName || `#${row.userId}`}</span> : <Field
+                                                {draft.fixedActionXp ? <span><PersonProfileLink userId={row.userId}>
+                                                    {row.displayName || `#${row.userId}`}
+                                                </PersonProfileLink></span> : <Field
                                                     label={`Hành động của ${row.displayName || staffingRoster?.find((member) => member.userId === row.userId)?.displayName || `thành viên #${row.userId}`}`}
                                                     name={`staffing-action-${kind}`}
                                                     value={row.actionClientId}
@@ -999,7 +1003,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         />
                                     </div>
                                     <h3>Hành động cần tuyển thêm</h3>
-                                    {draft.actions.map((action) => (
+                                    {draft.actions.filter((action) => action.contributionRole !== 'Leader').map((action) => (
                                         <label className="v2-application-check" key={action.clientId}>
                                             <input
                                                 type="checkbox"
@@ -1057,10 +1061,13 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 </div>
                                 <div>
                                     <dt>Phân công nội bộ</dt>
-                                    <dd>{draft.staffing.map((row) => {
+                                    <dd>{draft.staffing.map((row, index) => {
                                         const name = row.displayName || staffingRoster?.find((member) => member.userId === row.userId)?.displayName;
-                                        return `${row.assignmentKind === 'HOST' ? 'Host' : 'Staff'} · ${name || `#${row.userId}`}`;
-                                    }).join(', ')}</dd>
+                                        return <span key={row.userId}>
+                                            {index > 0 ? ', ' : ''}{row.assignmentKind === 'HOST' ? 'Host' : 'Staff'} ·{' '}
+                                            <PersonProfileLink userId={row.userId}>{name || `#${row.userId}`}</PersonProfileLink>
+                                        </span>;
+                                    })}</dd>
                                 </div>
                                 <div>
                                     <dt>Tuyển bổ sung</dt>

@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { useId, useRef, useState } from 'react';
 import {
     ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Gift, Globe, LayoutGrid, Mail, MapPin, Trophy,
@@ -129,12 +130,12 @@ function LeadersPanel({ leaders }) {
     return (
         <Panel title="Ban điều hành" icon={Users}>
             <ul className="club-public-leaders">
-                {leaders.map(({ displayName, roleLabel }, index) => (
+                {leaders.map(({ displayName, roleLabel, userId }, index) => (
                     <li key={`${displayName}:${roleLabel}:${index}`}>
                         <span className="club-public-initial" aria-hidden="true">
                             {displayName.trim().split(/\s+/).slice(-2).map((word) => word[0]).join('').toUpperCase()}
                         </span>
-                        <div><strong>{displayName}</strong><small>{roleLabel}</small></div>
+                        <div><strong><PersonProfileLink userId={userId}>{displayName}</PersonProfileLink></strong><small>{roleLabel}</small></div>
                     </li>
                 ))}
             </ul>

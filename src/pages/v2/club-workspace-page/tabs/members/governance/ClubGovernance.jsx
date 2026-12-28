@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../../../../components/v2/PersonProfileLink';
 import DetailTabBar from '../../../../../../components/v2/common/DetailTabBar';
 import { useSearchParams } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
@@ -21,6 +22,16 @@ import {
 import './ClubGovernance.scss';
 import './ClubGovernancePreview.scss';
 import GovernanceGroupCards from './GovernanceGroupCards';
+
+function GovernancePeople({ members, empty }) {
+    if (!members?.length) return empty;
+    return members.map((member, index) => (
+        <span key={member.userId ?? index}>
+            {index > 0 ? ', ' : ''}
+            <PersonProfileLink userId={member.userId}>{member.displayName}</PersonProfileLink>
+        </span>
+    ));
+}
 
 function useGovernanceQuery(defaults) {
     const [params, setParams] = useSearchParams();
@@ -459,13 +470,13 @@ function GovernanceHistory({ root, period, api, clubId, groups }) {
                 <article className="governance-history" key={item.id}>
                     <h4>{actions[item.action] || item.action}</h4>
                     <p>
-                        {dates(item.at)} · {item.actorName || `Tài khoản ${item.actorId}`}
+                        {dates(item.at)} · <PersonProfileLink userId={item.actorId}>{item.actorName || `Tài khoản ${item.actorId}`}</PersonProfileLink>
                         {item.termId ? '' : ' · Chưa gắn học kỳ'}
                     </p>
                     <p>{item.reason}</p>
                     {item.memberChanges?.map((change) => (
                         <div key={change.membershipId}>
-                            <strong>{change.displayName}</strong>
+                            <strong><PersonProfileLink userId={change.userId}>{change.displayName}</PersonProfileLink></strong>
                             <p>
                                 Trước:{' '}
                                 {change.before?.groups?.map((g) => g.name).join(', ') ||
@@ -491,7 +502,7 @@ function GovernanceHistory({ root, period, api, clubId, groups }) {
                         <details>
                             <summary>Chi tiết thay đổi</summary>
                             <p>
-                                {item.details.displayName || item.details.memberName || ''} ·{' '}
+                                <PersonProfileLink userId={item.userId ?? item.details.userId}>{item.details.displayName || item.details.memberName || ''}</PersonProfileLink> ·{' '}
                                 {item.details.before?.displayName ||
                                     (typeof item.details.before === 'string' ? item.details.before : '')}{' '}
                                 →{' '}
@@ -607,24 +618,22 @@ function GovernanceReports({ termPath, period, api, clubId, canSubmit, onSubmit 
                             </p>
                             <p>
                                 Duty Thủ quỹ cũ:{' '}
-                                {snapshot.value.legacyTreasurers?.map((m) => m.displayName).join(', ') || 'Không có'}
+                                <GovernancePeople members={snapshot.value.legacyTreasurers} empty="Không có" />
                             </p>
                             <p>
                                 Chủ nhiệm:{' '}
-                                {snapshot.value.leadership.owners.map((m) => m.displayName).join(', ') ||
-                                    'Chưa có dữ liệu'}
+                                <GovernancePeople members={snapshot.value.leadership.owners} empty="Chưa có dữ liệu" />
                             </p>
                             <p>
                                 Phó chủ nhiệm:{' '}
-                                {snapshot.value.leadership.vicePresidents.map((m) => m.displayName).join(', ') ||
-                                    'Chưa có bổ nhiệm hiệu lực lúc nộp'}
+                                <GovernancePeople members={snapshot.value.leadership.vicePresidents} empty="Chưa có bổ nhiệm hiệu lực lúc nộp" />
                             </p>
                             {snapshot.value.configuration.groups
                                 .filter((g) => !g.protected && !g.archived)
                                 .map((g) => (
                                     <p key={g.id}>
                                         <strong>{g.name}:</strong>{' '}
-                                        {g.assignments.map((m) => m.displayName).join(', ') || 'Chưa phân công'}
+                                        <GovernancePeople members={g.assignments} empty="Chưa phân công" />
                                     </p>
                                 ))}
                         </div>
@@ -692,7 +701,7 @@ function GovernanceLeadership({ root, api, clubId, readOnly, capabilities, onNom
                     <ReadState result={result} />
                     {result.data?.items.map((item) => (
                         <article className="governance-history" key={item.id}>
-                            <strong>{item.memberName}</strong>
+                            <strong><PersonProfileLink userId={item.userId}>{item.memberName}</PersonProfileLink></strong>
                             <p>
                                 {item.status === 'PENDING'
                                     ? 'Chờ CTSV duyệt'
@@ -1038,23 +1047,22 @@ function GovernanceModal({
                             </p>
                             <p>
                                 Duty Thủ quỹ cũ:{' '}
-                                {term.legacyTreasurers?.map((m) => m.displayName).join(', ') || 'Không có'}
+                                <GovernancePeople members={term.legacyTreasurers} empty="Không có" />
                             </p>
                             <p>
                                 Chủ nhiệm:{' '}
-                                {term.leadership.owners.map((m) => m.displayName).join(', ') || 'Chưa có dữ liệu'}
+                                <GovernancePeople members={term.leadership.owners} empty="Chưa có dữ liệu" />
                             </p>
                             <p>
                                 Phó chủ nhiệm:{' '}
-                                {term.leadership.vicePresidents.map((m) => m.displayName).join(', ') ||
-                                    'Chưa có bổ nhiệm hiệu lực'}
+                                <GovernancePeople members={term.leadership.vicePresidents} empty="Chưa có bổ nhiệm hiệu lực" />
                             </p>
                             {term.configuration.groups
                                 .filter((g) => !g.archived && !g.protected)
                                 .map((g) => (
                                     <p key={g.id}>
                                         <strong>{g.name}:</strong>{' '}
-                                        {g.assignments.map((m) => m.displayName).join(', ') || 'Chưa phân công'}
+                                        <GovernancePeople members={g.assignments} empty="Chưa phân công" />
                                     </p>
                                 ))}
                             <p>

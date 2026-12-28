@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../../../components/v2/PersonProfileLink';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../../../context/AuthContext';
 import V2Modal from '../../../../../components/v2/common/modal/V2Modal';
@@ -135,7 +136,7 @@ export default function ClubRoleManagement({ clubId, readOnly = false, onChanged
                     </p>
                     {data.items.map((row) => (
                         <article key={row.memberId} className="v2-club-role-row">
-                            <strong>{row.displayName}</strong>
+                            <strong><PersonProfileLink userId={row.userId}>{row.displayName}</PersonProfileLink></strong>
                             <span>{clubMemberRoleLabel(row.role)}</span>
                             {!readOnly &&
                                 data.capabilities?.canManageRoles &&

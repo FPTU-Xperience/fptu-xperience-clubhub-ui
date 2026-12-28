@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import ActivityContest, { useActivityContest } from '../../src/components/v2/activity-detail/ActivityContest.jsx';
 
 const manager = new URLSearchParams(location.search).get('actor') !== 'student';
@@ -26,4 +27,4 @@ function Fixture() {
         <ActivityContest api={api} activityId={42} clubId={1} contest={contest} settings={manager}/>
     </main>;
 }
-createRoot(document.getElementById('root')).render(<Fixture/>);
+createRoot(document.getElementById('root')).render(<MemoryRouter><Fixture /></MemoryRouter>);

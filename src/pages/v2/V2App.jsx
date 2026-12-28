@@ -14,6 +14,7 @@ import ClubWorkspacePage from './club-workspace-page/ClubWorkspacePage';
 import { MySchedulePage } from './personal-pages/PersonalPages';
 import StudySchedulePage from './personal-pages/StudySchedulePage';
 import ProfilePage from './profile-page/ProfilePage';
+import PersonProfilePage from './profile-page/PersonProfilePage';
 import { usePersonalMedia } from '../../components/media/PersonalMediaContext';
 import { EntityMediaProvider } from '../../components/media/EntityMediaContext';
 import V2Access from './V2Access';
@@ -135,6 +136,7 @@ function AuthenticatedV2App() {
                         />
                         <Route path="study-schedule" element={<StudySchedulePage key={sessionKey} user={user} />} />
                         <Route path="profile" element={<ProfilePage user={user} sessionKey={sessionKey} api={api} profileImages={profileImages} profileResult={profileResult} />} />
+                        <Route path="profiles/:userId" element={<PersonProfilePage api={api} viewerId={user?.id} />} />
                         <Route path="recommended" element={<Navigate to="/#club-directory" replace />} />
                         <Route
                             path="clubs/:clubCode"

@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { useEffect, useRef, useState } from 'react';
 import ContributionDetails from './ContributionDetails';
 import PrivateEvidence from './PrivateEvidence';
@@ -41,7 +42,7 @@ function ManualReview({ api, row, onChanged }) {
     };
     return (
         <article>
-            <h3>Yêu cầu xác nhận điểm danh · #{row.userId}</h3>
+            <h3>Yêu cầu xác nhận điểm danh · <PersonProfileLink userId={row.userId}>#{row.userId}</PersonProfileLink></h3>
             <p>{row.reason}</p>
             <PrivateEvidence api={api} ids={evidence} />
             <label>
@@ -126,7 +127,7 @@ export default function VerificationQueue({ api, clubId }) {
                     {data.items?.map((row) => (
                         <article key={row.id}>
                             <p>
-                                {row.title} · #{row.userId} · {row.semesterId}
+                                {row.title} · <PersonProfileLink userId={row.userId}>#{row.userId}</PersonProfileLink> · {row.semesterId}
                             </p>
                             <button type="button" className="v2-button" onClick={() => setSelected(row.id)}>
                                 Kiểm tra & quyết định

@@ -135,7 +135,7 @@ export const vi = Object.freeze({
         notFound: 'Không tìm thấy dữ liệu được yêu cầu.',
         conflict: 'Tên đăng nhập hoặc thư điện tử đã tồn tại.',
         validation: 'Thông tin gửi lên chưa hợp lệ.',
-        rateLimited: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',
+        rateLimited: 'Máy chủ đang giới hạn yêu cầu. Vui lòng thử lại sau.',
         server: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
     },
 });
