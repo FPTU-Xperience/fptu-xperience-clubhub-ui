@@ -167,6 +167,11 @@ Club introductory content displays embedded images on their own line and uses th
 - A contest without required attendance uses an online venue and a submission activity in the plan.
 - A contest with required attendance uses verified attendance for ranking eligibility. Existing contests without an approved attendance choice retain their current ranking rule.
 
+## CTSV school activity and reward catalogs in ClubHub
+
+- On the school activities page, check search, semester and publication status. Confirm that the card still shows the activity timeline status and that its detail and Admin links lead to the same activity.
+- On the school rewards page, check the preview, status, award condition and number of grants. Open a reward linked by tag to verify the tag and semester in the details. Confirm that unlimited rewards show “Không giới hạn”.
+
 ## Recap nội bộ và báo cáo kết thúc
 
 - Chỉ mở Recap trong workspace của CLB tổ chức sau khi hoạt động hoàn thành. Thành viên gửi góp ý, ban quản lý xem và đưa góp ý vào báo cáo.

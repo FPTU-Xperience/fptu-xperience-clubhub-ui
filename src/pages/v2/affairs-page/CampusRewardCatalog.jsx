@@ -1,14 +1,18 @@
 import { loadCampusRewards } from '../../../services/campus-rewards';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Gift, ArrowUpRight, Check, Search } from 'lucide-react';
+import { Award, Gift, ArrowUpRight, Check, CalendarDays } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import PageState from '../../../components/v2/PageState';
+import { SearchField } from '../../../components/v2/DiscoveryLayout';
 import V2Modal from '../../../components/v2/common/modal/V2Modal';
+import DirectoryFilterPanel from '../../../components/v2/directory-filter/DirectoryFilterPanel';
+import DirectoryFilterSelect from '../../../components/v2/directory-filter/DirectoryFilterSelect';
 import { ServerGiftPreview } from '../club-workspace-page/tabs/GiftCatalogView';
-import { getAdminSectionUrl, isAffairsViewer } from '../affairs-access';
+import { isAffairsViewer } from '../affairs-access';
+import { campusLabel } from '../profile-options';
 import './CampusRewardCatalog.css';
-const kinds = { COLOR: 'Bộ màu', SHAPE: 'Badge ảnh bìa', FRAME: 'Khung avatar', BUNDLE: 'Bộ quà' };
+const kinds = { COLOR: 'Bộ màu', SHAPE: 'Hình trang trí ảnh bìa', FRAME: 'Khung ảnh đại diện', BUNDLE: 'Bộ quà' };
 const conditions = {
     TAGGED_ATTENDANCE: 'Điểm danh hoạt động theo tag',
     ACTIVITY_ATTENDANCE: 'Điểm danh đã xác minh',
@@ -16,13 +20,36 @@ const conditions = {
     CONTEST_RANK: 'Đạt thứ hạng trong cuộc thi',
 };
 const states = { DRAFT: 'Bản nháp', PUBLISHED: 'Đang áp dụng', RETIRED: 'Đã ngừng trao' };
-const conditionText = (row) =>
-    row.condition === 'CONTEST_RANK'
-        ? `Đạt hạng ${row.fromRank}–${row.toRank} trong hoạt động #${row.activityId}. Tất cả sinh viên đồng hạng trong khoảng này đều được xét sau khi chốt kết quả cuộc thi.`
-        : row.condition === 'ACTIVITY_ATTENDANCE'
-          ? `Điểm danh đã xác minh tại hoạt động #${row.activityId}. Đăng ký hoạt động chưa đủ điều kiện nhận quà.`
-          : 'Hoàn thành nhiệm vụ được liên kết. Hệ thống kiểm tra bằng chứng và tiến độ đã xác minh trước khi trao quà.';
-export default function CampusRewardCatalog() {
+const defaultFilters = { search: '', semester: '', kind: '', condition: '', status: '' };
+
+function conditionText(row) {
+    switch (row.condition) {
+        case 'CONTEST_RANK':
+            return `Đạt hạng ${row.fromRank}–${row.toRank} trong hoạt động #${row.activityId}. Kết quả xét quà dựa trên bảng xếp hạng đã chốt và bao gồm cả sinh viên đồng hạng.`;
+        case 'ACTIVITY_ATTENDANCE':
+            return `Có điểm danh đã xác minh tại hoạt động #${row.activityId}.`;
+        case 'TAGGED_ATTENDANCE':
+            return `Có điểm danh đã xác minh tại một hoạt động mang tag #${row.activityTag} trong học kỳ ${row.semesterId}.`;
+        case 'QUEST_COMPLETED':
+            return 'Hoàn thành nhiệm vụ được liên kết và có tiến độ đã xác minh.';
+        default:
+            return 'Điều kiện nhận quà đang được cập nhật.';
+    }
+}
+
+function RewardStatus({ reward }) {
+    return <span className="affairs-status-pill" data-state={reward.owned ? 'PUBLISHED' : reward.status}>
+        {reward.owned && <Check size={13} aria-hidden="true" />}
+        {reward.owned ? 'Đã nhận' : states[reward.status] || 'Chưa rõ trạng thái'}
+    </span>;
+}
+
+function rewardSupply(remaining) {
+    if (remaining == null) return 'Không giới hạn';
+    return remaining <= 0 ? 'Đã hết suất' : `Còn ${remaining} suất`;
+}
+
+export default function CampusRewardCatalog({ adminUrl }) {
     const { api, user } = useAuth();
     const [searchParams, setSearchParams] = useSearchParams();
     const activityFilter = Number(searchParams.get('activity')) || null;
@@ -30,11 +57,7 @@ export default function CampusRewardCatalog() {
     const [result, setResult] = useState({ loading: true }),
         [revision, refresh] = useState(0),
         [selected, select] = useState(null);
-    const [filters, setFilters] = useState({ search: '', semester: '', kind: '', condition: '', status: '' });
-    const adminUrl = getAdminSectionUrl('/ctsv/activities?view=rewards', {
-        override: import.meta.env.VITE_ADMIN_APP_URL,
-        development: false,
-    });
+    const [filters, setFilters] = useState(defaultFilters);
     useEffect(() => {
         let active = true;
         setResult({ loading: true });
@@ -52,13 +75,12 @@ export default function CampusRewardCatalog() {
     }, [api, user?.id, user?.campusCode, manage, revision]);
     const rows = result.rows || [];
     const semesters = [...new Set(rows.map((x) => x.semesterId))].sort().reverse();
+    const term = filters.search.trim().toLocaleLowerCase('vi');
+    const hasFilters = Object.values(filters).some(Boolean);
     const visible = rows.filter(
         (row) =>
             (!activityFilter || row.activityId === activityFilter) &&
-            (!filters.search ||
-                `${row.label} ${row.description}`
-                    .toLocaleLowerCase('vi')
-                    .includes(filters.search.toLocaleLowerCase('vi'))) &&
+            (!term || `${row.label} ${row.description || ''}`.toLocaleLowerCase('vi').includes(term)) &&
             (!filters.semester || row.semesterId === filters.semester) &&
             (!filters.kind || row.kind === filters.kind) &&
             (!filters.condition || row.condition === filters.condition) &&
@@ -68,74 +90,38 @@ export default function CampusRewardCatalog() {
         setFilters((x) => ({ ...x, [key]: value }));
         select(null);
     };
-    const content = (
+    return (
         <section className="campus-reward-catalog" aria-label="Danh mục phần thưởng cấp trường">
             {activityFilter && (
                 <div className="campus-reward-scope">
-                    <span>Phần thưởng của hoạt động #{activityFilter}</span>
-                    <button className="v2-button" onClick={() => setSearchParams({ view: 'rewards' })}>
+                    <span><CalendarDays size={16} aria-hidden="true" /> Phần thưởng của hoạt động #{activityFilter}</span>
+                    <button type="button" className="v2-button" onClick={() => setSearchParams({ view: 'rewards' })}>
                         Xem tất cả phần thưởng
                     </button>
                 </div>
             )}
-            <div className="campus-reward-filters">
-                <label>
-                    Tìm quà
-                    <span className="campus-reward-search">
-                        <Search size={17} />
-                        <input
-                            type="search"
-                            value={filters.search}
-                            placeholder="Tên hoặc mô tả phần thưởng"
-                            onChange={(e) => change('search', e.target.value)}
-                        />
-                    </span>
-                </label>
-                <label>
-                    Học kỳ
-                    <select value={filters.semester} onChange={(e) => change('semester', e.target.value)}>
-                        <option value="">Tất cả học kỳ</option>
-                        {semesters.map((x) => (
-                            <option key={x}>{x}</option>
-                        ))}
-                    </select>
-                </label>
-                <label>
-                    Loại quà
-                    <select value={filters.kind} onChange={(e) => change('kind', e.target.value)}>
-                        <option value="">Tất cả loại quà</option>
-                        {Object.entries(kinds).map(([v, l]) => (
-                            <option key={v} value={v}>
-                                {l}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <label>
-                    Điều kiện
-                    <select value={filters.condition} onChange={(e) => change('condition', e.target.value)}>
-                        <option value="">Tất cả điều kiện</option>
-                        {Object.entries(conditions).map(([v, l]) => (
-                            <option key={v} value={v}>
-                                {l}
-                            </option>
-                        ))}
-                    </select>
-                </label>
+            <DirectoryFilterPanel
+                active={hasFilters}
+                onReset={() => setFilters(defaultFilters)}
+                search={<SearchField value={filters.search} onChange={(value) => change('search', value)}
+                    placeholder="Tên hoặc mô tả phần thưởng…" />}
+                advancedActive={Boolean(filters.kind || filters.condition)}
+                advancedLabel="Lọc theo loại quà và điều kiện"
+                advanced={<>
+                    <DirectoryFilterSelect label="Loại quà" value={filters.kind}
+                        options={[["", 'Tất cả loại quà'], ...Object.entries(kinds)]} onChange={(value) => change('kind', value)} />
+                    <DirectoryFilterSelect label="Điều kiện trao" value={filters.condition}
+                        options={[["", 'Tất cả điều kiện'], ...Object.entries(conditions)]} onChange={(value) => change('condition', value)} />
+                </>}
+            >
+                <DirectoryFilterSelect label="Học kỳ" value={filters.semester}
+                    options={[["", 'Tất cả học kỳ'], ...semesters.map((id) => [id, id])]}
+                    onChange={(value) => change('semester', value)} />
                 {manage && (
-                    <label>
-                        Trạng thái
-                        <select value={filters.status} onChange={(e) => change('status', e.target.value)}>
-                            <option value="">Tất cả trạng thái</option>
-                            {Object.entries(states).map(([v, l]) => (
-                                <option key={v} value={v}>
-                                    {l}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                    <DirectoryFilterSelect label="Trạng thái" value={filters.status}
+                        options={[["", 'Tất cả trạng thái'], ...Object.entries(states)]} onChange={(value) => change('status', value)} />
                 )}
-            </div>
+            </DirectoryFilterPanel>
             {result.loading ? (
                 <PageState status="loading" />
             ) : result.error ? (
@@ -147,77 +133,45 @@ export default function CampusRewardCatalog() {
                 />
             ) : !visible.length ? (
                 <div className="campus-reward-empty">
-                    <Gift size={34} />
+                    <Gift size={34} aria-hidden="true" />
                     <h2>{rows.length ? 'Không có quà khớp bộ lọc' : 'Chưa có phần thưởng cấp trường'}</h2>
                     <p>
                         {rows.length
                             ? 'Thử thay đổi hoặc xóa các bộ lọc.'
                             : 'Quà sẽ hiển thị tại đây khi nhà trường thiết lập điều kiện và công bố.'}
                     </p>
-                    {rows.length > 0 && (
-                        <button
-                            className="v2-button"
-                            onClick={() =>
-                                setFilters({ search: '', semester: '', kind: '', condition: '', status: '' })
-                            }
-                        >
-                            Xóa bộ lọc
-                        </button>
-                    )}
-                    {manage && adminUrl && (
-                        <a className="v2-button primary" href={adminUrl} target="_blank" rel="noopener noreferrer">
-                            Quản lý ở Admin <ArrowUpRight size={16} />
-                        </a>
-                    )}
                 </div>
             ) : (
                 <>
-                    <p className="campus-reward-count">{visible.length} phần thưởng</p>
+                    <p className="affairs-catalog-count" role="status">
+                        <strong>{hasFilters || activityFilter ? `${visible.length} / ${rows.length}` : visible.length}</strong> phần thưởng
+                    </p>
                     <div className="campus-reward-cards">
                         {visible.map((row) => (
                             <article className="campus-reward-card" key={row.id}>
-                                <button
-                                    className="campus-reward-art"
-                                    aria-label={`Xem chi tiết ${row.label}`}
-                                    onClick={() => select(row)}
-                                >
-                                    <ServerGiftPreview reward={row} />
-                                </button>
                                 <div className="campus-reward-card-body">
                                     <div className="campus-reward-meta">
                                         <span>{kinds[row.kind]}</span>
-                                        <span>
-                                            {row.owned ? (
-                                                <>
-                                                    <Check size={13} /> Đã nhận
-                                                </>
-                                            ) : (
-                                                states[row.status]
-                                            )}
-                                        </span>
+                                        <RewardStatus reward={row} />
                                     </div>
-                                    <h2>
-                                        <button onClick={() => select(row)}>{row.label}</button>
-                                    </h2>
-                                    <p className="campus-reward-description">{row.description}</p>
+                                    <h2>{row.label}</h2>
+                                    <div className="campus-reward-art"><ServerGiftPreview reward={row} /></div>
+                                    {row.description && <p className="campus-reward-description">{row.description}</p>}
                                     <div className="campus-reward-rule">
-                                        <strong>{conditions[row.condition]}</strong>
+                                        <strong><Award size={16} aria-hidden="true" /> {conditions[row.condition] || 'Điều kiện đang cập nhật'}</strong>
                                         <span>
                                             {row.condition === 'TAGGED_ATTENDANCE' ? `#${row.activityTag}`
-                                                : row.condition === 'CONTEST_RANK' ? `Hạng ${row.fromRank}–${row.toRank}`
-                                                : row.semesterId}
+                                                : row.condition === 'CONTEST_RANK' ? `Hạng ${row.fromRank}–${row.toRank}` : null}
+                                            {row.semesterId && <span className="affairs-semester"><CalendarDays size={14} aria-hidden="true" /> {row.semesterId}</span>}
                                         </span>
                                     </div>
                                     <div className="campus-reward-card-footer">
-                                        <span>
-                                            {row.remaining === null
-                                                ? 'Quà trao theo điều kiện'
-                                                : row.remaining === 0
-                                                  ? 'Đã hết số lượng'
-                                                  : `Còn ${row.remaining} phần quà`}
+                                        <span className="campus-reward-availability">
+                                            <strong>{rewardSupply(row.remaining)}</strong>
+                                            {manage && row.granted != null && <small>Đã trao {row.granted}</small>}
                                         </span>
-                                        <button onClick={() => select(row)}>
-                                            Xem chi tiết <ArrowUpRight size={15} />
+                                        <button type="button" aria-label={`Xem chi tiết ${row.label}`} onClick={() => select(row)}>
+                                            Chi tiết <ArrowUpRight size={15} aria-hidden="true" />
                                         </button>
                                     </div>
                                 </div>
@@ -265,7 +219,7 @@ export default function CampusRewardCatalog() {
                             <ServerGiftPreview reward={selected} />
                             <div className="campus-reward-detail-badges">
                                 <span>{kinds[selected.kind]}</span>
-                                <span>{selected.owned ? 'Đã có trong kho vật phẩm' : states[selected.status]}</span>
+                                <RewardStatus reward={selected} />
                             </div>
                         </div>
                         <div className="campus-reward-detail-copy">
@@ -280,15 +234,15 @@ export default function CampusRewardCatalog() {
                                 </div>
                                 <div>
                                     <dt>Cơ sở</dt>
-                                    <dd>{selected.campusCode}</dd>
+                                    <dd>{campusLabel(selected.campusCode)}</dd>
                                 </div>
                                 <div>
                                     <dt>Đã trao</dt>
                                     <dd>{selected.granted}</dd>
                                 </div>
                                 <div>
-                                    <dt>Còn lại</dt>
-                                    <dd>{selected.remaining ?? 'Không giới hạn'}</dd>
+                                    <dt>Số lượt trao</dt>
+                                    <dd>{rewardSupply(selected.remaining)}</dd>
                                 </div>
                             </dl>
                             <section>
@@ -306,8 +260,8 @@ export default function CampusRewardCatalog() {
                                 </ul>
                             </section>
                             <p className="campus-reward-auto-note">
-                                Quà được tự động thêm vào kho vật phẩm sau khi hệ thống xác minh điều kiện. Mỗi sinh
-                                viên nhận một lần cho mỗi phần thưởng, trong số lượng còn lại.
+                                Quà được tự động thêm vào kho vật phẩm sau khi hệ thống xác minh điều kiện. Mỗi sinh viên nhận tối đa một lần.
+                                {selected.remaining != null && ' Quà được trao khi còn suất.'}
                             </p>
                         </div>
                     </div>
@@ -315,5 +269,4 @@ export default function CampusRewardCatalog() {
             )}
         </section>
     );
-    return content;
 }
