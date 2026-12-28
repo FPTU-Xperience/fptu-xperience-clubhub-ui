@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../components/v2/PersonProfileLink';
 import { useRef, useState, useEffect } from 'react';
 import { Pencil, RefreshCw } from 'lucide-react';
 import V2Modal from '../../../components/v2/common/modal/V2Modal';
@@ -258,7 +259,7 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                                         <tr key={row.sourceId}>
                                             <td>
                                                 <strong>{row.studentCode}</strong>
-                                                <small>{row.fullName}</small>
+                                                <small><PersonProfileLink userId={row.userId ?? row.studentUserId} newTab>{row.fullName}</PersonProfileLink></small>
                                             </td>
                                             <td>
                                                 {row.actionTitle}

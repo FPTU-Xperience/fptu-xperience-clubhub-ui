@@ -180,3 +180,24 @@
         padding: 30px 35px;
     }
 }
+.v2-app .v2-person-profile-link {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+
+    &:hover {
+        text-decoration-thickness: 2px;
+    }
+
+    &:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 3px;
+        border-radius: 2px;
+    }
+}
+
+.v2-person-profile .v2-page-heading {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+}

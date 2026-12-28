@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../../../../components/v2/PersonProfileLink';
 import { Plus, ShieldCheck, Users, ArrowRightLeft, UserMinus, LockKeyhole } from 'lucide-react';
 
 // Shared presentation for the established board design; callers own data and persistence.
@@ -69,7 +70,7 @@ export default function GovernanceGroupCards({
                                             .join('')}
                                     </span>
                                     <span>
-                                        <strong>{member.name}</strong>
+                                        <strong><PersonProfileLink userId={member.id}>{member.name}</PersonProfileLink></strong>
                                         {isLead && <small>Chủ nhiệm ban</small>}
                                         {member.code && <small>{member.code}</small>}
                                     </span>

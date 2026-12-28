@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../components/v2/PersonProfileLink';
 import { Link } from 'react-router-dom';
 import { EditorialBody, EditorialGallery } from '../../../components/v2/common/EditorialContent';
 import { applicationXpLabel } from '../../../services/activity-application-contract.js';
@@ -74,7 +75,9 @@ export default function ActivityApplicationDetails({ receipt, editorial, eventNo
 
             <h3>Phân công nội bộ</h3>
             {staffing.length ? <ul>{staffing.map((row) => (
-                <li key={row.userId}>{row.displayName || `Thành viên #${row.userId}`} · {actionName(row.actionClientId)}</li>
+                <li key={row.userId}>
+                    <PersonProfileLink userId={row.userId}>{row.displayName || `Thành viên #${row.userId}`}</PersonProfileLink> · {actionName(row.actionClientId)}
+                </li>
             ))}</ul> : <p>Chưa phân công.</p>}
 
             <h3>Tuyển bổ sung</h3>

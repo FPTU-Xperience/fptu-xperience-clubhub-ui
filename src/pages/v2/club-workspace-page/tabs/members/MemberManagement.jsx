@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../../../components/v2/PersonProfileLink';
 import DetailTabBar from '../../../../../components/v2/common/DetailTabBar';
 import { useListQuery } from '../../../use-list-query';
 import { useWorkspaceSemester } from '../../WorkspaceSemesterContext';
@@ -377,7 +378,7 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                                                     {memberRows.map((member) => (
                                                         <tr key={member.id}>
                                                             <td>
-                                                                <strong>{member.fullName}</strong>
+                                                                <strong><PersonProfileLink userId={member.userId}>{member.fullName}</PersonProfileLink></strong>
                                                                 <small>{member.email}</small>
                                                                 <small>{member.phoneNumber}</small>
                                                             </td>
@@ -457,7 +458,7 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                                     {pending.map((member) => (
                                         <article className="v2-member-application" key={member.id}>
                                             <div>
-                                                <strong>{member.fullName}</strong>
+                                                <strong><PersonProfileLink userId={member.userId}>{member.fullName}</PersonProfileLink></strong>
                                                 <small>
                                                     {member.email} · {dateLabel(member.requestedAtUtc)}
                                                 </small>

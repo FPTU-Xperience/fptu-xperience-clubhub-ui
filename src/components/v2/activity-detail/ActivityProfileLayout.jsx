@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import GraphicBanner from '../../media/GraphicBanner';
 import { useCallback } from 'react';
 import { defaultGraphicBanner, ACTIVITY_BANNER_SIZE } from '../../media/graphic-banner';
@@ -175,7 +176,9 @@ export function ActivityOverview({ activity, clubLink, editorial, onEdit, tagEdi
                         {activity.contactPoint ? (
                             <>
                                 <p className="v2-activity-contact-name">
-                                    {activity.contactPoint.displayName || 'Chưa cập nhật thông tin liên hệ'}
+                                    <PersonProfileLink userId={activity.contactPoint.userId}>
+                                        {activity.contactPoint.displayName || 'Chưa cập nhật thông tin liên hệ'}
+                                    </PersonProfileLink>
                                 </p>
                                 <p className="v2-activity-contact-source">
                                     {activity.contactPoint.source === 'FIRST_HOST'

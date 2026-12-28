@@ -144,9 +144,9 @@ export default function FixedActionPlan({ draft, Field, update, changeAction }) 
 }
 
 export function FixedRecruitment({ draft, update, Field }) {
-    const defaultActions = draft.actions.filter((item) => defaultRole[item.contributionRole]);
+    const defaultActions = draft.actions.filter((item) => item.contributionRole === 'Organizer');
     return <section className="v2-action-plan-card">
-        <h3>Tuyển bổ sung</h3>
+        <h3>Tuyển bổ sung</h3><small>Host phải được phân công từ thành viên CLB.</small>
         {defaultActions.map((action) => {
             const available = Math.max(0, recruitmentCapacity(draft, action));
             const enabled = draft.recruitment.actionIds.includes(action.clientId);
@@ -154,7 +154,7 @@ export function FixedRecruitment({ draft, update, Field }) {
                 <input type="checkbox" checked={enabled} disabled={!enabled && available === 0} onChange={(event) => {
                     const checked = event.target.checked;
                     update((current) => setRecruiting(current, action.clientId, checked));
-                }} /> {defaultRole[action.contributionRole] === 'HOST' ? 'Host' : 'Staff'} · {available} chỗ còn trống
+                }} /> Staff · {available} chỗ còn trống
             </label>;
         })}
         {draft.recruitment.enabled && <Field label="Ai có thể đăng ký" value={draft.recruitment.visibility}

@@ -242,6 +242,13 @@ test('leaving staffing requires an eligible host and a regular staff member with
     assert.equal(applicationValidationIssue(data, 2, now, true, candidates).field, 'staffing-HOST');
     data.staffing = [host];
     assert.equal(applicationValidationIssue(data, 2, now, true, candidates).field, 'staffing-STAFF');
+    data.recruitment.enabled = true;
+    data.recruitment.actionIds = [staff.actionClientId];
+    assert.equal(applicationValidationIssue(data, 2, now, true, candidates), null);
+    data.recruitment.actionIds = [host.actionClientId];
+    assert.match(applicationValidationIssue(data, 2, now, true, candidates).message, /Host/);
+    data.recruitment.enabled = false;
+    data.recruitment.actionIds = [];
     data.staffing = [host, { ...staff, userId: 30 }];
     assert.match(applicationValidationIssue(data, 2, now, true, candidates).message, /không còn đủ điều kiện/);
     data.staffing = [host, staff];

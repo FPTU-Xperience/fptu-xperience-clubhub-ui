@@ -1,3 +1,4 @@
+import PersonProfileLink from '../PersonProfileLink';
 import { useEffect, useState } from 'react';
 import '../activity-detail/RawFunding.scss';
 
@@ -20,7 +21,7 @@ export default function ClubRolloverHistory({ api, clubId }) {
         {state.data?.items.map(row => <article key={row.id}><h4>{row.plan.fromSemesterId} → {row.plan.toSemesterId}</h4>
             <p>{actions[row.plan.leadershipAction]}{row.plan.successorName ? ` · ${row.plan.successorName}` : ''}</p>
             <p>{new Date(row.committedAtUtc).toLocaleString('vi-VN')} · {row.reason}</p>
-            <details><summary>{row.plan.endedMemberCount} thành viên kết thúc tư cách do vắng hai kỳ liên tiếp</summary><ul>{row.plan.members.filter(x => x.willEnd).map(x => <li key={x.id}>{x.displayName || `Thành viên #${x.userId}`}</li>)}</ul></details>
+            <details><summary>{row.plan.endedMemberCount} thành viên kết thúc tư cách do vắng hai kỳ liên tiếp</summary><ul>{row.plan.members.filter(x => x.willEnd).map(x => <li key={x.id}><PersonProfileLink userId={x.userId}>{x.displayName || `Thành viên #${x.userId}`}</PersonProfileLink></li>)}</ul></details>
         </article>)}
         {state.data && state.data.total > 20 && <nav aria-label="Trang chuyển kỳ"><button type="button" disabled={page === 1} onClick={() => setPage(x => x - 1)}>Trang trước</button> Trang {page} <button type="button" disabled={page * state.data.pageSize >= state.data.total} onClick={() => setPage(x => x + 1)}>Trang sau</button></nav>}
     </section>;

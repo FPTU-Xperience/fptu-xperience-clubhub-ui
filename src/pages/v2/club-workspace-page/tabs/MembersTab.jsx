@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../../components/v2/PersonProfileLink';
 import { useAuth } from '../../../../context/AuthContext';
 import { clubCapability } from '../../../../services/club-capabilities';
 import ClubGovernance from './members/governance/ClubGovernance';
@@ -81,7 +82,7 @@ export default function MembersTab({ manager = false, dashboard, workspace, read
                                 <article key={manager ? record.id : `${record.name}-${record.role}`}>
                                     <i>{initials(record.name)}</i>
                                     <div>
-                                        <strong>{record.name}</strong>
+                                        <strong><PersonProfileLink userId={record.userId}>{record.name}</PersonProfileLink></strong>
                                         <small>
                                             {manager && record.joinedAt
                                                 ? `Đã duyệt ${new Date(record.joinedAt).toLocaleDateString('vi-VN')}`

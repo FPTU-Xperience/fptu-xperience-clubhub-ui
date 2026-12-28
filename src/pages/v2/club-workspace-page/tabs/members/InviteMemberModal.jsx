@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../../../components/v2/PersonProfileLink';
 import { useWorkspaceSemester } from '../../WorkspaceSemesterContext';
 import { useEffect, useRef, useState } from 'react';
 import V2Modal from '../../../../../components/v2/common/modal/V2Modal';
@@ -156,9 +157,10 @@ export default function InviteMemberModal({ api, clubId, onClose, onInvited }) {
                             <legend>Chọn sinh viên</legend>
                             {!candidates.length && <p>Không có sinh viên phù hợp có thể mời trong học kỳ này.</p>}
                             {candidates.map((student) => (
-                                <label key={student.userId} className="v2-member-candidate">
+                                <div key={student.userId} className="v2-member-candidate">
                                     <input
                                         type="radio"
+                                        aria-label={`Chọn ${student.fullName}`}
                                         name="student"
                                         value={student.userId}
                                         checked={selected?.userId === student.userId}
@@ -166,11 +168,11 @@ export default function InviteMemberModal({ api, clubId, onClose, onInvited }) {
                                         onChange={() => setSelected(student)}
                                     />
                                     <span>
-                                        <strong>{student.fullName}</strong>
+                                        <strong><PersonProfileLink userId={student.userId} newTab>{student.fullName}</PersonProfileLink></strong>
                                         <small>{student.studentCode}</small>
                                     </span>
                                     <span className="v2-member-active">Đang hoạt động</span>
-                                </label>
+                                </div>
                             ))}
                         </fieldset>
                     )}

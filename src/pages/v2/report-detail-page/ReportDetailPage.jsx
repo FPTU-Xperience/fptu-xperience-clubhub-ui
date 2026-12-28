@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../components/v2/PersonProfileLink';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -427,7 +428,7 @@ export function ReportDetailContent({
                             {(report.feedback || []).map((item, index) => (
                                 <li key={item.id || index}>
                                     <div>
-                                        <strong>{item.reviewerName || `Người duyệt #${item.reviewerUserId}`}</strong>
+                                        <strong><PersonProfileLink userId={item.reviewerUserId}>{item.reviewerName || `Người duyệt #${item.reviewerUserId}`}</PersonProfileLink></strong>
                                         <span>
                                             {{
                                                 APPROVE: 'Phê duyệt',
