@@ -9,6 +9,7 @@ import AffairsQuestDetail from './AffairsQuestDetail';
 import { ArrowUpRight, CalendarDays, RotateCw } from 'lucide-react';
 import AffairsQuestCard from './AffairsQuestCard';
 import { filterAffairsCatalog, loadAffairsCatalog } from './affairs-catalog';
+import { loadStudentQuestRewards } from '../../../services/campus-rewards';
 import './AffairsCatalog.css';
 
 const labels = {
@@ -35,6 +36,7 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
     const [result, setResult] = useState({ loading: true }),
         [revision, refresh] = useState(0);
     const [filters, setFilters] = useState(defaultFilters);
+    const [rewards, setRewards] = useState({});
     useEffect(() => {
         let active = true;
         setResult({ loading: true });
@@ -48,6 +50,16 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
         return () => {
             active = false;
         };
+    }, [api, sessionKey, section, campusCode, revision]);
+    useEffect(() => {
+        if (section !== 'quests') return undefined;
+        let active = true;
+        setRewards({});
+        loadStudentQuestRewards(api).then(
+            (data) => { if (active) setRewards({ data }); },
+            () => { if (active) setRewards({ failed: true }); },
+        );
+        return () => { active = false; };
     }, [api, sessionKey, section, campusCode, revision]);
     const rows = result.rows || [],
         visible = filterAffairsCatalog(rows, filters);
@@ -153,6 +165,7 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                                     <AffairsQuestCard
                                         key={row.id}
                                         quest={row}
+                                        rewards={rewards}
                                         statusLabel={labels[row.status] || row.status}
                                         onOpen={() => selectQuest(row.id)}
                                         managementLink={managementLink(row)}

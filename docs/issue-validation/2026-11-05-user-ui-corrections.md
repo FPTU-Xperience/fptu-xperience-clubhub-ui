@@ -170,6 +170,7 @@ Club introductory content displays embedded images on their own line and uses th
 ## CTSV school activity and reward catalogs in ClubHub
 
 - On the school activities page, check search, semester and publication status. Confirm that the card still shows the activity timeline status and that its detail and Admin links lead to the same activity.
+- On the CTSV school missions page, compare the card layout and reward preview with the student view. Check the deadline, publication status, semester, participation counts and links to details and Admin.
 - On the school rewards page, check the preview, status, award condition and number of grants. Open a reward linked by tag to verify the tag and semester in the details. Confirm that unlimited rewards show “Không giới hạn”.
 
 ## Recap nội bộ và báo cáo kết thúc

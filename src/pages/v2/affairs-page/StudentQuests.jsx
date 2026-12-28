@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Gift } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import PageState from '../../../components/v2/PageState';
 import MissionActivities, { MissionActivityRow, MissionAvailabilitySkeleton } from '../../../components/v2/common/MissionActivities';
 import useMissionAvailability from '../../../components/v2/common/useMissionAvailability';
 import { filterAchievementMissions, linkedMissionActivities } from '../../../services/mission-availability';
-import MissionRewardPreview from '../../../components/v2/common/MissionRewardPreview';
+import QuestRewards from './QuestRewards';
 import { loadAchievementMissions, MissionCard } from '../../../components/v2/common/AchievementMissions';
 import { loadStudentQuestRewards } from '../../../services/campus-rewards';
 import { loadStudentQuests, questAction } from '../../../services/student-quests';
@@ -22,29 +22,6 @@ const states = {
     CLOSED: 'Chưa mở tham gia',
 };
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' });
-
-function QuestRewards({ state, questId }) {
-    const rewards = state.data?.get(questId.toLowerCase()) ?? [];
-    return (
-        <section className="campus-quest-rewards" aria-label="Phần thưởng nhiệm vụ">
-            <h3><Gift size={17} aria-hidden="true" /> Phần thưởng</h3>
-            {!state.data ? (
-                <p>{state.failed ? 'Chưa tải được phần thưởng.' : 'Đang tải phần thưởng…'}</p>
-            ) : rewards.length ? (
-                <ul>
-                    {rewards.map((reward) => (
-                        <li key={reward.id}>
-                            <strong>{reward.label}</strong>
-                            <MissionRewardPreview reward={reward} />
-                            {reward.owned && <small>Đã nhận</small>}
-                            {!reward.owned && reward.remaining != null && reward.remaining <= 0 && <small>Đã hết suất</small>}
-                        </li>
-                    ))}
-                </ul>
-            ) : <p>Chưa có phần thưởng được công bố.</p>}
-        </section>
-    );
-}
 
 export default function StudentQuests({ api, sessionKey, questId }) {
     const [result, setResult] = useState({ loading: true }),
