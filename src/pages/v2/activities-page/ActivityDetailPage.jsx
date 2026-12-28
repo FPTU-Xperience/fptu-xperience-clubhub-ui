@@ -22,7 +22,6 @@ import { hasRecruitmentPositions } from '../../../services/activity-staffing';
 import { SharedAttendanceCode } from '../../../components/v2/activity-detail/AttendanceQr';
 import StudentSessionSources from '../../../components/v2/activity-detail/StudentSessionSources';
 import { useAttendanceOpen } from '../../../components/v2/activity-detail/useAttendanceOpen';
-import ActivityRecap from '../../../components/v2/activity-detail/ActivityRecap';
 import ActivityContest, { useActivityContest } from '../../../components/v2/activity-detail/ActivityContest';
 import ActivityRewards from '../../../components/v2/activity-detail/ActivityRewards';
 import { useDiscoveryInteraction } from '../../../services/discovery-interactions';
@@ -46,6 +45,7 @@ export function PublicActivityProfile({
     api,
     onChanged,
     workspaceRead = false,
+    workspaceRecap,
     activeTab,
     onTabChange,
     refreshing = false,
@@ -108,8 +108,7 @@ export function PublicActivityProfile({
         activityWorkspacePath(activity.clubId, membership, approvedMemberships) ||
         (observation && clubCode ? `/ctsv/clubs/${encodeURIComponent(clubCode)}/workspace` : null);
     const clubLink = <ClubNavigationLinks clubCode={clubCode} workspacePath={workspacePath} />;
-    const showRecap = activity.status === 'COMPLETED' &&
-        (tab === 'recap' || (!observation && registered));
+    const showRecap = workspaceRead && Boolean(workspaceRecap);
     const interaction = useDiscoveryInteraction(
         workspaceRead || observation ? null : api,
         'activity',
@@ -173,8 +172,7 @@ export function PublicActivityProfile({
                             />
                         </div>
                     )}
-                    {tab === 'recap' && (showRecap ? <ActivityRecap api={api} activityId={activity.id} />
-                        : <PageState status="empty" title="Tổng kết chưa mở" description="Có thể xem tổng kết khi hoạt động đã hoàn thành." />)}
+                    {tab === 'recap' && showRecap && workspaceRecap}
                     {['documents', 'media'].includes(tab) && (
                         <section className="v2-activity-profile-panel" aria-labelledby="activity-resources-title">
                             <h2 id="activity-resources-title" className={tab === 'media' ? 'v2-activity-media-title' : undefined}>
@@ -242,7 +240,7 @@ export default function ActivityDetailPage({ api, sessionKey }) {
     const params = new URLSearchParams(location.search);
     const requestedTab = params.get('tab');
     const linkedTab = location.hash === '#activity-contest' ? 'contest'
-        : ['rewards', 'recap', 'recruitment', 'contest'].includes(requestedTab) || (requestedTab === 'attendance' && !observation)
+        : ['rewards', 'recruitment', 'contest'].includes(requestedTab) || (requestedTab === 'attendance' && !observation)
             ? requestedTab : 'overview';
     params.delete('tab');
     const backSearch = params.size ? `?${params}` : '';

@@ -9,9 +9,8 @@ import { attachmentIds, editorialFileStatus, stageDescriptionFiles } from './des
 import { createEditorNode, editorNodes, readRichText, richTextPlain, writeRichText } from './editorial-rich-text';
 import './EditorialContent.scss';
 
-const placeholder = 'Nhập mô tả, dán ảnh hoặc kéo thả tệp';
-
-export default function RichDescriptionField({ id, name, label, value, onChange, disabled, maxLength, required, draft, editorial }) {
+export default function RichDescriptionField({ id, name, label, value, onChange, disabled, maxLength, required, draft, editorial,
+    placeholder = 'Nhập mô tả, dán ảnh hoặc kéo thả tệp' }) {
     const labelId = useId();
     const counterId = useId();
     const input = useRef(null);

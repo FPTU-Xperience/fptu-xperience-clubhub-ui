@@ -166,3 +166,9 @@ Club introductory content displays embedded images on their own line and uses th
 - Choose Đây là cuộc thi and set Yêu cầu điểm danh in the activity application. Keep the approved mode in the contest and show it during Admin review.
 - A contest without required attendance uses an online venue and a submission activity in the plan.
 - A contest with required attendance uses verified attendance for ranking eligibility. Existing contests without an approved attendance choice retain their current ranking rule.
+
+## Recap nội bộ và báo cáo kết thúc
+
+- Chỉ mở Recap trong workspace của CLB tổ chức sau khi hoạt động hoàn thành. Thành viên gửi góp ý, ban quản lý xem và đưa góp ý vào báo cáo.
+- Dùng rich text cho Điểm mạnh, Điểm cần cải thiện, Đề xuất, Tổng kết và Đề xuất cải thiện. Giữ định dạng khi đưa góp ý vào bản soạn, xem trước và đọc báo cáo tại Admin.
+- Khóa góp ý khi gửi báo cáo cho CTSV. Mở lại khi CTSV yêu cầu chỉnh sửa. CTSV đọc báo cáo đã nộp.

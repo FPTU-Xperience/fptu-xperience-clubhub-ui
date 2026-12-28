@@ -113,7 +113,7 @@ export default function ReportsTab({ workspace, readOnly = false }) {
                             </span>
                             <div>
                                 <h2 id="workspace-reports-recap">Báo cáo kết thúc để ghi nhận XP</h2>
-                                <p>Mở hoạt động và nộp báo cáo trong tab Recap để CTSV xét duyệt.</p>
+                                <p>Mở tab Recap của hoạt động đã hoàn thành để xem góp ý nội bộ và soạn báo cáo trước khi gửi CTSV.</p>
                             </div>
                             <Link to={completedActivities} className="v2-button">
                                 Xem hoạt động đã hoàn thành <ArrowRight size={16} aria-hidden="true" />

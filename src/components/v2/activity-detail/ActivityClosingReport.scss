@@ -29,3 +29,36 @@
     background: #fff7ed;
     color: #9a3412;
 }
+.v2-club-recap {
+    display: grid;
+    gap: 16px;
+}
+
+.v2-club-recap-intro {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px 16px;
+    align-items: center;
+}
+
+.v2-club-recap-intro p { margin-bottom: 0; }
+
+.v2-recap-feedback-item {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    padding: 12px;
+    margin-block: 10px;
+    min-width: 0;
+    border: 1px solid var(--v2-line, #e2e8f0);
+    border-radius: 10px;
+}
+
+.v2-recap-feedback-item dl { margin: 0; }
+.v2-recap-feedback-item dt { margin-top: 6px; font-weight: 650; }
+.v2-recap-feedback-item dd { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.v2-recap-report { scroll-margin-top: 24px; }
+.v2-recap-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
+.v2-activity-recap-form .rich-description-field { min-width: 0; justify-self: stretch; }
+.v2-activity-recap-form .editorial-rich-input { min-height: 104px; }
