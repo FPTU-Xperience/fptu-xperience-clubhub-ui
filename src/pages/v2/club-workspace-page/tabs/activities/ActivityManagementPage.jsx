@@ -1,7 +1,7 @@
 import { clubCapability } from '../../../../../services/club-capabilities';
 import { PublicActivityProfile } from '../../../activities-page/ActivityDetailPage';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../../../context/AuthContext';
 import { Camera, Eye, Pencil } from 'lucide-react';
 import { useActivityDetail } from '../../../activity-data';
@@ -18,9 +18,7 @@ import { activityGalleryImages } from '../../../../../components/v2/activity-det
 import { saveActivityResource } from '../../../../../services/activity-resources';
 import ActivityResourceManagement from '../../../../../components/v2/activity-detail/ActivityResourceManagement';
 import ActivityRescheduleControl from './ActivityRescheduleControl';
-import ActivityRecap from '../../../../../components/v2/activity-detail/ActivityRecap';
-import ActivityClosingReport from '../../../../../components/v2/activity-detail/ActivityClosingReport';
-import ActivityFinalRoles from '../../../../../components/v2/activity-detail/ActivityFinalRoles';
+import ClubActivityRecap from './ClubActivityRecap';
 import CertificateDefinitions from '../../../../../components/v2/activity-detail/CertificateDefinitions';
 import ClubRewardPlacements from '../../../../../components/v2/common/ClubRewardPlacements';
 import CampusActivityOperations from '../../../../../components/v2/activity-detail/CampusActivityOperations';
@@ -77,14 +75,26 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
     const contest = useActivityContest(api, specialist ? activityId : null, sessionKey);
     const isContest = contest.data?.enabled === true;
     const location = useLocation();
-    const [requestedTab, setTab] = useState('overview');
+    const [params, setParams] = useSearchParams();
+    const openedRecap = params.get('tab') === 'recap';
+    const [requestedTab, setRequestedTab] = useState('overview');
+    const setTab = (next) => {
+        setRequestedTab(next === 'recap' ? 'overview' : next);
+        if (openedRecap === (next === 'recap')) return;
+        const updated = new URLSearchParams(params);
+        if (next === 'recap') updated.set('tab', 'recap');
+        else updated.delete('tab');
+        setParams(updated, { preventScrollReset: true });
+    };
     const result = useActivityDetail(api, sessionKey, activityId, !specialist, specialist ? 0 : requestedTab);
     const activity = result.data;
+    const canViewRecap = activity?.status === 'COMPLETED' && (manager || scope?.isApprovedMember === true);
     const editorial = useEditorialContent(api, 'activity', specialist && String(activity?.clubId) === String(workspace.clubId) ? activity?.id : null, sessionKey);
     const [editingContent, setEditingContent] = useState(false);
     const staffing = useActivityStaffing(api, specialist && activity?.clubId ? activity.id : null, sessionKey, activity?.version);
     const showRecruitment = canStaff || hasRecruitmentPositions(staffing.data);
-    const tab = specialist && requestedTab === 'recruitment' && !showRecruitment ? 'assignments'
+    const tab = openedRecap && canViewRecap ? 'recap'
+        : specialist && requestedTab === 'recruitment' && !showRecruitment ? 'assignments'
         : specialist && requestedTab === 'contest' && !isContest ? 'overview' : requestedTab;
     const [coreDraft, setCoreDraft] = useState(null);
     const descriptionDraft = useDescriptionDraft(`clubhub-description:${sessionKey}:activity:${activityId}`);
@@ -287,10 +297,16 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                 description={result.status === 'not-found' ? 'Hoạt động này không tồn tại hoặc không còn khả dụng.' : undefined}
             />
         );
+    const recap = canViewRecap && <ClubActivityRecap key={activity.id} api={api} activityId={activity.id} manager={manager} />;
+    const listParams = new URLSearchParams(location.search);
+    listParams.delete('tab');
+    const listUrl = base + '/activities' + (listParams.size ? '?' + listParams : '');
     if (!specialist) return (
         <div className="v2-activity-management-page" data-help-activity-tab={tab}>
-            <Link className="v2-text-link" to={`${base}/activities${location.search}`}>← Danh sách hoạt động</Link>
-            <PublicActivityProfile key={`${sessionKey}:${activity.id}`} activeTab={tab} onTabChange={setTab} refreshing={result.status === 'loading'} workspaceRead activity={activity} clubCode={workspace.clubCode} sessionKey={sessionKey} api={api} onChanged={result.retry} />
+            <Link className="v2-text-link" to={listUrl}>← Danh sách hoạt động</Link>
+            <PublicActivityProfile key={`${sessionKey}:${activity.id}`} activeTab={tab} onTabChange={setTab}
+                refreshing={result.status === 'loading'} workspaceRead workspaceRecap={recap}
+                activity={activity} clubCode={workspace.clubCode} sessionKey={sessionKey} api={api} onChanged={result.retry} />
         </div>
     );
     const displayed = {
@@ -335,7 +351,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
 
     return (
         <div className="v2-activity-management-page" data-help-activity-tab={tab}>
-            <Link className="v2-text-link" to={`${base}/activities${location.search}`}>
+            <Link className="v2-text-link" to={listUrl}>
                 ← Danh sách hoạt động
             </Link>
             {notice && (
@@ -365,7 +381,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                         contest={contest.data}
                         preview={Boolean(coverUrl || coreDraft)}
                         tabs={tabs.filter(([key]) =>
-                            (key !== 'attendance' || manager && contest.data?.requiresAttendance !== false) && (key !== 'recap' || activity.status === 'COMPLETED') &&
+                            (key !== 'attendance' || manager && contest.data?.requiresAttendance !== false) && (key !== 'recap' || canViewRecap) &&
                             (key !== 'recruitment' || showRecruitment) && (key !== 'rewards' || manager) &&
                             (key !== 'contest' || isContest)
                         )}
@@ -450,13 +466,7 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                                 <CertificateDefinitions key={activity.id} api={api} activityId={activity.id} />
                             </div>
                         )}
-                        {tab === 'recap' && (
-                            <>
-                                <ActivityRecap key={activity.id} api={api} activityId={activity.id} />
-                                {manager && <ActivityClosingReport key={`report-${activity.id}`} api={api} activityId={activity.id} />}
-                                {manager && <ActivityFinalRoles key={`roles-${activity.id}`} api={api} activityId={activity.id} />}
-                            </>
-                        )}
+                        {tab === 'recap' && recap}
                         {['documents', 'media'].includes(tab) && (
                             <>
                                 <ActivityResourceEditor

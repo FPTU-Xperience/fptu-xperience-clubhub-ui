@@ -87,6 +87,25 @@ export function richTextPlain(value) {
     return nodes ? textOf(nodes).trim() : (value ?? '');
 }
 
+export function appendRichText(value, additions) {
+    const nodes = [...textNodes(value)];
+    const originalLength = nodes.length;
+    const stored = nodes.map((node) => JSON.stringify(node));
+    for (const part of additions) {
+        const added = textNodes(part);
+        if (!added.length) continue;
+        const keys = added.map((node) => JSON.stringify(node));
+        if (stored.some((_, start) => keys.every((key, offset) => stored[start + offset] === key))) continue;
+        nodes.push(...added);
+        stored.push(...keys);
+    }
+    return nodes.length > originalLength ? prefix + JSON.stringify(nodes) : (value ?? '');
+}
+
+function textNodes(value) {
+    return richTextPlain(value).trim() ? (readRichText(value) ?? editorNodes(null, value.trim())) : [];
+}
+
 export function writeRichText(root) {
     function read(nodes, depth = 0) {
         if (depth > 30) return [];
