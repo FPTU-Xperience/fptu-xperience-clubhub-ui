@@ -934,7 +934,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         {status && <small role="status">{status}</small>}
                                         {assigned.map((row) => (
                                             <div key={row.userId} className={draft.fixedActionXp ? 'v2-application-assignment' : undefined}>
-                                                {draft.fixedActionXp ? <span><PersonProfileLink userId={row.userId} preview>
+                                                {draft.fixedActionXp ? <span><PersonProfileLink userId={row.userId}>
                                                     {row.displayName || `#${row.userId}`}
                                                 </PersonProfileLink></span> : <Field
                                                     label={`Hành động của ${row.displayName || staffingRoster?.find((member) => member.userId === row.userId)?.displayName || `thành viên #${row.userId}`}`}
@@ -1065,7 +1065,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                         const name = row.displayName || staffingRoster?.find((member) => member.userId === row.userId)?.displayName;
                                         return <span key={row.userId}>
                                             {index > 0 ? ', ' : ''}{row.assignmentKind === 'HOST' ? 'Host' : 'Staff'} ·{' '}
-                                            <PersonProfileLink userId={row.userId} preview>{name || `#${row.userId}`}</PersonProfileLink>
+                                            <PersonProfileLink userId={row.userId}>{name || `#${row.userId}`}</PersonProfileLink>
                                         </span>;
                                     })}</dd>
                                 </div>

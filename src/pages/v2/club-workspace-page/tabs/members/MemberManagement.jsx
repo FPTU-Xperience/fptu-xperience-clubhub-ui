@@ -1,3 +1,4 @@
+import PersonProfileLink from '../../../../../components/v2/PersonProfileLink';
 import DetailTabBar from '../../../../../components/v2/common/DetailTabBar';
 import { useListQuery } from '../../../use-list-query';
 import { useWorkspaceSemester } from '../../WorkspaceSemesterContext';
@@ -203,7 +204,7 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
     const pending = applications?.filter((member) => String(member.status).toUpperCase() === 'PENDING');
     const memberRows = rows(members).map((member) => projectOwnMemberProfile(member, user, ownProfile.data));
     const titles = {
-        detail: 'Hồ sơ thành viên',
+        detail: 'Chi tiết thành viên',
         delete: 'Xóa thành viên',
         approve: 'Duyệt đơn tham gia',
         reject: 'Từ chối đơn tham gia',
@@ -378,9 +379,9 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                                                         <tr key={member.id}>
                                                             <td>
                                                                 <strong>
-                                                                    <button type="button" className="v2-person-profile-link" onClick={() => openDetail(member)}>
+                                                                    <PersonProfileLink userId={member.userId} clubId={clubId} memberId={member.id}>
                                                                         {member.fullName}
-                                                                    </button>
+                                                                    </PersonProfileLink>
                                                                 </strong>
                                                                 <small>{member.email}</small>
                                                                 <small>{member.phoneNumber}</small>
@@ -403,7 +404,7 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                                                                         disabled={busy}
                                                                         onClick={() => openDetail(member)}
                                                                     >
-                                                                        Hồ sơ
+                                                                        Chi tiết
                                                                     </button>
                                                                     {!readOnly && member.role !== 'CLUB_OWNER' && (
                                                                         <button
@@ -462,9 +463,9 @@ export default function MemberManagement({ clubId, dashboard, readOnly = false, 
                                         <article className="v2-member-application" key={member.id}>
                                             <div>
                                                 <strong>
-                                                    <button type="button" className="v2-person-profile-link" onClick={() => openDetail(member)}>
+                                                    <PersonProfileLink userId={member.userId} clubId={clubId} memberId={member.id}>
                                                         {member.fullName}
-                                                    </button>
+                                                    </PersonProfileLink>
                                                 </strong>
                                                 <small>
                                                     {member.email} · {dateLabel(member.requestedAtUtc)}

@@ -168,7 +168,7 @@ export default function InviteMemberModal({ api, clubId, onClose, onInvited }) {
                                         onChange={() => setSelected(student)}
                                     />
                                     <span>
-                                        <strong><PersonProfileLink userId={student.userId} preview>{student.fullName}</PersonProfileLink></strong>
+                                        <strong><PersonProfileLink userId={student.userId}>{student.fullName}</PersonProfileLink></strong>
                                         <small>{student.studentCode}</small>
                                     </span>
                                     <span className="v2-member-active">Đang hoạt động</span>

@@ -259,7 +259,7 @@ export default function ReportXpStep({ api, scope, snapshot, onChange, actor, di
                                         <tr key={row.sourceId}>
                                             <td>
                                                 <strong>{row.studentCode}</strong>
-                                                <small><PersonProfileLink userId={row.userId ?? row.studentUserId} preview>{row.fullName}</PersonProfileLink></small>
+                                                <small><PersonProfileLink userId={row.userId ?? row.studentUserId}>{row.fullName}</PersonProfileLink></small>
                                             </td>
                                             <td>
                                                 {row.actionTitle}
