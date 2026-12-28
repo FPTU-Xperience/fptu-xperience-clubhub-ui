@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUpRight, BookOpenText, CalendarDays, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { createPersonalExperienceClient, EXPERIENCE_STATES } from '../personal-experience/personal-experience-data';
+import { EXPERIENCE_STATES } from '../personal-experience/personal-experience-data';
 import { createJourneyFeed, groupJourney } from './profile-journey';
 import './ProfileJourney.scss';
 
@@ -27,33 +27,32 @@ function activityEntry(row) {
 }
 
 function contributionEntry(row) {
-    const params = new URLSearchParams({ record: row.id });
-    if (row.sourceNamespace === 'LEGACY_DECLARATION') params.set('legacy', '1');
+    const role = row.sourceType === 'CLOSING_DUTY'
+        ? { HOST: 'Chủ trì', STAFF: 'Ban tổ chức' }[row.sourceId]
+        : null;
     return {
         id: `experience:${row.id}`,
         title: row.title,
         semesterId: row.semesterId,
         date: row.occurredAt || row.startDate,
-        description: ['Đóng góp & trải nghiệm', EXPERIENCE_STATES[row.status]].filter(Boolean).join(' · '),
-        href: `/personal-experience?${params}`,
+        description: [role || 'Đóng góp trong hoạt động', EXPERIENCE_STATES[row.status]].filter(Boolean).join(' · '),
+        href: `/activities/${row.activityId}`,
+        activityId: String(row.activityId),
         kind: 'contribution',
     };
 }
 
 export default function ProfileJourney({ api, userId, onCoverBadge, coverBadgeDisabled }) {
-    const feed = useMemo(() => {
-        const client = createPersonalExperienceClient(api, userId);
-        return createJourneyFeed([
+    const feed = useMemo(() => createJourneyFeed([
             async (params) => {
                 const page = await api.getMyActivityHistory(params);
                 return { ...page, items: page?.items?.map(activityEntry) };
             },
             async (params) => {
-                const page = await client.list(params);
-                return { ...page, items: page.items.map(contributionEntry) };
+                const page = await api.getMyContributions({ ...params, activitiesOnly: true });
+                return { ...page, items: page.items.filter((row) => row.activityId).map(contributionEntry) };
             },
-        ]);
-    }, [api, userId]);
+        ]), [api, userId]);
     const [result, setResult] = useState(null);
     const current = result?.feed === feed ? result : { entries: [], loading: true, hasMore: true };
     const { entries, loading, hasMore, error } = current;

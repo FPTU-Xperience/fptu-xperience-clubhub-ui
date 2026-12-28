@@ -209,10 +209,13 @@ export function createPersonalExperienceClient(api, userId) {
         },
         async list(params) {
             const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null));
-            return experiencePage(await api.request(`/api/users/me/contributions?${query}`), userId);
+            const page = experiencePage(await api.request(`/api/v1/declarations/me?${query}`), userId);
+            if (page.items.some((row) => !['EXTERNAL', 'REAL_WORLD'].includes(row.sourceType)))
+                throw new Error('Danh sách hồ sơ tự khai chưa đúng phạm vi.');
+            return page;
         },
         async summary() {
-            const data = await api.request('/api/users/me/experience-summary?scope=PERIOD');
+            const data = await api.request('/api/v1/declarations/me/summary');
             if (
                 String(data?.userId) !== String(userId) ||
                 typeof data.semesterId !== 'string' ||
@@ -231,6 +234,8 @@ export function createPersonalExperienceClient(api, userId) {
             const record = data.contribution || data;
             if (String(record.id) !== String(row.id) || String(record.userId ?? record.studentId) !== String(userId))
                 throw new Error('Trải nghiệm không thuộc tài khoản hiện tại.');
+            if (!['EXTERNAL', 'REAL_WORLD'].includes(record.sourceType) && record.isOutsideClub !== true)
+                throw new Error('Xem các trải nghiệm từ hoạt động trong Hồ sơ → Hành trình.');
             return { ...data, contribution: record };
         },
         async submit(payload, key) {

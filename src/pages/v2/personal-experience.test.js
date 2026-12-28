@@ -87,13 +87,13 @@ test('personal client uses declared own-source routes and stable submit receipts
                 calls.push({ path, options });
                 if (path.includes('?')) return { items: [], total: 0, totalPages: 0 };
                 if (options) return { id, version: id, userId: 1, status: 'SUBMITTED' };
-                return { contribution: { id, userId: 1 } };
+                return { contribution: { id, userId: 1, sourceType: 'EXTERNAL' } };
             },
         },
         1,
     );
     await client.list({ semesterId: 'FALL2026', page: 2, pageSize: 20 });
-    assert.equal(calls[0].path, '/api/users/me/contributions?semesterId=FALL2026&page=2&pageSize=20');
+    assert.equal(calls[0].path, '/api/v1/declarations/me?semesterId=FALL2026&page=2&pageSize=20');
     await client.detail({ id });
     assert.equal(calls[1].path, `/api/contributions/${id}`);
     await client.submit(experiencePayload(form(), [id]), 'stable-key');
