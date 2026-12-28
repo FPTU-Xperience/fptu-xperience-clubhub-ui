@@ -1,7 +1,6 @@
-import VerificationQueue from '../../../components/v2/experience/VerificationQueue';
 import ContributionDetails from '../../../components/v2/experience/ContributionDetails';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Download, FileCheck2, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import PageState from '../../../components/v2/PageState';
 import {
@@ -27,13 +26,8 @@ const date = (value) =>
 const category = (code) => EXPERIENCE_CATEGORIES.find(([id]) => id === code)?.[1] || code;
 const status = (value) =>
     EXPERIENCE_STATES[String(value).toUpperCase().replaceAll('REVISIONREQUESTED', 'REVISION_REQUESTED')] || value;
-function experienceSourceLabel({ sourceType, sourceId }) {
-    if (sourceType === 'CLOSING_DUTY' && sourceId === 'HOST') return 'Hoạt động · Chủ trì';
-    if (sourceType === 'CLOSING_DUTY' && sourceId === 'STAFF') return 'Hoạt động · Ban tổ chức';
-    if (sourceType === 'CLUB') return 'Hoạt động CLB';
-    if (sourceType === 'CLOSING_ACTION' || sourceType === 'CLOSING_DUTY') return 'Hoạt động';
-    if (sourceType === 'REAL_WORLD') return 'Kinh nghiệm thực tế';
-    return 'Trải nghiệm tự khai';
+function experienceSourceLabel({ sourceType }) {
+    return sourceType === 'REAL_WORLD' ? 'Kinh nghiệm thực tế' : 'Trải nghiệm tự khai';
 }
 function Field({ label, required = false, children }) {
     return (
@@ -631,7 +625,6 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
         page = Math.max(1, parseInt(search.get('page'), 10) || 1),
         record = search.get('record'),
         creating = search.get('view') === 'create';
-    const verifying = search.get('view') === 'verification';
     useEffect(() => {
         let active = true;
         setSummary((previous) => ({
@@ -687,12 +680,10 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                 <div>
                     <span className="personal-experience-eyebrow">CỦA TÔI</span>
                     <h1>Trải nghiệm cá nhân</h1>
-                    <p>Xem trải nghiệm đã tham gia, gửi trải nghiệm tự khai và theo dõi kết quả xét Xperience Point.</p>
+                    <p>Gửi minh chứng cho trải nghiệm bên ngoài hệ thống và theo dõi kết quả xét Xperience Point.</p>
+                    <Link className="v2-text-link" to="/profile?tab=journey">Xem các hoạt động đã tham gia trong Hành trình</Link>
                 </div>
-                {!creating && !record && !verifying && (
-                    <button type="button" className="v2-button" onClick={() => update('view', 'verification')}>Hàng chờ xác minh</button>
-                )}
-                {!creating && !record && !verifying && (
+                {!creating && !record && (
                     <button
                         type="button"
                         className="v2-button v2-button--primary"
@@ -708,12 +699,7 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                     {notice}
                 </p>
             )}
-            {verifying ? (
-                <>
-                    <button type="button" className="v2-button" onClick={back}>Danh sách trải nghiệm</button>
-                    <VerificationQueue api={api} />
-                </>
-            ) : creating ? (
+            {creating ? (
                 <ExperienceForm
                     api={api}
                     client={client}
@@ -753,7 +739,7 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                     <section className="personal-experience-panel personal-experience-report">
                         <div className="personal-experience-heading">
                             <div>
-                                <h2>Báo cáo trải nghiệm</h2>
+                                <h2>Báo cáo trải nghiệm tự khai</h2>
                                 {summary.data && <p className="personal-experience-report-period">Học kỳ {summary.data.semesterId}</p>}
                             </div>
                             <button
@@ -772,7 +758,7 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                         ) : (
                             <dl className="personal-experience-report-stats" aria-busy={summary.loading || undefined}>
                                 <div className="personal-experience-report-xp">
-                                    <dt>Xperience Point thô</dt>
+                                    <dt>XP từ trải nghiệm tự khai</dt>
                                     <dd>
                                         {summary.data?.rawExperiencePoints.toLocaleString('vi-VN') ?? (
                                             <span className="personal-experience-report-skeleton" aria-hidden="true" />
@@ -780,7 +766,7 @@ export default function PersonalExperiencePage({ api, user, clubAccess = [] }) {
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt>Trải nghiệm đã ghi nhận</dt>
+                                    <dt>Hồ sơ tự khai đã duyệt</dt>
                                     <dd>
                                         {summary.data?.recognizedContributionCount.toLocaleString('vi-VN') ?? (
                                             <span className="personal-experience-report-skeleton" aria-hidden="true" />

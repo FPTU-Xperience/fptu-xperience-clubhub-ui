@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import {
-    ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Globe, LayoutGrid, Mail, MapPin,
+    ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock3, Gift, Globe, LayoutGrid, Mail, MapPin,
     MessageCircle, Phone, ShieldCheck, UserPlus, Users,
 } from 'lucide-react';
 import { DiscoveryTagSection } from '../DiscoveryTagFields';
@@ -10,6 +10,7 @@ import DetailTabBar from '../common/DetailTabBar';
 import { EditorialBody, EditorialEditor, useEditorialContent } from '../common/EditorialContent';
 import ClubPublicActivities from './ClubPublicActivities';
 import ClubPublicContests from './ClubPublicContests';
+import ClubRewardPlacements from '../common/ClubRewardPlacements';
 import { readClubRuleItems } from './club-rule-items';
 import './ClubPublicContent.scss';
 
@@ -18,6 +19,7 @@ const TABS = [
     { id: 'about', label: 'Giới thiệu', icon: BookOpen },
     { id: 'activities', label: 'Hoạt động', icon: CalendarDays },
     { id: 'membership', label: 'Điều kiện và nội quy', icon: UserPlus },
+    { id: 'rewards', label: 'Phần thưởng', icon: Gift },
     { id: 'contact', label: 'Liên hệ', icon: Mail },
 ];
 
@@ -217,7 +219,7 @@ function Overview({ club, select, editorial, onEditSchedule, membershipPanels, t
     );
 }
 
-export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, onEditMembership, onEditSchedule, tagEditor }) {
+export default function ClubPublicContent({ club, selectedTab, onTabChange, exposureRef, activities, membershipAction, api, sessionKey, editable, editorialState, pendingDescriptionFiles, onEditDescription, onEditMembership, onEditSchedule, tagEditor, featuredGift }) {
     const uid = useId();
     const [previewTab, setPreviewTab] = useState('overview');
     const [editing, setEditing] = useState(false);
@@ -227,7 +229,8 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
         descriptionFiles: [...pendingDescriptionFiles, ...source.descriptionFiles] } : source;
     const editAdditional = editable && editorial.data?.canEdit && editorial.data.body ? () => setEditing(true) : undefined;
     const requestedTab = selectedTab ?? previewTab;
-    const active = requestedTab === 'rules' ? 'membership' : TABS.find(({ id }) => id === requestedTab)?.id ?? 'overview';
+    const visibleTabs = TABS.filter(({ id }) => id !== 'rewards' || Boolean(api && Number(club.id) > 0));
+    const active = requestedTab === 'rules' ? 'membership' : visibleTabs.find(({ id }) => id === requestedTab)?.id ?? 'overview';
     const tabs = useRef({});
     const select = onTabChange ?? setPreviewTab;
     const focusTab = (tab) => {
@@ -235,16 +238,16 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
         select(tab);
     };
     const handleTabKey = (event) => {
-        const index = TABS.findIndex(({ id }) => id === active);
+        const index = visibleTabs.findIndex(({ id }) => id === active);
         const destination = {
-            ArrowLeft: (index + TABS.length - 1) % TABS.length,
-            ArrowRight: (index + 1) % TABS.length,
+            ArrowLeft: (index + visibleTabs.length - 1) % visibleTabs.length,
+            ArrowRight: (index + 1) % visibleTabs.length,
             Home: 0,
-            End: TABS.length - 1,
+            End: visibleTabs.length - 1,
         }[event.key];
         if (destination === undefined) return;
         event.preventDefault();
-        focusTab(TABS[destination].id);
+        focusTab(visibleTabs[destination].id);
     };
 
     const membershipPanels = <MembershipPanels club={club} action={membershipAction}
@@ -275,6 +278,12 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
                 <ApplicationSteps />
             </div>
         ),
+        rewards: (
+            <div className="club-public-panel">
+                <ClubRewardPlacements key={`${sessionKey}:${club.id}`} api={api} clubId={club.id}
+                    allowManage={editable} featuredGift={featuredGift} />
+            </div>
+        ),
         contact: (
             <div className="club-public-reading">
                 <ContactPanel club={club} />
@@ -286,7 +295,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
         <div className="club-public-content">
             <ClubPublicContests key={`${sessionKey}:${club.id}`} api={api} clubId={club.id} sessionKey={sessionKey} />
             <DetailTabBar listRef={exposureRef} role="tablist" aria-label="Nội dung trang CLB">
-                {TABS.map(({ id, label, icon: Icon }) => (
+                {visibleTabs.map(({ id, label, icon: Icon }) => (
                     <button
                         key={id}
                         ref={(element) => { tabs.current[id] = element; }}
@@ -303,7 +312,7 @@ export default function ClubPublicContent({ club, selectedTab, onTabChange, expo
                     </button>
                 ))}
             </DetailTabBar>
-            {TABS.map(({ id }) => (
+            {visibleTabs.map(({ id }) => (
                 <div key={id} id={`${uid}-panel-${id}`} role="tabpanel" aria-labelledby={`${uid}-tab-${id}`}
                     tabIndex={active === id ? 0 : -1} hidden={active !== id}>
                     {active === id && panels[id]}
