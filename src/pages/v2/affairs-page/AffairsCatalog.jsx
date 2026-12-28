@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
 import ActivityCard from '../../../components/v2/activity-card/ActivityCard';
+import { SearchField } from '../../../components/v2/DiscoveryLayout';
+import DirectoryFilterPanel from '../../../components/v2/directory-filter/DirectoryFilterPanel';
+import DirectoryFilterSelect from '../../../components/v2/directory-filter/DirectoryFilterSelect';
 import AffairsQuestDetail from './AffairsQuestDetail';
-import { ArrowUpRight, Search, RotateCw } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, RotateCw } from 'lucide-react';
 import AffairsQuestCard from './AffairsQuestCard';
 import { filterAffairsCatalog, loadAffairsCatalog } from './affairs-catalog';
 import './AffairsCatalog.css';
@@ -23,6 +26,7 @@ const labels = {
     Cancelled: 'Đã hủy',
     Postponed: 'Tạm hoãn',
 };
+const defaultFilters = { semester: '', status: '', search: '' };
 
 export default function AffairsCatalog({ api, sessionKey, section, adminUrl, campusCode }) {
     const navigate = useNavigate();
@@ -30,7 +34,7 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
     const requestedQuest = section === 'quests' ? params.get('quest') : null;
     const [result, setResult] = useState({ loading: true }),
         [revision, refresh] = useState(0);
-    const [filters, setFilters] = useState({ semester: '', status: '', search: '' });
+    const [filters, setFilters] = useState(defaultFilters);
     useEffect(() => {
         let active = true;
         setResult({ loading: true });
@@ -57,7 +61,8 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
     const semesters = [...new Set(rows.map((row) => row.semesterId || row.semesterCode).filter(Boolean))]
         .sort()
         .reverse();
-    const statuses = [...new Set(rows.map((row) => row.publicationStatus || row.status))];
+    const statuses = [...new Set(rows.map((row) => row.publicationStatus || row.status).filter(Boolean))];
+    const hasFilters = Boolean(filters.search || filters.semester || filters.status);
     const managementLink = (row) =>
         adminUrl && (
             <a
@@ -67,7 +72,7 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                 rel="noopener noreferrer"
                 aria-label={`Quản lý ${row.title} tại Admin`}
             >
-                Quản lý <ArrowUpRight size={15} aria-hidden="true" />
+                Quản lý ở Admin <ArrowUpRight size={15} aria-hidden="true" />
             </a>
         );
     const change = (key, value) => {
@@ -79,59 +84,39 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
             className="affairs-catalog"
             aria-label={section === 'activities' ? 'Danh sách hoạt động cấp trường' : 'Danh mục nhiệm vụ cấp trường'}
         >
-            <div className="affairs-catalog-toolbar">
-                <label>
-                    <span>Tìm kiếm</span>
-                    <span className="affairs-search-field">
-                        <Search size={17} aria-hidden="true" />
-                        <input
-                            type="search"
-                            value={filters.search}
-                            onChange={(e) => change('search', e.target.value)}
-                            placeholder={
-                                section === 'activities' ? 'Tên hoạt động hoặc mã…' : 'Tên nhiệm vụ hoặc từ khóa…'
-                            }
-                        />
-                    </span>
-                </label>
-                <label>
-                    Học kỳ
-                    <select value={filters.semester} onChange={(e) => change('semester', e.target.value)}>
-                        <option value="">Tất cả học kỳ</option>
-                        {semesters.map((id) => (
-                            <option key={id}>{id}</option>
-                        ))}
-                    </select>
-                </label>
-                <label>
-                    Trạng thái
-                    <select value={filters.status} onChange={(e) => change('status', e.target.value)}>
-                        <option value="">Tất cả trạng thái</option>
-                        {statuses.map((id) => (
-                            <option key={id} value={id}>
-                                {labels[id] || id}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <button className="v2-button" aria-label="Tải lại danh sách" onClick={() => refresh((n) => n + 1)}>
-                    <RotateCw size={16} aria-hidden="true" /> Tải lại
-                </button>
-            </div>
+            <DirectoryFilterPanel
+                active={hasFilters}
+                onReset={() => { setFilters(defaultFilters); if (requestedQuest) selectQuest(null); }}
+                search={<SearchField value={filters.search} onChange={(value) => change('search', value)}
+                    placeholder={section === 'activities' ? 'Tên hoạt động hoặc mã…' : 'Tên nhiệm vụ hoặc từ khóa…'} />}
+            >
+                <DirectoryFilterSelect label="Học kỳ" value={filters.semester}
+                    options={[["", 'Tất cả học kỳ'], ...semesters.map((id) => [id, id])]}
+                    onChange={(value) => change('semester', value)} />
+                <DirectoryFilterSelect label="Trạng thái" value={filters.status}
+                    options={[["", 'Tất cả trạng thái'], ...statuses.map((id) => [id, labels[id] || id])]}
+                    onChange={(value) => change('status', value)} />
+            </DirectoryFilterPanel>
             {result.loading ? (
                 <PageState status="loading" />
             ) : result.error ? (
                 <PageState status="error" description={result.error} onRetry={() => refresh((n) => n + 1)} />
             ) : (
                 <>
-                    <p className="affairs-catalog-count" role="status">
-                        {visible.length} / {rows.length} {section === 'activities' ? 'hoạt động' : 'nhiệm vụ'} · Bao gồm
-                        bản nháp và đã công bố
-                    </p>
+                    <div className="affairs-catalog-results">
+                        <p className="affairs-catalog-count" role="status">
+                            <strong>{hasFilters ? `${visible.length} / ${rows.length}` : visible.length}</strong>{' '}
+                            {section === 'activities' ? 'hoạt động' : 'nhiệm vụ'}
+                        </p>
+                        <button type="button" className="affairs-manage-link" aria-label="Tải lại danh sách" onClick={() => refresh((n) => n + 1)}>
+                            <RotateCw size={15} aria-hidden="true" /> Tải lại
+                        </button>
+                    </div>
                     {!visible.length ? (
                         <>
-                            <PageState status="empty" title="Chưa có dữ liệu phù hợp" description="Thử đổi học kỳ hoặc trạng thái." />
-                            {adminUrl && !rows.length && (
+                            <PageState status="empty" title={rows.length ? 'Không tìm thấy kết quả phù hợp' : 'Chưa có dữ liệu'}
+                                description={rows.length ? 'Thử đổi từ khóa hoặc xóa bộ lọc.' : undefined} />
+                            {section !== 'activities' && adminUrl && !rows.length && (
                                 <a className="v2-button" href={adminUrl} target="_blank" rel="noopener noreferrer">
                                     Quản lý ở Admin <ArrowUpRight size={15} aria-hidden="true" />
                                 </a>
@@ -151,18 +136,17 @@ export default function AffairsCatalog({ api, sessionKey, section, adminUrl, cam
                                         key={row.id}
                                         activity={{
                                             ...row,
-                                            startTime: row.startTimeUtc,
+                                            startTime: row.startTimeUtc || row.startTime,
                                             clubName: row.clubId ? row.clubName : 'Công tác sinh viên',
                                             status: row.publicationStatus === 'DRAFT' ? 'DRAFT' : row.status,
                                         }}
                                         onOpen={() => navigate(`/activities/${row.id}?from=ctsv`)}
-                                        publicationLabel={[
-                                            row.semesterId,
-                                            ['PUBLISHED', 'CLOSED'].includes(row.publicationStatus) &&
-                                                labels[row.publicationStatus],
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')}
+                                        publicationLabel={row.semesterId || row.publicationStatus ? <>
+                                            {row.semesterId && <span className="affairs-semester"><CalendarDays size={14} aria-hidden="true" /> {row.semesterId}</span>}
+                                            {['PUBLISHED', 'CLOSED'].includes(row.publicationStatus) && (
+                                                <span className="affairs-status-pill" data-state={row.publicationStatus}>{labels[row.publicationStatus]}</span>
+                                            )}
+                                        </> : undefined}
                                         secondaryAction={managementLink(row)}
                                     />
                                 ) : (

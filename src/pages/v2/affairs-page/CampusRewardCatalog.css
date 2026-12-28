@@ -1,60 +1,43 @@
 .campus-reward-catalog {
     display: grid;
-    gap: 24px;
-    min-width: 0;
-}
-.campus-reward-filters {
-    display: grid;
-    grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(140px, 1fr));
     gap: 16px;
-    padding: 20px;
-    border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    background: #fff;
-}
-.campus-reward-filters label {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #475569;
     min-width: 0;
 }
-.campus-reward-filters select,
-.campus-reward-search {
-    min-height: 44px;
-    border: 1px solid #dbe2eb;
-    border-radius: 9px;
-    background: #fff;
-    padding: 0 12px;
-    color: #0f172a;
-    font: inherit;
-    min-width: 0;
+.campus-reward-catalog .campus-reward-cards { gap: 16px; }
+.campus-reward-catalog .campus-reward-card { box-shadow: 0 2px 5px #162a4708; }
+.campus-reward-catalog .campus-reward-card:focus-within { border-color: #edbfa5; }
+.campus-reward-catalog .campus-reward-card-body { gap: 12px; padding: 16px; }
+.campus-reward-catalog .campus-reward-card-body > h2 {
+    color: var(--v2-ink, #172337);
+    font-size: 17px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
 }
-.campus-reward-search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+.campus-reward-catalog .campus-reward-art {
+    height: 132px;
+    border-radius: 12px;
+    background: #eff3f8;
 }
-.campus-reward-search input {
-    border: 0;
-    background: transparent;
-    min-width: 0;
-    width: 100%;
-    height: 42px;
-    font: inherit;
-    outline: none;
+.campus-reward-catalog .campus-reward-art > .v2-gift-cover-preview { padding: 12px; gap: 8px; }
+.campus-reward-catalog .campus-reward-art .v2-shape-stamp-preview > * { max-width: 110px; max-height: 110px; }
+.campus-reward-catalog .campus-reward-meta { align-items: center; flex-wrap: wrap; }
+.campus-reward-catalog .campus-reward-rule { background: #fff5ed; padding: 10px 12px; }
+.campus-reward-catalog .campus-reward-rule strong,
+.campus-reward-catalog .campus-reward-rule > span { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 9px; }
+.campus-reward-catalog .campus-reward-rule strong svg { flex-shrink: 0; color: #a83c12; }
+.campus-reward-catalog .campus-reward-card-footer { padding-top: 10px; }
+.campus-reward-catalog .campus-reward-card-footer button {
+    min-height: 40px;
+    padding: 6px 10px;
+    border: 1px solid #f2d8c8;
+    border-radius: 8px;
+    background: #fff7ee;
+    color: #9a3412;
 }
-.campus-reward-search:focus-within {
-    outline: 2px solid #f97316;
-    outline-offset: 2px;
-}
-.campus-reward-count {
-    font-size: 13px;
-    color: #64748b;
-    margin: 0;
-}
+.campus-reward-catalog .campus-reward-card-footer button:hover { background: #ffefdf; }
+.campus-reward-availability { display: grid; gap: 2px; }
+.campus-reward-availability strong { color: #334155; font-size: 12px; }
+.campus-reward-availability small { font-size: 11px; }
 .campus-reward-cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
@@ -118,17 +101,6 @@
 }
 .campus-reward-art:not(button) {
     cursor: default;
-}
-.campus-reward-card h2 button {
-    font: inherit;
-    font-weight: 700;
-    border: 0;
-    background: none;
-    text-align: left;
-    padding: 0;
-    color: #0f172a;
-    cursor: pointer;
-    overflow-wrap: anywhere;
 }
 .campus-reward-description {
     font-size: 14px;
@@ -231,6 +203,7 @@
     background: #f1f5f9;
     border-radius: 8px;
 }
+.campus-reward-detail-badges .affairs-status-pill { border-radius: 999px; }
 .campus-reward-detail-copy {
     min-width: 0;
     display: grid;
@@ -246,8 +219,11 @@
 .campus-reward-detail-copy dl {
     margin: 0;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #f0f4f8;
 }
 .campus-reward-detail-copy dt {
     color: #64748b;
@@ -258,6 +234,7 @@
     margin: 0;
     font-weight: 600;
     font-size: 14px;
+    overflow-wrap: anywhere;
 }
 .campus-reward-detail-copy h3 {
     margin: 0 0 10px;
@@ -286,16 +263,7 @@
     outline: 2px solid #f97316;
     outline-offset: 3px;
 }
-@media (max-width: 1000px) {
-    .campus-reward-filters {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
 @media (max-width: 640px) {
-    .campus-reward-filters {
-        grid-template-columns: 1fr;
-        padding: 16px;
-    }
     .campus-reward-detail-layout {
         grid-template-columns: 1fr;
         gap: 24px;
@@ -316,7 +284,12 @@
     flex-wrap: wrap;
     font-size: 14px;
     color: #475569;
+    padding: 8px 12px;
+    border: 1px solid #dce4ed;
+    border-radius: 12px;
+    background: #f8fafc;
 }
+.campus-reward-scope > span { display: inline-flex; align-items: center; gap: 8px; }
 .campus-reward-art > .v2-gift-cover-preview,
 .campus-reward-detail-art > .v2-gift-cover-preview {
     display: flex;
@@ -345,3 +318,4 @@
     border-radius: 50%;
     border: 1px solid #19355415;
 }
+.campus-reward-catalog .campus-reward-art .v2-gift-swatches span { width: 15px; height: 15px; }
