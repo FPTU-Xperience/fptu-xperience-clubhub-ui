@@ -1,6 +1,8 @@
 import CampusRewardCatalog from './CampusRewardCatalog';
+import { ArrowUpRight, Gift, Trophy } from 'lucide-react';
 import { Outlet, useSearchParams } from 'react-router-dom';
 import PageState from '../../../components/v2/PageState';
+import DetailTabBar from '../../../components/v2/common/DetailTabBar';
 import { getAdminSectionUrl, isAffairsViewer } from '../affairs-access';
 import { useAuth } from '../../../context/AuthContext';
 import AffairsCatalog from './AffairsCatalog';
@@ -40,15 +42,22 @@ export default function AffairsPage({ section }) {
     const [params, setParams] = useSearchParams();
     const rewards = section === 'quests' && params.get('view') === 'rewards';
     const content = sections[section];
-    const adminUrl = getAdminSectionUrl(content.adminHash, {
+    const adminUrl = getAdminSectionUrl(rewards ? '/ctsv/activities?view=rewards' : content.adminHash, {
         override: import.meta.env.VITE_ADMIN_APP_URL,
         development: import.meta.env.DEV,
     });
     return (
         <div className="v2-public-content v2-activities-page v2-affairs-page">
-            <header className="v2-page-heading">
-                <h1 className="v2-page-heading-title">{content.title}</h1>
-                {section === 'admin' && <p>{content.description}</p>}
+            <header className="v2-page-heading affairs-page-heading">
+                <div>
+                    <h1 className="v2-page-heading-title">{rewards ? 'Phần thưởng cấp trường' : content.title}</h1>
+                    {content.description && <p>{content.description}</p>}
+                </div>
+                {adminUrl && (rewards || section === 'activities') && (
+                    <a className="v2-button affairs-header-link" href={adminUrl} target="_blank" rel="noopener noreferrer">
+                        Quản lý ở Admin <ArrowUpRight size={16} aria-hidden="true" />
+                    </a>
+                )}
             </header>
             {section === 'admin' && (
                 <div className="affairs-page-actions">
@@ -62,12 +71,16 @@ export default function AffairsPage({ section }) {
                 </div>
             )}
             {section === 'quests' && (
-                <nav className="v2-tabs" aria-label="Nội dung nhiệm vụ cấp trường">
-                    <button type="button" className={!rewards ? 'active' : ''} aria-pressed={!rewards} onClick={() => setParams({})}>Nhiệm vụ</button>
-                    <button type="button" className={rewards ? 'active' : ''} aria-pressed={rewards} onClick={() => setParams({ view: 'rewards' })}>Phần thưởng</button>
-                </nav>
+                <DetailTabBar as="nav" aria-label="Nội dung cấp trường">
+                    <button type="button" aria-pressed={!rewards} onClick={() => { if (rewards) setParams({}); }}>
+                        <Trophy size={17} aria-hidden="true" /> Nhiệm vụ
+                    </button>
+                    <button type="button" aria-pressed={rewards} onClick={() => { if (!rewards) setParams({ view: 'rewards' }); }}>
+                        <Gift size={17} aria-hidden="true" /> Phần thưởng
+                    </button>
+                </DetailTabBar>
             )}
-            {rewards && <CampusRewardCatalog />}
+            {rewards && <CampusRewardCatalog adminUrl={adminUrl} />}
             {!rewards && section !== 'admin' && (
                 <AffairsCatalog
                     key={`${user?.id}:${section}`}

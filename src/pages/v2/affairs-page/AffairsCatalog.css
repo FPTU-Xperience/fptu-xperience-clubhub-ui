@@ -4,98 +4,122 @@
     gap: 12px;
     margin-bottom: 32px;
 }
-.affairs-catalog-toolbar {
-    display: grid;
-    grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(130px, 1fr)) auto;
-    align-items: end;
-    gap: 16px;
-    padding: 20px;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    background: #f8fafc;
-}
-.affairs-catalog-toolbar label {
-    display: grid;
-    min-width: 0;
-    gap: 8px;
-    color: #526179;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.5;
-}
-.affairs-catalog-toolbar input,
-.affairs-catalog-toolbar select {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    height: 44px;
-    padding: 0 12px;
-    border: 1px solid #dce4ed;
-    border-radius: 8px;
-    background: #fff;
-    color: #172033;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 400;
-}
-.affairs-search-field {
+.affairs-page-heading {
     display: flex;
+    justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    padding: 0 12px;
-    border: 1px solid #dce4ed;
-    border-radius: 8px;
-    background: #fff;
+    flex-wrap: wrap;
+    gap: 12px 20px;
 }
-.affairs-catalog-toolbar .affairs-search-field input {
-    border: 0;
-    padding: 0;
-    outline: none;
+.affairs-page-heading .affairs-header-link {
+    min-height: 40px;
+    padding-inline: 14px;
+    color: #9a3412;
+    border-color: #f1d1bd;
+    background: #fff7ee;
 }
-.affairs-search-field > svg {
-    flex-shrink: 0;
-    color: #94a3b8;
+.v2-affairs-page :is(.affairs-catalog, .campus-reward-catalog) > .v2-directory-panel { margin-bottom: 0; padding: 16px; }
+.v2-affairs-page .v2-directory-panel-heading { margin-bottom: 12px; }
+.v2-affairs-page .v2-directory-panel-search { margin-bottom: 12px; }
+.v2-affairs-page .v2-directory-panel-advanced { margin-top: 12px; padding-top: 8px; }
+@media (min-width: 1100px) {
+    .v2-affairs-page :is(.affairs-catalog, .campus-reward-catalog) > .v2-directory-panel {
+        display: grid;
+        grid-template-columns: minmax(220px, 1fr) minmax(375px, 1fr);
+        align-items: end;
+        gap: 10px 14px;
+    }
+    .v2-affairs-page .v2-directory-panel > :is(.v2-directory-panel-heading, .v2-directory-panel-advanced) {
+        grid-column: 1 / -1;
+        margin-block: 0;
+    }
+    .v2-affairs-page .v2-directory-panel-search { margin: 0; }
 }
-.affairs-search-field:focus-within {
-    outline: 2px solid #fb923c;
-    outline-offset: 2px;
+.affairs-catalog-results {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 10px 0 12px;
 }
 .v2-affairs-page .affairs-catalog-count {
-    margin: 24px 0 20px;
-    color: #64748b;
-    font-size: 12px;
-    line-height: 1.6;
+    margin: 0;
+    color: var(--v2-muted, #52647c);
+    font-size: 13px;
+    line-height: 1.5;
 }
+.affairs-catalog-count strong { color: var(--v2-ink, #172337); }
 .affairs-activities-grid {
-    gap: 24px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 16px;
 }
-.affairs-activities-grid .v2-event-card.is-completed {
-    opacity: 1;
+.affairs-activities-grid .v2-event-card.is-completed { opacity: 1; }
+.affairs-activities-grid .v2-event-card.is-unpublished { border: 1px solid #dce4ed; }
+.affairs-activities-grid .v2-event-card:hover,
+.affairs-activities-grid .v2-event-card:focus-within { transform: none; }
+.affairs-activities-grid .v2-event-art > .v2-event-status { bottom: auto; top: 12px; right: 12px; }
+.affairs-activities-grid .v2-event-status.is-draft { background: #f1f5f9; color: #425772; }
+.affairs-activities-grid .v2-event-card:not(.v2-event-card--schedule) .v2-event-body {
+    gap: 10px 12px;
+    padding: 16px;
 }
-.affairs-activities-grid .v2-event-status.is-draft {
-    background: #f1f5f9;
-    color: #526179;
-}
-.affairs-activities-grid .v2-event-actions {
+.affairs-activities-grid .v2-event-card h3 { overflow-wrap: anywhere; }
+.affairs-activities-grid .v2-event-publication {
+    align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 6px 10px;
+    padding: 0;
+    background: transparent;
 }
-.affairs-activities-grid .v2-event-open {
-    min-height: 36px;
+.affairs-activities-grid .v2-event-card:not(.v2-event-card--schedule) .v2-event-actions {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid #edf1f6;
 }
+.affairs-activities-grid .v2-event-open { min-height: 38px; }
+.affairs-activities-grid .affairs-manage-link { position: relative; z-index: 1; }
+.affairs-semester {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--v2-muted, #52647c);
+    font-size: 12px;
+}
+.affairs-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #edf2f7;
+    color: #425772;
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.5;
+}
+.affairs-status-pill[data-state='PUBLISHED'] { background: #dcf5e9; color: #146346; }
+.affairs-status-pill[data-state='CLOSED'] { background: #fff0d9; color: #805214; }
+.affairs-status-pill[data-state='RETIRED'] { background: #fdecec; color: #8f2b35; }
 .affairs-manage-link {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 36px;
-    color: #64748b;
+    min-height: 38px;
+    border: 0;
+    background: transparent;
+    color: #52647c;
+    font: inherit;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
     text-decoration: none;
+    cursor: pointer;
 }
-.affairs-manage-link:hover {
-    color: #c2410c;
-}
+.affairs-manage-link:hover { color: #a93810; }
 .affairs-quests-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -335,19 +359,7 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
-@media (max-width: 900px) {
-    .affairs-catalog-toolbar {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .affairs-catalog-toolbar > label:first-child {
-        grid-column: 1 / -1;
-    }
-}
 @media (max-width: 600px) {
-    .affairs-catalog-toolbar {
-        grid-template-columns: minmax(0, 1fr);
-        padding: 16px;
-    }
     .affairs-quests-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: 20px;
