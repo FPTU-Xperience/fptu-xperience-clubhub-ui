@@ -64,7 +64,7 @@ function DeclarationDetail({ api, clubId, item, permissions, onClose, onChanged 
                     <dl>
                         <div>
                             <dt>Sinh viên</dt>
-                            <dd><PersonProfileLink userId={record.userId ?? item.userId ?? record.studentId ?? item.studentId} newTab>
+                            <dd><PersonProfileLink userId={record.userId ?? item.userId ?? record.studentId ?? item.studentId} preview>
                                 {student({ ...item, ...record })}
                             </PersonProfileLink></dd>
                         </div>

@@ -181,12 +181,17 @@
     }
 }
 .v2-app .v2-person-profile-link {
+    padding: 0;
+    border: 0;
+    background: none;
     color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 0.18em;
+    font: inherit;
+    text-align: inherit;
+    text-decoration: none;
+    cursor: pointer;
 
     &:hover {
-        text-decoration-thickness: 2px;
+        color: var(--theme-accent, #c2410c);
     }
 
     &:focus-visible {
