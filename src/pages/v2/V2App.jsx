@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { GraduationCap, Users } from 'lucide-react';
 import { AuthProvider, useAuth } from '../../context/AuthContext';
 import { ThemeProvider } from '../../context/ThemeContext';
 import Footer from '../../components/v2/common/footer/Footer';
@@ -18,6 +19,8 @@ import { EntityMediaProvider } from '../../components/media/EntityMediaContext';
 import V2Access from './V2Access';
 import AffairsPage, { AffairsAccess } from './affairs-page/AffairsPage';
 import StudentQuests from './affairs-page/StudentQuests';
+import AchievementMissions from '../../components/v2/common/AchievementMissions';
+import DetailTabBar from '../../components/v2/common/DetailTabBar';
 import AffairsClubWorkspace from './affairs-page/AffairsClubWorkspace';
 import ReportDetailPage from './report-detail-page/ReportDetailPage';
 import ReportEditorPage from './report-detail-page/ReportEditorPage';
@@ -43,10 +46,25 @@ function LegacyRewardsRoute() {
 }
 
 function StudentQuestsPage({ api, sessionKey }) {
-    const [params] = useSearchParams();
+    const [params, setParams] = useSearchParams();
+    const questId = params.get('quest');
+    const tabs = {
+        school: { label: 'Cấp trường', icon: GraduationCap },
+        club: { label: 'CLB của tôi', icon: Users },
+    };
+    const active = !questId && params.get('view') === 'club' ? 'club' : 'school';
     return <div className="v2-public-content">
-        <header className="v2-page-heading"><h1 className="v2-page-heading-title">Nhiệm vụ cấp trường</h1></header>
-        <StudentQuests key={sessionKey} api={api} sessionKey={sessionKey} questId={params.get('quest')} />
+        <header className="v2-page-heading"><h1 className="v2-page-heading-title">Nhiệm vụ</h1></header>
+        <DetailTabBar as="nav" aria-label="Phạm vi nhiệm vụ">
+            {Object.entries(tabs).map(([id, { label, icon: Icon }]) => (
+                <button type="button" key={id} aria-pressed={active === id}
+                    onClick={() => setParams(id === 'school' ? {} : { view: id })}>
+                    <Icon size={17} aria-hidden="true" /> {label}
+                </button>
+            ))}
+        </DetailTabBar>
+        {active === 'school' ? <StudentQuests key={sessionKey + ':' + (questId || 'all')} api={api} sessionKey={sessionKey} questId={questId} /> :
+            <AchievementMissions key={sessionKey} api={api} />}
     </div>;
 }
 

@@ -13,6 +13,7 @@ function rankText(from, to) {
 function conditionLabel(reward) {
     if (reward.condition === 'CONTEST_RANK') return rankText(reward.fromRank, reward.toRank);
     if (reward.condition === 'QUEST_COMPLETED') return `Hoàn thành nhiệm vụ ${reward.questTitle}`;
+    if (reward.condition === 'TAGGED_ATTENDANCE') return `Điểm danh đã xác minh · #${reward.activityTag}`;
     return 'Điểm danh tại hoạt động đã được xác minh';
 }
 
@@ -20,16 +21,16 @@ export default function ActivityRewards({ api, activity, contest, clubCode }) {
     const [result, setResult] = useState(null);
     const [revision, setRevision] = useState(0);
     const retry = () => setRevision((value) => value + 1);
-    const { id, semesterId, clubId } = activity;
+    const { id, semesterId, clubId, discoveryTags, organizerCampusCode, publicationStatus, status } = activity;
     useEffect(() => {
         let active = true;
         setResult(null);
-        loadActivityCampusRewards(api, id, semesterId).then(
+        loadActivityCampusRewards(api, id, semesterId, { clubId, discoveryTags, organizerCampusCode, publicationStatus, status }).then(
             (value) => { if (active) setResult(value); },
             (error) => { if (active) setResult({ error: error.message }); },
         );
         return () => { active = false; };
-    }, [api, id, semesterId, revision]);
+    }, [api, id, semesterId, clubId, discoveryTags, organizerCampusCode, publicationStatus, status, revision]);
     const rewards = (result?.rewards || []).filter((reward) => reward.condition !== 'CONTEST_RANK' || contest.data?.enabled !== false);
     const clubPrizes = clubId && contest.data?.enabled ? contest.data.prizes : [];
     return (
@@ -40,8 +41,9 @@ export default function ActivityRewards({ api, activity, contest, clubCode }) {
             {!result && <p role="status">Đang tải phần thưởng…</p>}
             {result?.error && <PageState status="error" title="Chưa tải được phần thưởng" description={result.error} onRetry={retry} />}
             {result?.questUnavailable && <p role="status">Chưa tải được phần thưởng nhiệm vụ. <button className="v2-button" type="button" onClick={retry}>Thử lại</button></p>}
+            {result?.tagUnavailable && <p role="status">Chưa tải được quà theo tag. <button className="v2-button" type="button" onClick={retry}>Thử lại</button></p>}
             {contest.error && <p role="status">Chưa tải được cấu hình thứ hạng. <button className="v2-button" type="button" onClick={contest.retry}>Thử lại</button></p>}
-            {result && !result.error && !result.questUnavailable && contest.data && !rewards.length && !clubPrizes.length &&
+            {result && !result.error && !result.questUnavailable && !result.tagUnavailable && contest.data && !rewards.length && !clubPrizes.length &&
                 <p>Chưa có phần thưởng từ trường hoặc giải thưởng cuộc thi.</p>}
             <div className="campus-reward-cards">
                 {rewards.map((reward) => (

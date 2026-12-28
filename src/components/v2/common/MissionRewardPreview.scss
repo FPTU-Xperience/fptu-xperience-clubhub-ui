@@ -1,0 +1,46 @@
+.mission-reward-preview {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+    border-radius: 9px;
+    background: var(--theme-surface-soft, #f1f5f9);
+    overflow: hidden;
+
+    > .v2-gift-cover-preview {
+        display: grid;
+        gap: 8px;
+        padding: 10px;
+    }
+
+    .v2-profile-cover-canvas {
+        border-radius: 7px;
+        box-shadow: 0 3px 9px #19355415;
+    }
+
+    .v2-gift-swatches {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .v2-gift-swatches > span {
+        width: 16px;
+        height: 16px;
+        border: 1px solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px #19355426;
+    }
+
+    > :is(.v2-gift-frame-preview, .v2-shape-stamp-preview) {
+        display: grid;
+        min-height: 94px;
+        place-items: center;
+        padding: 10px;
+    }
+
+    .v2-shape-stamp-preview > svg {
+        width: min(100%, 96px);
+        height: auto;
+    }
+}
