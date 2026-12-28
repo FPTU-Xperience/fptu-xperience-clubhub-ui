@@ -139,5 +139,15 @@
         .v2-club-points-note {
             gap: 12px;
         }
+        .v2-club-points-ledger {
+            th,
+            td {
+                padding-inline: 4px;
+            }
+            td:nth-child(2),
+            td:last-child {
+                white-space: nowrap;
+            }
+        }
     }
 }

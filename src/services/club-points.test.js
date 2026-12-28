@@ -33,6 +33,46 @@ test('personal points finish pagination, isolate clubs and exclude revoked and l
     assert.equal(result.approvedCount, 1);
     assert.equal(result.rows.length, 2);
 });
+test('two approved actions from one closing report count once each for the member and club', async () => {
+    const action = {
+        activityId: 2526,
+        semesterId: 'FALL2026',
+        sourceType: 'CLOSING_ACTION',
+    };
+    const items = [
+        row(1, { ...action, title: 'Chủ trì hoạt động', rawPoints: 10 }),
+        row(2, { ...action, title: 'Điểm danh QR', rawPoints: 5 }),
+        row(3, { ...action, clubId: 2 }),
+        row(4, { ...action, sourceType: 'EXTERNAL' }),
+        row(5, { ...action, sourceType: 'REAL_WORLD' }),
+        row(6, { ...action, isAuthoritative: false }),
+    ];
+    const api = { request: async () => ({ items, page: 1, total: items.length, totalPages: 1 }) };
+    const rows = await personalClubPoints(api, 20, '1');
+    assert.deepEqual(clubPointSummary(rows, 'FALL2026'), {
+        rows: items.slice(0, 2),
+        periodXp: 15,
+        lifetimeXp: 15,
+        approvedCount: 2,
+    });
+});
+test('closing duties respect semester and retain unawarded history without increasing XP', async () => {
+    const duty = { activityId: 42, sourceType: 'CLOSING_DUTY', sourceId: 'HOST' };
+    const items = [
+        row(1, duty),
+        row(2, { ...duty, semesterId: 'SU2026', rawPoints: 10 }),
+        row(3, { ...duty, status: 'REVOKED', recognitionStatus: 'REVOKED' }),
+        row(4, { ...duty, status: 'SUBMITTED', recognitionStatus: 'NOT_REQUESTED' }),
+        row(5, { ...duty, status: 'INVALIDATED', recognitionStatus: 'NOT_REQUESTED' }),
+        row(6, { ...duty, status: 'REJECTED', recognitionStatus: 'NOT_REQUESTED' }),
+    ];
+    const api = { request: async () => ({ items, page: 1, total: items.length, totalPages: 1 }) };
+    const result = clubPointSummary(await personalClubPoints(api, 20, 1), 'FA2026');
+    assert.equal(result.rows.length, 5);
+    assert.equal(result.approvedCount, 1);
+    assert.equal(result.periodXp, 30);
+    assert.equal(result.lifetimeXp, 40);
+});
 test('personal points reject another actor, duplicate or partial pagination and unrecognized approvals', async () => {
     for (const items of [[row(1, { userId: 99 })], [row(1), row(1)], [row(1, { recognitionStatus: 'NOT_REQUESTED' })]])
         await assert.rejects(

@@ -1,4 +1,10 @@
 import { creditGuid } from './club-credit.js';
+// Match StudentContributionReadService.ActivitySources. A declaration can also refer to a club.
+export const clubPointSources = {
+    CLUB: 'Đóng góp CLB',
+    CLOSING_ACTION: 'Báo cáo kết thúc',
+    CLOSING_DUTY: 'Vai trò trong báo cáo kết thúc',
+};
 export const clubPointPillars = [
     ['Academic', 'Học thuật'],
     ['Research', 'Nghiên cứu'],
@@ -31,14 +37,18 @@ export async function personalClubPoints(api, userId, clubId) {
                 throw new Error('Danh sách đóng góp chưa đầy đủ. Tải lại để đối chiếu.');
             const scoped = rows.filter(
                 (row) =>
-                    row.sourceType === 'CLUB' && String(row.clubId) === String(clubId) && row.isAuthoritative !== false,
+                    Object.hasOwn(clubPointSources, row.sourceType) &&
+                    String(row.clubId) === String(clubId) &&
+                    row.isAuthoritative !== false,
             );
             if (
                 scoped.some(
                     (row) =>
                         !row.title ||
                         !row.semesterId ||
-                        !['SUBMITTED', 'APPROVED', 'REJECTED', 'REVISION_REQUESTED', 'REVOKED'].includes(row.status) ||
+                        !['SUBMITTED', 'APPROVED', 'REJECTED', 'REVISION_REQUESTED', 'REVOKED', 'INVALIDATED'].includes(
+                            row.status,
+                        ) ||
                         (row.status === 'APPROVED' &&
                             (!Number.isFinite(row.rawPoints) ||
                                 row.rawPoints < 0 ||
