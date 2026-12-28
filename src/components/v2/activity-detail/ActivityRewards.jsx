@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { loadActivityCampusRewards } from '../../../services/campus-rewards.js';
 import { ServerGiftPreview } from '../../../pages/v2/club-workspace-page/tabs/GiftCatalogView';
 import PageState from '../PageState';
+import ClubRewardPlacements from '../common/ClubRewardPlacements';
 import '../../../pages/v2/affairs-page/CampusRewardCatalog.css';
 
 function rankText(from, to) {
@@ -15,7 +16,7 @@ function conditionLabel(reward) {
     return 'Điểm danh tại hoạt động đã được xác minh';
 }
 
-export default function ActivityRewards({ api, activity, contest }) {
+export default function ActivityRewards({ api, activity, contest, clubCode }) {
     const [result, setResult] = useState(null);
     const [revision, setRevision] = useState(0);
     const retry = () => setRevision((value) => value + 1);
@@ -32,6 +33,7 @@ export default function ActivityRewards({ api, activity, contest }) {
     const rewards = (result?.rewards || []).filter((reward) => reward.condition !== 'CONTEST_RANK' || contest.data?.enabled !== false);
     const clubPrizes = clubId && contest.data?.enabled ? contest.data.prizes : [];
     return (
+        <div className="club-reward-activity-stack">
         <section className="v2-activity-profile-panel campus-reward-catalog" aria-label="Phần thưởng của hoạt động">
             <h2>Phần thưởng của hoạt động</h2>
             {(rewards.length > 0 || clubPrizes.length > 0) && <p>Hệ thống tự trao quà khi điều kiện được xác minh và còn suất.</p>}
@@ -40,7 +42,7 @@ export default function ActivityRewards({ api, activity, contest }) {
             {result?.questUnavailable && <p role="status">Chưa tải được phần thưởng nhiệm vụ. <button className="v2-button" type="button" onClick={retry}>Thử lại</button></p>}
             {contest.error && <p role="status">Chưa tải được cấu hình thứ hạng. <button className="v2-button" type="button" onClick={contest.retry}>Thử lại</button></p>}
             {result && !result.error && !result.questUnavailable && contest.data && !rewards.length && !clubPrizes.length &&
-                <p>Hoạt động này chưa công bố phần thưởng.</p>}
+                <p>Chưa có phần thưởng từ trường hoặc giải thưởng cuộc thi.</p>}
             <div className="campus-reward-cards">
                 {rewards.map((reward) => (
                     <article key={reward.id} className="campus-reward-card">
@@ -66,5 +68,9 @@ export default function ActivityRewards({ api, activity, contest }) {
                 ))}
             </div>
         </section>
+        {Number(clubId) > 0 && <div className="v2-activity-profile-panel">
+            <ClubRewardPlacements api={api} clubId={clubId} clubCode={clubCode} activityId={id} />
+        </div>}
+        </div>
     );
 }

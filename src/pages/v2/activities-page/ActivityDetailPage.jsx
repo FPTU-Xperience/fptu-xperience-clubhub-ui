@@ -160,7 +160,7 @@ export function PublicActivityProfile({
             ) : (
                 <>
                     {currentTab === 'overview' && <ActivityOverview activity={activity} clubLink={clubLink} editorial={editorial} />}
-                    {tab === 'rewards' && <ActivityRewards key={`${sessionKey}:${activity.id}`} api={api} activity={activity} contest={contest} />}
+                    {tab === 'rewards' && <ActivityRewards key={`${sessionKey}:${activity.id}`} api={api} activity={activity} contest={contest} clubCode={clubCode} />}
                     {showContest && (
                         <div ref={contestSection} id="activity-contest">
                             <ActivityContest

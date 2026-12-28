@@ -22,6 +22,7 @@ import ActivityRecap from '../../../../../components/v2/activity-detail/Activity
 import ActivityClosingReport from '../../../../../components/v2/activity-detail/ActivityClosingReport';
 import ActivityFinalRoles from '../../../../../components/v2/activity-detail/ActivityFinalRoles';
 import CertificateDefinitions from '../../../../../components/v2/activity-detail/CertificateDefinitions';
+import ClubRewardPlacements from '../../../../../components/v2/common/ClubRewardPlacements';
 import CampusActivityOperations from '../../../../../components/v2/activity-detail/CampusActivityOperations';
 import ActivityStaffingPanel from '../../../../../components/v2/activity-detail/ActivityStaffingPanel';
 import useActivityStaffing from '../../../../../components/v2/activity-detail/useActivityStaffing';
@@ -440,7 +441,15 @@ export default function ActivityManagementPage({ api, sessionKey, activityId, wo
                             onEdit={editorial.data?.canEdit ? () => setEditingContent(true) : undefined} />}
                         {tab === 'contest' && <ActivityContest key={activity.id} api={api} activityId={activity.id}
                             clubId={activity.clubId} contest={contest} settings={canContent} />}
-                        {tab === 'rewards' && manager && <CertificateDefinitions key={activity.id} api={api} activityId={activity.id} />}
+                        {tab === 'rewards' && manager && (
+                            <div className="club-reward-activity-stack">
+                                {Number(activity.clubId) > 0 && <div className="v2-activity-profile-panel">
+                                    <ClubRewardPlacements key={`${sessionKey}:${activity.id}`} api={api} clubId={activity.clubId}
+                                        clubCode={workspace.clubCode} activityId={activity.id} allowManage />
+                                </div>}
+                                <CertificateDefinitions key={activity.id} api={api} activityId={activity.id} />
+                            </div>
+                        )}
                         {tab === 'recap' && (
                             <>
                                 <ActivityRecap key={activity.id} api={api} activityId={activity.id} />

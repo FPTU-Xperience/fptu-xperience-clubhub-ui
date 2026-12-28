@@ -49,6 +49,7 @@ function ClubDetailContent({ club, api, sessionKey, affairs, exposureRef, member
             editorialState={editorial}
             exposureRef={exposureRef}
             selectedTab={location.hash.replace(/^#club-/, '')}
+            featuredGift={new URLSearchParams(location.search).get('gift')}
             onTabChange={(tab) => navigate(
                 { pathname: location.pathname, search: location.search, hash: tab === 'overview' ? '' : `#club-${tab}` },
                 { preventScrollReset: true, state: location.state },
