@@ -192,9 +192,9 @@ try {
     const scoringOptions = (label) => evaluate(
         `Array.from([...document.querySelectorAll('main label')].find(e=>e.querySelector('span')?.textContent===${JSON.stringify(label)}).querySelector('select').options, option=>[option.value, option.textContent.trim()])`,
     );
-    assert.deepEqual(await scoringOptions('Mức công sức đề xuất'), [
-        ['T1', 'T1 · 10 điểm nền'], ['T2', 'T2 · 25 điểm nền'], ['T3', 'T3 · 60 điểm nền'],
-        ['T4', 'T4 · 150 điểm nền'], ['T5', 'T5 · 400 điểm nền'],
+    assert.deepEqual(await scoringOptions('Mức đóng góp đề xuất'), [
+        ['T1', 'Tối đa 2 giờ · 10 điểm nền'], ['T2', 'Khoảng nửa ngày · 25 điểm nền'], ['T3', '8–30 giờ · 60 điểm nền'],
+        ['T4', '30–100 giờ · 150 điểm nền'], ['T5', 'Dự án cả học kỳ · 400 điểm nền'],
     ]);
     assert.deepEqual(await scoringOptions('Vai trò của bạn'), [
         ['Participant', 'Người tham gia · ×1,0'], ['Contributor', 'Người đóng góp · ×1,6'],
@@ -208,7 +208,7 @@ try {
         ['None', 'Hoàn thành / tham gia · +0%'], ['Finalist', 'Vào vòng chung kết · +30%'],
         ['Prize', 'Đạt giải · +60%'], ['RealWorldOutput', 'Có sản phẩm / kết quả thực tế · +100%'],
     ]);
-    await fill('Mức công sức đề xuất', 'T3');
+    await fill('Mức đóng góp đề xuất', 'T3');
     await fill('Vai trò của bạn', 'Contributor');
     await fill('Quy mô', 'Campus');
     await fill('Kết quả', 'RealWorldOutput');

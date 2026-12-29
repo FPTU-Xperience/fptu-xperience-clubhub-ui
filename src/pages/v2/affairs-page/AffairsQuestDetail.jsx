@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowUpRight, CalendarDays, CheckCircle2, Gift, Layers3, Target, Users } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, CheckCircle2, Gift, Target, Users } from 'lucide-react';
+import MissionActivities, { MissionActivityRow } from '../../../components/v2/common/MissionActivities';
+import useMissionAvailability from '../../../components/v2/common/useMissionAvailability';
 import V2Modal from '../../../components/v2/common/modal/V2Modal';
-import { loadAffairsCatalog } from './affairs-catalog';
+import { linkedMissionActivities } from '../../../services/mission-availability';
 import './AffairsQuestDetail.css';
 
 const statuses = { draft: 'Bản nháp', published: 'Đã công bố', paused: 'Tạm dừng', completed: 'Đã hoàn tất' };
@@ -29,35 +30,41 @@ const date = (value) =>
               timeZone: 'Asia/Ho_Chi_Minh',
           })
         : 'Không giới hạn';
+const eligibleActivityIds = (row) => row.criteria?.eligibleActivityIds ?? row.eligibleActivityIds ?? [];
 
 export default function AffairsQuestDetail({ quest, api, adminUrl, onClose }) {
-    const [state, setState] = useState({ loading: true, row: quest, activities: [] });
+    const [state, setState] = useState({ loading: true, row: quest });
     const [revision, retry] = useState(0);
     useEffect(() => {
-        let active = true;
+        const controller = new AbortController();
+        const { signal } = controller;
         setState((current) => ({ ...current, loading: true, error: '' }));
-        api.request(`/api/v1/quests/${encodeURIComponent(quest.id)}`)
-            .then((row) => {
-                if (String(row?.id) !== String(quest.id)) throw new Error('Máy chủ trả về nhiệm vụ không khớp.');
-                if (active) setState((current) => ({ ...current, row, loading: false }));
-            })
-            .catch((error) => {
-                if (active) setState((current) => ({ ...current, loading: false, error: error.message }));
-            });
-        loadAffairsCatalog(api, 'activities', quest.campusCode)
-            .then((activities) => {
-                if (active) setState((current) => ({ ...current, activities }));
-            })
-            .catch(() => {
-                /* IDs remain usable when optional activity names are unavailable. */
-            });
-        return () => {
-            active = false;
-        };
-    }, [api, quest.id, quest.campusCode, revision]);
+
+        async function load() {
+            let row = quest;
+            let error = '';
+            try {
+                const detail = await api.request(`/api/v1/quests/${encodeURIComponent(quest.id)}`, { signal });
+                if (String(detail?.id) !== String(quest.id)) throw new Error('Máy chủ trả về nhiệm vụ không khớp.');
+                row = detail;
+            } catch (issue) {
+                error = issue.message;
+            }
+            if (!signal.aborted) setState({ row, error, loading: false });
+        }
+
+        load();
+        return () => controller.abort();
+    }, [api, quest, revision]);
     const row = state.row,
         criteria = row.criteria;
-    const activityIds = criteria?.eligibleActivityIds || row.eligibleActivityIds || [];
+    const activityIds = eligibleActivityIds(row);
+    const { availability, loading: checkingActivities, error: activityError } = useMissionAvailability(api, {
+        enabled: activityIds.length > 0,
+        revision,
+    });
+    const activities = linkedMissionActivities(activityIds, availability);
+    const loadingActivities = state.loading || checkingActivities;
     return (
         <V2Modal
             wide
@@ -185,29 +192,30 @@ export default function AffairsQuestDetail({ quest, api, adminUrl, onClose }) {
                         </p>
                     )}
                 </section>
-                <section className="affairs-detail-section">
-                    <h4>
-                        <Layers3 size={18} aria-hidden="true" /> Hoạt động đủ điều kiện{' '}
-                        <span className="affairs-detail-count">{activityIds.length}</span>
-                    </h4>
-                    {activityIds.length ? (
-                        <ul className="affairs-detail-activities">
-                            {activityIds.map((id) => (
-                                <li key={id}>
-                                    <Link to={`/activities/${id}?from=ctsv`} onClick={onClose}>
-                                        <span>
-                                            {state.activities.find((activity) => Number(activity.id) === Number(id))
-                                                ?.title || `Hoạt động #${id}`}
-                                        </span>
-                                        <ArrowUpRight size={17} aria-hidden="true" />
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p>Chưa có hoạt động được liên kết.</p>
-                    )}
-                </section>
+                {loadingActivities || activities.length > 0 ? (
+                    <MissionActivities count={activities.length} label="Hoạt động đủ điều kiện" loading={loadingActivities}>
+                        {activities.map(({ id, title }) => (
+                            <MissionActivityRow
+                                key={id}
+                                to={`/activities/${encodeURIComponent(id)}?from=ctsv`}
+                                title={title}
+                                onClick={onClose}
+                            />
+                        ))}
+                    </MissionActivities>
+                ) : (
+                    <section className="affairs-detail-section">
+                        <h4>Hoạt động đủ điều kiện</h4>
+                        {activityError ? (
+                            <p role="alert">
+                                Chưa kiểm tra được hoạt động còn mở đăng ký.{' '}
+                                <button type="button" onClick={() => retry((n) => n + 1)}>Thử lại</button>
+                            </p>
+                        ) : (
+                            <p>{activityIds.length ? 'Hiện không có hoạt động còn mở đăng ký.' : 'Chưa có hoạt động được liên kết.'}</p>
+                        )}
+                    </section>
+                )}
                 <aside className="affairs-detail-recognition">
                     <Gift size={22} aria-hidden="true" />
                     <div>

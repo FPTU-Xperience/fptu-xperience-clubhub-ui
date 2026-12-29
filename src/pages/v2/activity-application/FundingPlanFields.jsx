@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import '../../../components/v2/activity-detail/RawFunding.scss';
-import { EFFORT_TIERS, formatXp } from './activity-application-data';
+import { effortTierOptions } from '../../../services/experience-tiers';
+import { formatXp } from './activity-application-data';
 
 const pillars = [['Academic', 'Học tập'], ['Research', 'Nghiên cứu'], ['Global', 'Quốc tế'], ['CultureSports', 'Thể thao & văn hóa'], ['Community', 'Cộng đồng'], ['Entrepreneurship', 'Khởi nghiệp']];
 
@@ -40,8 +41,7 @@ export default function FundingPlanFields({ api, draft, change, setDraft, estima
     }, [api, draft.clubId, draft.period, draft.fundingEnabled, retry]);
     if (!draft.fundingEnabled) return <p>Bạn đang tạo hoạt động không xin cấp điểm. Hãy điền kế hoạch và phân công nhân sự trước khi gửi CTSV.</p>;
     const selectedPolicy = state.data?.items.find(item => item.policyVersion === draft.policyVersion);
-    const tierOptions = EFFORT_TIERS.map(([id, description, base]) =>
-        <option key={id} value={id}>{id} · {description} · {base} điểm nền</option>);
+    const tierOptions = effortTierOptions.map(([id, label]) => <option key={id} value={id}>{label}</option>);
     return <fieldset className="v2-raw-funding-fields">
         <legend>Điểm trải nghiệm</legend>
         <p>CTSV giữ điểm từ quỹ chung của cơ sở khi duyệt kế hoạch. Điểm được ghi nhận sau khi CTSV duyệt tổng kết và kết quả đóng góp.</p>
@@ -54,8 +54,8 @@ export default function FundingPlanFields({ api, draft, change, setDraft, estima
             <option value="">Chọn chính sách</option>{state.data?.items.map(x => <option key={x.policyVersion} value={x.policyVersion}>Phê duyệt {new Date(x.approvedAt).toLocaleString('vi-VN')}</option>)}
             {draft.policyVersion && state.data && !selectedPolicy && <option value={draft.policyVersion}>Phiên bản đã lưu</option>}
         </select></label>}
-        <label>Mức công sức <select name="fundingTier" value={draft.fundingAttributes?.tier ?? ''} onChange={e => change('fundingAttributes', { ...draft.fundingAttributes, tier: e.target.value })}>
-            <option value="">Chọn mức công sức</option>{tierOptions}
+        <label>Mức đóng góp <select name="fundingTier" value={draft.fundingAttributes?.tier ?? ''} onChange={e => change('fundingAttributes', { ...draft.fundingAttributes, tier: e.target.value })}>
+            <option value="">Chọn mức đóng góp</option>{tierOptions}
         </select></label>
         {draft.automaticFunding ? <p>Trụ cột XP: <strong>{pillars.find(([key]) => key === draft.activityType)?.[1] ?? 'Chọn ở bước thông tin'}</strong> (theo loại hoạt động).</p> :
         <label>Trụ cột chính <select name="fundingPillar" value={draft.fundingAttributes?.pillarWeights?.[0]?.pillar ?? ''} onChange={e => change('fundingAttributes', { ...draft.fundingAttributes, pillarWeights: e.target.value ? [{ pillar: e.target.value, weight: 1 }] : [] })}>

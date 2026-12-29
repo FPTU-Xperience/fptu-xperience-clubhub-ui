@@ -1,3 +1,5 @@
+import { effortTierOptions } from '../../../services/experience-tiers.js';
+
 export const EXPERIENCE_CATEGORIES = [
     ['Academic', 'Học thuật'],
     ['Research', 'Nghiên cứu'],
@@ -16,13 +18,7 @@ export const EXPERIENCE_STATES = {
 };
 // Reference labels mirror the CTSV declaration review and ExperienceScoringCalculator.
 // Only the option codes are sent to the server; CTSV determines the awarded points.
-export const EXPERIENCE_TIERS = [
-    ['T1', 'T1 · 10 điểm nền'],
-    ['T2', 'T2 · 25 điểm nền'],
-    ['T3', 'T3 · 60 điểm nền'],
-    ['T4', 'T4 · 150 điểm nền'],
-    ['T5', 'T5 · 400 điểm nền'],
-];
+export const EXPERIENCE_TIERS = effortTierOptions;
 export const EXPERIENCE_ROLES = [
     ['Participant', 'Người tham gia · ×1,0'],
     ['Contributor', 'Người đóng góp · ×1,6'],

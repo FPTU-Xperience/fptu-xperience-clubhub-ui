@@ -1,5 +1,6 @@
 import { clubCapability } from '../../../services/club-capabilities.js';
 import { ACTIVITY_TYPES, tagDraft, tagSelectionPayload } from '../../../services/discovery-tags.js';
+import { EFFORT_TIERS } from '../../../services/experience-tiers.js';
 export const ACTION_ROLES = [
     ['Participant', 'Người tham gia', 1],
     ['Contributor', 'Người đóng góp', 1.6],
@@ -13,14 +14,6 @@ export const ACTIVITY_SCALES = [
     ['FptEducation', 'FPT Education', 1.6],
     ['National', 'Toàn quốc', 2.2],
     ['International', 'Quốc tế', 3],
-];
-// Appendix A2 / FPTU Xperience proposal, page 3.
-export const EFFORT_TIERS = [
-    ['T1', 'Tối đa 2 giờ', 10],
-    ['T2', 'Nửa ngày', 25],
-    ['T3', '8–30 giờ', 60],
-    ['T4', '30–100 giờ', 150],
-    ['T5', 'Dự án cả kỳ', 400],
 ];
 export const formatXp = (value) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 }).format(value);
 export const activityTimeUtc = (value) => new Date(`${value}:00+07:00`).toISOString();
@@ -417,13 +410,13 @@ export function applicationValidationIssue(draft, throughStage = 3, now = Date.n
     }
     if (!draft.fixedActionXp && draft.fundingEnabled && throughStage >= 1) {
         if (draft.automaticFunding && !EFFORT_TIERS.some(([tier]) => tier === draft.fundingAttributes?.tier))
-            return { stage: 1, field: 'fundingTier', message: 'Chọn mức công sức phù hợp với hoạt động.' };
+            return { stage: 1, field: 'fundingTier', message: 'Chọn mức đóng góp phù hợp với hoạt động.' };
         const budget = Number(draft.rawBudget);
         if (!Number.isFinite(budget) || budget <= 0 || budget > 1_000_000_000 || Math.abs(budget * 10000 - Math.round(budget * 10000)) > 0.00001)
             return { stage: 1, field: 'rawBudget', message: 'Nhập dự toán điểm lớn hơn 0 và có tối đa 4 chữ số sau dấu thập phân.' };
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draft.policyVersion ?? ''))
             return { stage: 1, field: 'policyVersion', message: 'Chọn chính sách học kỳ đã được phê duyệt.' };
-        if (!['T1', 'T2', 'T3', 'T4', 'T5'].includes(draft.fundingAttributes?.tier) || !draft.fundingAttributes?.pillarWeights?.length)
+        if (!EFFORT_TIERS.some(([tier]) => tier === draft.fundingAttributes?.tier) || !draft.fundingAttributes?.pillarWeights?.length)
             return { stage: 1, field: 'fundingTier', message: 'Chọn mức đóng góp và trụ cột để tính dự toán điểm.' };
     }
     for (let stage = 1; stage <= Math.min(throughStage, 2); stage++) {

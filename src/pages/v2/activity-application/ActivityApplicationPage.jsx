@@ -6,6 +6,7 @@ import { clearEditorialDraft, writeEditorialDraft } from '../../../components/v2
 import RichDescriptionField from '../../../components/v2/common/RichDescriptionField';
 import { DiscoveryTagDraftSection } from '../../../components/v2/DiscoveryTagFields';
 import { ACTIVITY_TYPES, tagDraft } from '../../../services/discovery-tags';
+import { EFFORT_TIERS } from '../../../services/experience-tiers';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, DoorOpen, MapPin, Plus, RefreshCw, Save, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
@@ -188,6 +189,8 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
         ? workspaceSemesterForPeriod(semesterCatalog.semesters, receipt.period) : semester;
     const semesterBlocked = semesterCatalog && !isActivityApplicationSemester(applicationSemester);
     const total = applicationEstimate(draft);
+    const effortLabel = EFFORT_TIERS.find(([id]) => id === draft.fundingAttributes?.tier)?.[1];
+    const requestedFunding = [`${formatXp(draft.rawBudget)} điểm thô`, effortLabel].filter(Boolean).join(' · ');
     const submitted = receipt?.status === 'SUBMITTED';
     const decided = receipt?.status === 'APPROVED' || receipt?.status === 'REJECTED';
     const viewDetails = submitted || decided;
@@ -1053,7 +1056,7 @@ export default function ActivityApplicationPage({ api, workspace, base, semester
                                 {draft.isContest && <div><dt>Hình thức cuộc thi</dt><dd>{onlineContest ? 'Nộp bài trực tuyến' : 'Yêu cầu điểm danh'}</dd></div>}
                                 <div>
                                     <dt>Quỹ điểm đề xuất</dt>
-                                    <dd>{draft.withoutXp ? 'Không chấm XP' : draft.fixedActionXp ? formatXp(total.rawXp) + ' XP dự kiến' : draft.fundingEnabled ? `${formatXp(draft.rawBudget)} điểm thô · ${draft.fundingAttributes?.tier}` : 'Không đề xuất quỹ điểm'}</dd>
+                                    <dd>{draft.withoutXp ? 'Không chấm XP' : draft.fixedActionXp ? formatXp(total.rawXp) + ' XP dự kiến' : draft.fundingEnabled ? requestedFunding : 'Không đề xuất quỹ điểm'}</dd>
                                 </div>
                                 <div>
                                     <dt>{!onlineContest && draft.venueIds?.length ? 'Phòng đề xuất' : 'Địa điểm'}</dt>
