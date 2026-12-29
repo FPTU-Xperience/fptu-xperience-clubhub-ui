@@ -25,6 +25,13 @@
 .campus-reward-catalog .campus-reward-rule strong,
 .campus-reward-catalog .campus-reward-rule > span { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 9px; }
 .campus-reward-catalog .campus-reward-rule strong svg { flex-shrink: 0; color: #a83c12; }
+.campus-reward-rule .campus-reward-quest-link {
+    color: #9a3412;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+}
 .campus-reward-catalog .campus-reward-card-footer { padding-top: 10px; }
 .campus-reward-catalog .campus-reward-card-footer button {
     min-height: 40px;

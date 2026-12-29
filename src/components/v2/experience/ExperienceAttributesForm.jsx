@@ -1,3 +1,5 @@
+import { effortTierOptions } from '../../../services/experience-tiers';
+
 export const initialAttributes = () => ({
     tier: 'T1',
     role: 'Participant',
@@ -8,23 +10,24 @@ export const initialAttributes = () => ({
 export default function ExperienceAttributesForm({ value, onChange, lockedBlueprint = false }) {
     return (
         <fieldset>
-            <legend>Thuộc tính công sức</legend>
+            <legend>Thông tin đóng góp</legend>
             {Object.entries({
-                tier: ['T1', 'T2', 'T3', 'T4', 'T5'],
+                tier: effortTierOptions,
                 role: ['Participant', 'Contributor', 'Product', 'Organizer', 'Leader'],
                 scale: ['Club', 'Campus', 'FptEducation', 'National', 'International'],
                 result: ['None', 'Finalist', 'Prize', 'RealWorldOutput'],
             }).map(([key, options]) => (
                 <label key={key}>
-                    {{ tier: 'Mức công sức', role: 'Vai trò', scale: 'Quy mô', result: 'Kết quả' }[key]}
+                    {{ tier: 'Mức đóng góp', role: 'Vai trò', scale: 'Quy mô', result: 'Kết quả' }[key]}
                     <select
                         disabled={lockedBlueprint && ['tier', 'scale'].includes(key)}
                         value={value[key]}
                         onChange={(event) => onChange({ ...value, [key]: event.target.value })}
                     >
-                        {options.map((option) => (
-                            <option key={option}>{option}</option>
-                        ))}
+                        {options.map((option) => {
+                            const [id, label] = key === 'tier' ? option : [option, option];
+                            return <option key={id} value={id}>{label}</option>;
+                        })}
                     </select>
                 </label>
             ))}

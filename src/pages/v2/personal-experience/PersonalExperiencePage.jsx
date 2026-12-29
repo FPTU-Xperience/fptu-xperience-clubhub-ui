@@ -368,7 +368,7 @@ function ExperienceForm({ api, client, semesterId, clubAccess = [], onBack, onSu
                 </p>
                 <fieldset disabled={busy} className="personal-experience-grid">
                     <SelectField
-                        label="Mức công sức đề xuất"
+                        label="Mức đóng góp đề xuất"
                         value={form.tier}
                         onChange={(v) => change('tier', v)}
                         options={EXPERIENCE_TIERS}

@@ -18,6 +18,7 @@ import ClubNavigationLinks from '../../../components/v2/common/ClubNavigationLin
 import PublicShareButton from '../../../components/v2/common/PublicShareButton';
 import ActivityStaffingPanel from '../../../components/v2/activity-detail/ActivityStaffingPanel';
 import useActivityStaffing from '../../../components/v2/activity-detail/useActivityStaffing';
+import CampusActivityStaffing, { useCampusActivityStaffing } from '../../../components/v2/activity-detail/CampusActivityStaffing';
 import { hasRecruitmentPositions } from '../../../services/activity-staffing';
 import { SharedAttendanceCode } from '../../../components/v2/activity-detail/AttendanceQr';
 import StudentSessionSources from '../../../components/v2/activity-detail/StudentSessionSources';
@@ -87,9 +88,15 @@ export function PublicActivityProfile({
         registered && !observation && !['COMPLETED', 'CANCELLED', 'POSTPONED'].includes(activity.status));
     const selectedTab = activeTab ?? localTab;
     const staffing = useActivityStaffing(api, activity.clubId ? activity.id : null, sessionKey);
-    const showRecruitment = hasRecruitmentPositions(staffing.data);
+    const campusActivity = !activity.clubId && Boolean(activity.organizerCampusCode);
+    const campusStaffing = useCampusActivityStaffing(api, campusActivity ? activity.id : null, sessionKey);
+    const showCampusDuties = Boolean(campusStaffing.data?.duties.length);
+    const showRecruitment = campusActivity
+        ? Boolean(campusStaffing.data?.positions.length) && (campusStaffing.data.canApply || campusStaffing.data.applications.length > 0 || observation && campusStaffing.data.status !== 'DRAFT')
+        : hasRecruitmentPositions(staffing.data);
     const tab = selectedTab === 'attendance' && !showAttendance ? 'overview'
-        : selectedTab === 'recruitment' && !showRecruitment ? 'assignments'
+        : selectedTab === 'recruitment' && !showRecruitment && !campusActivity ? 'assignments'
+        : selectedTab === 'assignments' && campusActivity && !showCampusDuties ? 'overview'
         : selectedTab;
     const showContest = tab === 'contest' && !refreshing && contest.data?.enabled;
     const currentTab = tab === 'contest' && !contest.data?.enabled ? 'overview' : tab;
@@ -98,7 +105,10 @@ export function PublicActivityProfile({
     }, [activity.id, hash, showContest]);
     const setTab = onTabChange ?? setLocalTab;
     const selectTab = (next) => {
-        if (next === 'assignments' || next === 'recruitment') staffing.retry();
+        if (next === 'assignments' || next === 'recruitment') {
+            if (campusActivity) campusStaffing.reload();
+            else staffing.retry();
+        }
         setTab(next);
     };
     const resources = workspaceRead || observation ? activity.resources : publicActivityResources(activity.resources);
@@ -117,7 +127,8 @@ export function PublicActivityProfile({
     );
     const visibleTabs = tabs.filter(
         ([id]) =>
-            (id !== 'attendance' || showAttendance) && (id !== 'recruitment' || showRecruitment),
+            (id !== 'attendance' || showAttendance) && (id !== 'recruitment' || showRecruitment)
+            && (id !== 'assignments' || !campusActivity || showCampusDuties),
     );
     const availableTabs = contest.data?.enabled ? [...visibleTabs, ['contest', 'Cuộc thi']] : visibleTabs;
     return (
@@ -185,7 +196,10 @@ export function PublicActivityProfile({
                             )}
                         </section>
                     )}
-                    {['assignments', 'recruitment'].includes(tab) && (
+                    {['assignments', 'recruitment'].includes(tab) && (campusActivity ? (
+                        <CampusActivityStaffing key={`${sessionKey}:${activity.id}`} api={api} activityId={activity.id}
+                            staffing={campusStaffing} mode={tab} readOnly={observation} />
+                    ) : (
                         <ActivityStaffingPanel
                             key={`${sessionKey}:${activity.id}:${tab}`}
                             activityId={activity.id}
@@ -194,7 +208,7 @@ export function PublicActivityProfile({
                             staffing={staffing}
                             contactPoint={activity.contactPoint}
                         />
-                    )}
+                    ))}
                     {tab === 'attendance' && (
                         <div className="v2-activity-attendance-content">
                             {isOperator && operator.sessions.map(row => row.mode === 'ONLINE'

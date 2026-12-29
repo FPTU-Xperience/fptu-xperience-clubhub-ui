@@ -171,10 +171,23 @@ Club introductory content displays embedded images on their own line and uses th
 
 - On the school activities page, check search, semester and publication status. Confirm that the card still shows the activity timeline status and that its detail and Admin links lead to the same activity.
 - On the CTSV school missions page, compare the card layout and reward preview with the student view. Check the deadline, publication status, semester, participation counts and links to details and Admin.
+- In the CTSV mission details, expand eligible activities and check the loading skeleton. Verify that the count and list include only linked activities still available for registration, that more than four results scroll inside the section, and that titles open the matching activity.
 - On the school rewards page, check the preview, status, award condition and number of grants. Open a reward linked by tag to verify the tag and semester in the details. Confirm that unlimited rewards show “Không giới hạn”.
+- For a reward earned by completing a quest, check that its card and detail show the linked quest title. Open the title from the card to verify its destination.
+- Check that the Admin action on activity, mission and reward details stays readable on hover and keyboard focus.
+
+## Mức đóng góp
+
+- Kiểm tra tên theo thời lượng và số điểm nền trong đơn hoạt động, hồ sơ tự khai và màn hình xét duyệt. Chọn từng mức để kiểm tra giá trị gửi lên API và điểm tính theo chính sách.
 
 ## Recap nội bộ và báo cáo kết thúc
 
 - Chỉ mở Recap trong workspace của CLB tổ chức sau khi hoạt động hoàn thành. Thành viên gửi góp ý, ban quản lý xem và đưa góp ý vào báo cáo.
 - Dùng rich text cho Điểm mạnh, Điểm cần cải thiện, Đề xuất, Tổng kết và Đề xuất cải thiện. Giữ định dạng khi đưa góp ý vào bản soạn, xem trước và đọc báo cáo tại Admin.
 - Khóa góp ý khi gửi báo cáo cho CTSV. Mở lại khi CTSV yêu cầu chỉnh sửa. CTSV đọc báo cáo đã nộp.
+
+## Chỉnh sửa và tuyển nhân sự cho hoạt động cấp trường
+
+- Trong Admin, lưu mô tả có định dạng, khung đăng ký, ảnh và tài liệu ở các tab tương ứng. Khung đăng ký lưu được trên bản nháp.
+- Bật Cuộc thi trước khi công khai. Kiểm tra cả hình thức nộp bài không điểm danh và hình thức có điểm danh với 0 điểm thi mỗi phiên.
+- Sau khi tạo hoạt động, lưu bản nháp đợt tuyển trong Admin. Công khai hoạt động rồi đăng tuyển và ứng tuyển từ ClubHub. CTSV duyệt đơn, sau đó sửa công việc trong Vận hành và kiểm tra lại tab Phân công của sinh viên.

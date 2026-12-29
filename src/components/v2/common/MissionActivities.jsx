@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, CalendarDays, ChevronDown } from 'lucide-react';
 import './MissionActivities.scss';
 
-export function MissionActivityRow({ activityId, title }) {
+export function MissionActivityRow({ activityId, title, to, onClick }) {
     return (
         <li>
-            <Link to={'/activities/' + encodeURIComponent(activityId)} title={title}>
+            <Link to={to ?? '/activities/' + encodeURIComponent(activityId)} title={title} onClick={onClick}>
                 <span>{title}</span>
                 <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
@@ -24,10 +24,10 @@ export function MissionAvailabilitySkeleton() {
     );
 }
 
-export default function MissionActivities({ count, label = 'Hoạt động liên quan', children }) {
+export default function MissionActivities({ count, label = 'Hoạt động liên quan', loading = false, children }) {
     const labelId = useId();
     const [opened, setOpened] = useState(false);
-    if (!count) return null;
+    if (!count && !loading) return null;
     const scrollable = count > 4;
 
     return (
@@ -37,7 +37,7 @@ export default function MissionActivities({ count, label = 'Hoạt động liên
             <summary>
                 <CalendarDays size={17} aria-hidden="true" />
                 <span id={labelId}>{label}</span>
-                <span className="mission-activities-count">{count}</span>
+                {!loading && <span className="mission-activities-count">{count}</span>}
                 <ChevronDown className="mission-activities-chevron" size={17} aria-hidden="true" />
             </summary>
             {opened && (
@@ -45,7 +45,13 @@ export default function MissionActivities({ count, label = 'Hoạt động liên
                     role={scrollable ? 'region' : undefined}
                     aria-labelledby={scrollable ? labelId : undefined}
                     tabIndex={scrollable ? 0 : undefined}>
-                    <ul>{children}</ul>
+                    <ul aria-busy={loading || undefined} aria-label={loading ? 'Đang tải tên hoạt động' : undefined}>
+                        {loading
+                            ? Array.from({ length: Math.min(count || 4, 4) }, (_, index) => (
+                                <li key={index} className="mission-activities-skeleton" aria-hidden="true"><span /></li>
+                            ))
+                            : children}
+                    </ul>
                 </div>
             )}
         </details>

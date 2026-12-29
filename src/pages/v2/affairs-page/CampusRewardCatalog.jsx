@@ -11,6 +11,7 @@ import DirectoryFilterSelect from '../../../components/v2/directory-filter/Direc
 import { ServerGiftPreview } from '../club-workspace-page/tabs/GiftCatalogView';
 import { isAffairsViewer } from '../affairs-access';
 import { campusLabel } from '../profile-options';
+import { loadAffairsCatalog } from './affairs-catalog';
 import './CampusRewardCatalog.css';
 const kinds = { COLOR: 'Bộ màu', SHAPE: 'Hình trang trí ảnh bìa', FRAME: 'Khung ảnh đại diện', BUNDLE: 'Bộ quà' };
 const conditions = {
@@ -21,8 +22,9 @@ const conditions = {
 };
 const states = { DRAFT: 'Bản nháp', PUBLISHED: 'Đang áp dụng', RETIRED: 'Đã ngừng trao' };
 const defaultFilters = { search: '', semester: '', kind: '', condition: '', status: '' };
+const questPath = (id) => `/ctsv/quests?quest=${encodeURIComponent(id)}`;
 
-function conditionText(row) {
+function conditionText(row, questTitle) {
     switch (row.condition) {
         case 'CONTEST_RANK':
             return `Đạt hạng ${row.fromRank}–${row.toRank} trong hoạt động #${row.activityId}. Kết quả xét quà dựa trên bảng xếp hạng đã chốt và bao gồm cả sinh viên đồng hạng.`;
@@ -31,7 +33,9 @@ function conditionText(row) {
         case 'TAGGED_ATTENDANCE':
             return `Có điểm danh đã xác minh tại một hoạt động mang tag #${row.activityTag} trong học kỳ ${row.semesterId}.`;
         case 'QUEST_COMPLETED':
-            return 'Hoàn thành nhiệm vụ được liên kết và có tiến độ đã xác minh.';
+            return questTitle
+                ? `Hoàn thành nhiệm vụ “${questTitle}” và có tiến độ đã xác minh.`
+                : 'Hoàn thành nhiệm vụ được liên kết và có tiến độ đã xác minh.';
         default:
             return 'Điều kiện nhận quà đang được cập nhật.';
     }
@@ -63,10 +67,21 @@ export default function CampusRewardCatalog({ adminUrl }) {
         setResult({ loading: true });
         select(null);
         loadCampusRewards(api, manage, user?.campusCode)
-            .then((rows) => {
-                if (active) setResult({ rows });
-            })
-            .catch((error) => {
+            .then(async (rows) => {
+                if (!active) return;
+                setResult({ rows });
+                if (!rows.some((row) => row.condition === 'QUEST_COMPLETED' && row.questId)) return;
+
+                let quests = [];
+                try {
+                    quests = await loadAffairsCatalog(api, 'quests', user?.campusCode);
+                } catch {
+                    // A failed quest lookup does not prevent browsing rewards.
+                }
+                const questsById = new Map(quests.filter((quest) => quest.id && quest.title)
+                    .map((quest) => [String(quest.id).toLowerCase(), quest]));
+                if (active) setResult({ rows, questsById });
+            }, (error) => {
                 if (active) setResult({ error: error.message });
             });
         return () => {
@@ -74,6 +89,8 @@ export default function CampusRewardCatalog({ adminUrl }) {
         };
     }, [api, user?.id, user?.campusCode, manage, revision]);
     const rows = result.rows || [];
+    const linkedQuest = (reward) => result.questsById?.get(String(reward.questId).toLowerCase());
+    const selectedQuest = selected && linkedQuest(selected);
     const semesters = [...new Set(rows.map((x) => x.semesterId))].sort().reverse();
     const term = filters.search.trim().toLocaleLowerCase('vi');
     const hasFilters = Object.values(filters).some(Boolean);
@@ -147,36 +164,44 @@ export default function CampusRewardCatalog({ adminUrl }) {
                         <strong>{hasFilters || activityFilter ? `${visible.length} / ${rows.length}` : visible.length}</strong> phần thưởng
                     </p>
                     <div className="campus-reward-cards">
-                        {visible.map((row) => (
-                            <article className="campus-reward-card" key={row.id}>
-                                <div className="campus-reward-card-body">
-                                    <div className="campus-reward-meta">
-                                        <span>{kinds[row.kind]}</span>
-                                        <RewardStatus reward={row} />
+                        {visible.map((row) => {
+                            const quest = linkedQuest(row);
+                            return (
+                                <article className="campus-reward-card" key={row.id}>
+                                    <div className="campus-reward-card-body">
+                                        <div className="campus-reward-meta">
+                                            <span>{kinds[row.kind]}</span>
+                                            <RewardStatus reward={row} />
+                                        </div>
+                                        <h2>{row.label}</h2>
+                                        <div className="campus-reward-art"><ServerGiftPreview reward={row} /></div>
+                                        {row.description && <p className="campus-reward-description">{row.description}</p>}
+                                        <div className="campus-reward-rule">
+                                            <strong><Award size={16} aria-hidden="true" /> {conditions[row.condition] || 'Điều kiện đang cập nhật'}</strong>
+                                            {row.condition === 'QUEST_COMPLETED' && (
+                                                quest ? <Link className="campus-reward-quest-link" to={questPath(quest.id)}>{quest.title}</Link> :
+                                                    <span>{!row.questId ? 'Chưa liên kết nhiệm vụ'
+                                                        : result.questsById ? 'Chưa tải được tên nhiệm vụ' : 'Đang tải tên nhiệm vụ…'}</span>
+                                            )}
+                                            <span>
+                                                {row.condition === 'TAGGED_ATTENDANCE' ? `#${row.activityTag}`
+                                                    : row.condition === 'CONTEST_RANK' ? `Hạng ${row.fromRank}–${row.toRank}` : null}
+                                                {row.semesterId && <span className="affairs-semester"><CalendarDays size={14} aria-hidden="true" /> {row.semesterId}</span>}
+                                            </span>
+                                        </div>
+                                        <div className="campus-reward-card-footer">
+                                            <span className="campus-reward-availability">
+                                                <strong>{rewardSupply(row.remaining)}</strong>
+                                                {manage && row.granted != null && <small>Đã trao {row.granted}</small>}
+                                            </span>
+                                            <button type="button" aria-label={`Xem chi tiết ${row.label}`} onClick={() => select(row)}>
+                                                Chi tiết <ArrowUpRight size={15} aria-hidden="true" />
+                                            </button>
+                                        </div>
                                     </div>
-                                    <h2>{row.label}</h2>
-                                    <div className="campus-reward-art"><ServerGiftPreview reward={row} /></div>
-                                    {row.description && <p className="campus-reward-description">{row.description}</p>}
-                                    <div className="campus-reward-rule">
-                                        <strong><Award size={16} aria-hidden="true" /> {conditions[row.condition] || 'Điều kiện đang cập nhật'}</strong>
-                                        <span>
-                                            {row.condition === 'TAGGED_ATTENDANCE' ? `#${row.activityTag}`
-                                                : row.condition === 'CONTEST_RANK' ? `Hạng ${row.fromRank}–${row.toRank}` : null}
-                                            {row.semesterId && <span className="affairs-semester"><CalendarDays size={14} aria-hidden="true" /> {row.semesterId}</span>}
-                                        </span>
-                                    </div>
-                                    <div className="campus-reward-card-footer">
-                                        <span className="campus-reward-availability">
-                                            <strong>{rewardSupply(row.remaining)}</strong>
-                                            {manage && row.granted != null && <small>Đã trao {row.granted}</small>}
-                                        </span>
-                                        <button type="button" aria-label={`Xem chi tiết ${row.label}`} onClick={() => select(row)}>
-                                            Chi tiết <ArrowUpRight size={15} aria-hidden="true" />
-                                        </button>
-                                    </div>
-                                </div>
-                            </article>
-                        ))}
+                                </article>
+                            );
+                        })}
                     </div>
                 </>
             )}
@@ -197,13 +222,13 @@ export default function CampusRewardCatalog({ adminUrl }) {
                                 </Link>
                             )}
                             {selected.questId && (
-                                <Link className="v2-button" to={`/ctsv/quests?quest=${encodeURIComponent(selected.questId)}`}>
+                                <Link className="v2-button" to={questPath(selectedQuest?.id ?? selected.questId)}>
                                     Xem nhiệm vụ
                                 </Link>
                             )}
                             {manage && adminUrl && (
                                 <a
-                                    className="v2-button primary"
+                                    className="v2-button affairs-admin-button"
                                     href={adminUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -247,7 +272,7 @@ export default function CampusRewardCatalog({ adminUrl }) {
                             </dl>
                             <section>
                                 <h3>Điều kiện nhận quà</h3>
-                                <p>{conditionText(selected)}</p>
+                                <p>{conditionText(selected, selectedQuest?.title)}</p>
                             </section>
                             <section>
                                 <h3>Vật phẩm được trao</h3>

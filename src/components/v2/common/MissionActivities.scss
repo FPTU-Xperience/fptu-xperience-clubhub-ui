@@ -23,6 +23,7 @@
 
     > summary::-webkit-details-marker { display: none; }
     > summary > svg { flex: 0 0 auto; color: var(--theme-text-muted, #526173); }
+    > summary > span:first-of-type { margin-inline-end: auto; }
 
     &[open] > summary {
         border-radius: 9px 9px 0 0;
@@ -33,7 +34,6 @@
 }
 
 .mission-activities-count {
-    margin-inline-start: auto;
     padding: 1px 7px;
     border: 1px solid var(--mission-activities-border);
     border-radius: 999px;
