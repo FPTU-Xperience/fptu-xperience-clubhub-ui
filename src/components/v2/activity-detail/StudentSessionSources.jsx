@@ -4,7 +4,7 @@ import ClubContributionSubmission from '../experience/ClubContributionSubmission
 import ManualAttendanceRequest from '../experience/ManualAttendanceRequest';
 import V2Modal from '../common/modal/V2Modal';
 import { PersonalAttendanceCode } from './AttendanceQr';
-import { attendanceError, sessionDate, sessionStatus, validateSessions } from '../../../services/activity-sessions';
+import { sessionDate, sessionListError, sessionStatus, validateSessions } from '../../../services/activity-sessions';
 import './ActivitySessions.scss';
 
 export default function StudentSessionSources({ api, activityId, onChanged, attendanceOpen }) {
@@ -52,7 +52,7 @@ export default function StudentSessionSources({ api, activityId, onChanged, atte
                     <p>Trực tiếp: đưa QR cá nhân cho ban tổ chức. Trực tuyến: quét QR do ban tổ chức cung cấp.</p>
                 </div>
             </header>
-            {open === false && (
+            {data?.items.length > 0 && open === false && (
                 <div className="v2-personal-code is-inactive">
                     <strong>Mã điểm danh cá nhân</strong>
                     <p>Chỉ có thể lấy mã trong giờ điểm danh của phiên.</p>
@@ -60,9 +60,7 @@ export default function StudentSessionSources({ api, activityId, onChanged, atte
                 </div>
             )}
             {current?.error ? (
-                <p role="alert">{[403, 404].includes(current.error.status)
-                    ? 'Nguồn phiên chỉ dành cho người đã đăng ký và còn đủ điều kiện tham gia.'
-                    : attendanceError(current.error)}</p>
+                <p role="alert">{sessionListError(current.error)}</p>
             ) : !data ? <p role="status">Đang tải phiên tham gia…</p> : (
                 <>
                     {!data.items.length && <p>Hoạt động chưa có lịch điểm danh theo phiên.</p>}

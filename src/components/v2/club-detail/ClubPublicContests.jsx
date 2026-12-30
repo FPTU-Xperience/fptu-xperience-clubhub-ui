@@ -27,6 +27,7 @@ export default function ClubPublicContests({ api, clubId, sessionKey }) {
     const identity = `${sessionKey}:${clubId}`;
     const [result, setResult] = useState(null);
     const [selection, setSelection] = useState(null);
+    const [revision, setRevision] = useState(0);
 
     useEffect(() => {
         if (!api || !Number(clubId)) return undefined;
@@ -38,16 +39,25 @@ export default function ClubPublicContests({ api, clubId, sessionKey }) {
                 .sort((left, right) => order.indexOf(left.status) - order.indexOf(right.status)
                     || (left.status === 'COMPLETED' ? Date.parse(right.endTime) - Date.parse(left.endTime)
                         : Date.parse(left.startTime) - Date.parse(right.startTime)));
-            setResult({ api, identity, items });
-        }).catch(() => {
-            if (active) setResult({ api, identity, items: [] });
+            setResult({ api, identity, revision, items });
+        }).catch((error) => {
+            if (active) setResult({ api, identity, revision, error });
         });
         return () => { active = false; };
-    }, [api, clubId, identity]);
+    }, [api, clubId, identity, revision]);
 
-    const current = result && result.api === api && result.identity === identity ? result : null;
+    const current = result && result.api === api && result.identity === identity && result.revision === revision ? result : null;
     const items = current?.items ?? [];
     const activity = (selection?.identity === identity && items.find((item) => item.id === selection.id)) || items[0];
+    if (current?.error) return (
+        <section className="club-public-panel club-public-contests" aria-labelledby={heading}>
+            <h2 className="club-public-panel-title" id={heading}>Cuộc thi</h2>
+            <p role="alert">{current.error.status === 403
+                ? 'Tài khoản của bạn hiện không có quyền xem các cuộc thi này.'
+                : 'Chưa tải được danh sách cuộc thi của CLB.'}</p>
+            <button type="button" className="v2-button" onClick={() => setRevision((value) => value + 1)}>Tải lại cuộc thi</button>
+        </section>
+    );
     if (!activity) return null;
 
     return (
