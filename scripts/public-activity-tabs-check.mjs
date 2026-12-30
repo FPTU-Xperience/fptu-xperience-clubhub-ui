@@ -144,9 +144,9 @@ try {
         await visit('Điểm danh');
         await page.getByRole('heading', { name: 'Phiên điểm danh', exact: true }).waitFor();
         await page.getByRole('heading', { name: 'Lịch sử điểm danh', exact: true }).waitFor();
+        await page.getByText('Hoạt động chưa có lịch điểm danh theo phiên.', { exact: true }).waitFor();
         const inactiveQr = page.getByRole('button', { name: 'Tạo mã điểm danh', exact: true });
-        await inactiveQr.waitFor();
-        assert.equal(await inactiveQr.isDisabled(), true);
+        assert.equal(await inactiveQr.count(), 0, 'An activity with no sessions has no QR issuance control');
         assert.equal(counts.attendance, 1);
         assert.ok(counts.sessions >= 1);
         attendanceOpen = true;
