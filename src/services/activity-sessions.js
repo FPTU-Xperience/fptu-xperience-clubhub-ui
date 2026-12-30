@@ -184,3 +184,16 @@ export function attendanceError(error) {
     if (error?.status === 403) return 'Tài khoản của bạn chưa thể điểm danh cho phiên này. Hãy liên hệ ban tổ chức để kiểm tra quyền tham gia.';
     return error?.message || 'Không thể tải hoặc cập nhật điểm danh.';
 }
+
+export function sessionListError(error) {
+    if (error?.code === 'REGISTRATION_REQUIRED') return 'Bạn cần đăng ký hoạt động để xem lịch điểm danh.';
+    if (error?.code === 'SOURCE_AUTHORITY_UNAVAILABLE')
+        return 'Hệ thống chưa kiểm tra được quyền xem lịch điểm danh. Vui lòng thử lại sau.';
+    if (error?.status === 401) return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để xem lịch điểm danh.';
+    if (error?.status === 403)
+        return 'Tài khoản của bạn hiện không có quyền xem lịch điểm danh của hoạt động này. Hãy liên hệ ban tổ chức nếu cần kiểm tra.';
+    if (error?.status === 404)
+        return 'Lịch điểm danh của hoạt động này hiện không khả dụng. Hãy tải lại trang hoạt động để kiểm tra.';
+    if (error?.code === 'SOURCE_SNAPSHOT_UNAVAILABLE' || error?.status === 503) return attendanceError(error);
+    return 'Chưa tải được lịch điểm danh. Hãy thử lại.';
+}
