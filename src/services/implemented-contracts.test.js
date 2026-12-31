@@ -212,8 +212,8 @@ test('profile uses the separate real-world score and the official title', () => 
     assert.equal(profileRealWorldScore({ pillars: [{ ...plusOne, saturatedScore: 0 }] }), 0);
     assert.equal(profileRealWorldScore({ plusOne: { ...plusOne, saturatedScore: 101 } }), null);
     assert.equal(profileRealWorldScore({ plusOne: { ...plusOne, pillar: 'Research' } }), null);
-    assert.equal(profileTitleLabel('Thế mạnh Research'), 'Thế mạnh Nghiên cứu');
-    assert.equal(profileTitleLabel('Người Toàn Diện'), 'Người Toàn Diện');
+    assert.equal(profileTitleLabel('Thế mạnh Research'), 'Nhà nghiên cứu');
+    assert.equal(profileTitleLabel('Người Toàn Diện'), 'Người toàn diện');
 });
 
 test('staffing receipts accept the implemented resource ID and increasing version without fabricating activityId', () => {

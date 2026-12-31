@@ -4,6 +4,7 @@ import VerificationQueue from '../../../components/v2/experience/VerificationQue
 import ExternalDeclarationForm from '../../../components/v2/experience/ExternalDeclarationForm';
 import ManualAttendanceRequest from '../../../components/v2/experience/ManualAttendanceRequest';
 import ExperienceRadar from '../../../components/v2/experience/ExperienceRadar';
+import { profileTitleLabel } from '../../../services/profile-titles.js';
 
 const labels = {
     contributions: 'Đóng góp',
@@ -141,7 +142,7 @@ export default function ExperiencePanel({ api, sessionKey, history = false }) {
             {radar && (
                 <>
                     <p>
-                        {radar.isAuthoritative ? 'Dữ liệu đã xác minh' : 'Dữ liệu xem trước'} · {radar.profileTitle} ·
+                        {radar.isAuthoritative ? 'Dữ liệu đã xác minh' : 'Dữ liệu xem trước'} · {profileTitleLabel(radar.profileTitle)} ·
                         ERI: {radar.eri}
                     </p>
                     <ExperienceRadar radarAxes={radar.radarAxes} />

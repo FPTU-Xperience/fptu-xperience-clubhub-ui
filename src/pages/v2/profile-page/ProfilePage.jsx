@@ -14,7 +14,8 @@ import PageState from '../../../components/v2/PageState';
 import { ProfileOverviewStats, ProfileSidebar, ProfileTabs, useProfileTabs } from './ProfileSections';
 import ProfileHeader from './ProfileHeader';
 import PublicProfileView from './PublicProfileView';
-import { ProfileRadar, ProfileTitlePosition } from './ProfileExperienceCharts';
+import { ProfileRadar } from './ProfileExperienceCharts';
+import ProfilePersonalInfo from './ProfilePersonalInfo';
 import ProfileAvatarModal from './ProfileAvatarModal';
 import { previewProfile, toSharedProfile, useProfileMemberships } from '../profile-data';
 import EditProfileModal from './EditProfileModal';
@@ -287,14 +288,12 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                     {imageError}
                 </p>
             )}
-            <div className="v2-profile-columns">
-                <ProfileSidebar key={sessionKey} profile={data.profile} accountName={user.name || user.fullName} memberships={memberships} />
+            <div className="v2-profile-columns v2-profile-columns--single">
                 <div className="v2-profile-main">
                     <ProfileTabs tabs={tabs} tab={tab} selectTab={selectTab} />
                     {tab === 'overview' ? (
                         <>
-                            <ActivityCertificates key={sessionKey} api={api} display={certificateDisplay}
-                                viewAllTo="?tab=certificates" featuredIds={featuredIds} />
+                            <ProfilePersonalInfo profile={data.profile} accountName={user.name || user.fullName} />
                             <ProfileOverviewStats
                                 {...overview}
                                 eri={indices?.eri.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}
@@ -308,25 +307,16 @@ export default function ProfilePage({ user, sessionKey, api, profileImages, prof
                                     <p>
                                         {overview.radarNote}
                                     </p>
-                                    {indices && (
-                                        <>
-                                            <dl className="v2-profile-index-breakdown">
-                                                <dt>Độ sâu</dt><dd>{indices.d.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}/100</dd>
-                                                <dt>Độ đều</dt><dd>{indices.j.toLocaleString('vi-VN', { style: 'percent', maximumFractionDigits: 2 })}</dd>
-                                                <dt>Hệ số thực tế (+1)</dt><dd>×{indices.m.toLocaleString('vi-VN', { maximumFractionDigits: 3 })}</dd>
-                                            </dl>
-                                            <p className="v2-profile-note">ERI = Độ sâu × (0,5 + 0,5 × Độ đều) × Hệ số thực tế. Trải nghiệm thực tế nằm ngoài sáu trục radar.</p>
-                                        </>
-                                    )}
+
                                 </div>
                                 {experience.radar && (
                                     <ProfileRadar axes={experience.radar.axes} realWorldScore={experience.radar.realWorldScore} />
                                 )}
                             </section>
-                            {experience.radar && (
-                                <ProfileTitlePosition title={radar.profileTitle} axes={experience.radar.axes}
-                                    realWorldScore={experience.radar.realWorldScore} />
-                            )}
+                            <ActivityCertificates key={sessionKey} api={api} display={certificateDisplay}
+                                viewAllTo="?tab=certificates" featuredIds={featuredIds} />
+                            <ProfileSidebar key={sessionKey} profile={data.profile} accountName={user.name || user.fullName}
+                                memberships={memberships} membershipsOnly />
                         </>
                     ) : tab === 'certificates' ? (
                         <div id="profile-certificates">

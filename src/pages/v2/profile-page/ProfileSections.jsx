@@ -77,40 +77,14 @@ export function ProfileOverviewStats({
     );
 }
 
-export function ProfileSidebar({ profile, accountName, memberships }) {
+export function ProfileSidebar({ profile, accountName, memberships, membershipsOnly = false }) {
     const clubs = memberships?.data ?? [];
     const [expanded, setExpanded] = useState(false);
     const clubsId = useId();
     const visibleClubs = expanded ? clubs : clubs.slice(0, VISIBLE_CLUB_COUNT);
     const interests = Array.isArray(profile.interests) ? profile.interests : [];
     const skills = Array.isArray(profile.skills) ? profile.skills : [];
-    return (
-        <aside>
-            <section className="v2-profile-panel v2-profile-sidebar-panel">
-                <h2><GraduationCap size={17} aria-hidden="true" /> Tên tài khoản từ hệ thống</h2>
-                <p className="v2-profile-real-name">{accountName || 'Chưa cập nhật'}</p>
-            </section>
-            <section className="v2-profile-panel v2-profile-sidebar-panel">
-                <h2>Giới thiệu</h2>
-                <p>{profile.about || 'Chưa thêm giới thiệu.'}</p>
-            </section>
-            <section className="v2-profile-panel v2-profile-sidebar-panel">
-                <h2><Sparkles size={17} aria-hidden="true" /> Sở thích</h2>
-                {interests.length ? (
-                    <ul className="v2-profile-tags">
-                        {interests.map((interest) => <li key={interest}>{interest}</li>)}
-                    </ul>
-                ) : <p>Chưa cập nhật sở thích.</p>}
-            </section>
-            <section className="v2-profile-panel">
-                <h2>Kỹ năng & thế mạnh</h2>
-                <ul className="v2-profile-tags">
-                    {skills.map((skill) => (
-                        <li key={skill}>{skill}</li>
-                    ))}
-                </ul>
-                <p className="v2-profile-note">Thông tin do sinh viên tự cập nhật.</p>
-            </section>
+    const membershipsPanel = (
             <section className="v2-profile-panel">
                 <h2>Câu lạc bộ đồng hành</h2>
                 {!memberships && <p>Chưa có thông tin câu lạc bộ công khai.</p>}
@@ -138,6 +112,36 @@ export function ProfileSidebar({ profile, accountName, memberships }) {
                     </button>
                 )}
             </section>
+    );
+    if (membershipsOnly) return membershipsPanel;
+    return (
+        <aside>
+            <section className="v2-profile-panel v2-profile-sidebar-panel">
+                <h2><GraduationCap size={17} aria-hidden="true" /> Tên tài khoản từ hệ thống</h2>
+                <p className="v2-profile-real-name">{accountName || 'Chưa cập nhật'}</p>
+            </section>
+            <section className="v2-profile-panel v2-profile-sidebar-panel">
+                <h2>Giới thiệu</h2>
+                <p>{profile.about || 'Chưa thêm giới thiệu.'}</p>
+            </section>
+            <section className="v2-profile-panel v2-profile-sidebar-panel">
+                <h2><Sparkles size={17} aria-hidden="true" /> Sở thích</h2>
+                {interests.length ? (
+                    <ul className="v2-profile-tags">
+                        {interests.map((interest) => <li key={interest}>{interest}</li>)}
+                    </ul>
+                ) : <p>Chưa cập nhật sở thích.</p>}
+            </section>
+            <section className="v2-profile-panel">
+                <h2>Kỹ năng & thế mạnh</h2>
+                <ul className="v2-profile-tags">
+                    {skills.map((skill) => (
+                        <li key={skill}>{skill}</li>
+                    ))}
+                </ul>
+                <p className="v2-profile-note">Thông tin do sinh viên tự cập nhật.</p>
+            </section>
+            {membershipsPanel}
         </aside>
     );
 }

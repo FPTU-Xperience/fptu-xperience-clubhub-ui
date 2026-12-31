@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, FlaskConical, Globe, Rocket, Trophy, Users } from 'lucide-react';
-import { CORE_PILLARS, PROFILE_PILLAR_LABELS, profileTitleLabel, profileTitlePillar } from '../../../services/profile-experience';
+import { CORE_PILLARS, PROFILE_PILLAR_LABELS } from '../../../services/profile-experience';
 
 const scoreFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 const formatScore = (value) => value == null ? 'Chưa có điểm' : `${scoreFormat.format(value)}/100`;
@@ -107,32 +107,5 @@ export function ProfileRadar({ axes, realWorldScore }) {
                 )}
             </svg>
         </figure>
-    );
-}
-
-export function ProfileTitlePosition({ title, axes, realWorldScore }) {
-    const strength = profileTitlePillar(title);
-    const pillars = [...CORE_PILLARS, 'RealWorldWork'];
-    return (
-        <section className="v2-profile-panel v2-profile-title-position">
-            <h2>Định vị danh hiệu</h2>
-            {title && <strong>{profileTitleLabel(title)}</strong>}
-            <p>Danh hiệu được xác định từ sáu trụ cột chính. Điểm Thực tế (+1) đóng góp vào hệ số ERI.</p>
-            <ul>
-                {pillars.map((pillar, index) => {
-                    const isRealWorld = pillar === 'RealWorldWork';
-                    const score = isRealWorld ? realWorldScore : axes[index];
-                    const label = isRealWorld ? 'Thực tế (+1)' : PROFILE_PILLAR_LABELS[pillar];
-                    return (
-                        <li key={pillar} className={isRealWorld ? 'is-real-world' : undefined}>
-                            <div><span>{label}{pillar === strength && <small>Thế mạnh</small>}</span><strong>{formatScore(score)}</strong></div>
-                            {score != null && (
-                                <meter aria-label={label} min="0" max="100" value={score}>{formatScore(score)}</meter>
-                            )}
-                        </li>
-                    );
-                })}
-            </ul>
-        </section>
     );
 }
