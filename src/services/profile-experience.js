@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+export { profileTitleLabel, profileTitlePillar } from './profile-titles.js';
 
 export const CORE_PILLARS = ['Academic', 'Research', 'Global', 'CultureSports', 'Community', 'Entrepreneurship'];
 export const PROFILE_PILLAR_LABELS = {
@@ -17,16 +18,6 @@ export function profileRealWorldScore(value) {
         : Array.isArray(value?.pillars) ? value.pillars.find((item) => item.pillar === 'RealWorldWork') : undefined;
     const score = pillar?.saturatedScore;
     return Number.isFinite(score) && score >= 0 && score <= 100 ? score : null;
-}
-
-export function profileTitlePillar(title) {
-    return CORE_PILLARS.find((pillar) => title === `Thế mạnh ${pillar}`);
-}
-
-export function profileTitleLabel(title) {
-    if (typeof title !== 'string') return '';
-    const pillar = profileTitlePillar(title);
-    return pillar ? `Thế mạnh ${PROFILE_PILLAR_LABELS[pillar]}` : title.trim();
 }
 
 export function profileRadarValues(value, userId) {
