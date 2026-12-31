@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { captureProfileArt } from '../../../services/profile-artwork.js';
 import { Link } from 'react-router-dom';
 import { Check, LockKeyhole } from 'lucide-react';
 import V2Modal from '../../../components/v2/common/modal/V2Modal';
@@ -14,8 +15,10 @@ import { canSyncPaletteAsset, resolvePaletteAsset } from './palette-asset';
 import ProfilePaletteSync from './ProfilePaletteSync';
 import './ShapeHslControls.scss';
 
-export default function ProfileAvatarModal({ user, images, profile, onClose, onSave }) {
+export default function ProfileAvatarModal({ user, images, profile, version, onClose, onSave }) {
+    const initialVersion = useRef(version).current;
     const id = useId();
+    const artworkRef = useRef(null);
     const [tab, setTab] = useState(profile.avatarMode === 'default' ? 'default' : 'image');
     const [mode, setMode] = useState(profile.avatarMode || 'image');
     const [design, setDesign] = useState(() => normalizeInitialsDesign(profile.avatarDesign));
@@ -29,6 +32,9 @@ export default function ProfileAvatarModal({ user, images, profile, onClose, onS
     const [file, setFile] = useState(null);
     const [preview, setPreview] = useState('');
     const [frame, setFrame] = useState(profile.avatarFrame || 'none');
+    const imageShape = mode === 'image' && !file ? profile.artwork?.avatar?.shape || 'circle' : 'circle';
+    const savedFrame = profile.artwork?.avatar?.frameOverlay;
+    const preserveFrame = profile.artwork?.avatar?.editor?.client !== 'web' && savedFrame?.frameId === frame && frame === profile.avatarFrame && frameUsePalette === (profile.avatarFrameUsePalette || false);
     const selectedFrame = getAvatarFrames().find((item) => item.id === frame);
     const canSyncFrame = selectedFrame?.assetUrl ? canSyncPaletteAsset(selectedFrame.assetUrl) : !!selectedFrame?.color;
     const toggleFramePalette = async (checked) => {
@@ -69,6 +75,7 @@ export default function ProfileAvatarModal({ user, images, profile, onClose, onS
     }, [user]);
     const owned = canUseCoverItem('frame', frame, inventory);
     const changed =
+        !profile.artwork?.avatar ||
         (mode === 'image' && !!file) ||
         frame !== (profile.avatarFrame || 'none') ||
         mode !== (profile.avatarMode || 'image') ||
@@ -80,12 +87,30 @@ export default function ProfileAvatarModal({ user, images, profile, onClose, onS
         setSaving(true);
         setError('');
         try {
+            const node = artworkRef.current.querySelector('.v2-framed-avatar');
+            const published = await captureProfileArt(node, 'avatar');
+            const frameFile = frame !== 'none' && !preserveFrame ? await captureProfileArt(node, 'avatar', 'frame') : null;
             await onSave({
-                file: mode === 'image' ? file : null,
+                file: published,
                 frame,
                 avatarMode: mode,
                 avatarDesign: design,
                 frameUsePalette,
+                artworkDraft: {
+                    expectedVersion: initialVersion,
+                    sourceFile: mode === 'image' ? file : null,
+                    sourceUrl: mode === 'image' ? images.avatar : null,
+                    frameFile,
+                    shape: imageShape,
+                    frameOverlay: preserveFrame ? savedFrame : null,
+                    state: {
+                        avatarMode: mode,
+                        avatarDesign: design,
+                        avatarFrameUsePalette: frameUsePalette,
+                        coverPreset: profile.coverPreset,
+                        coverBackgroundColor: profile.coverBackgroundColor,
+                    },
+                },
             });
             onClose();
         } catch (issue) {
@@ -118,9 +143,16 @@ export default function ProfileAvatarModal({ user, images, profile, onClose, onS
             }
         >
             <form id={`${id}-form`} className="v2-avatar-form" onSubmit={submit}>
+                <div
+                    ref={artworkRef}
+                    style={{ position: 'fixed', left: '-2000px', width: 108, height: 108 }}
+                    aria-hidden="true"
+                >
+                    <ProfileAvatar profile={draftProfile} imageUrl={preview || images.avatar} frame={frame} imageShape={imageShape} frameOverlayUrl={preserveFrame ? savedFrame.url : null} large />
+                </div>
                 {tab !== 'image' && (
                     <div className="v2-avatar-preview">
-                        <ProfileAvatar profile={draftProfile} imageUrl={preview || images.avatar} frame={frame} large />
+                        <ProfileAvatar profile={draftProfile} imageUrl={preview || images.avatar} frame={frame} imageShape={imageShape} frameOverlayUrl={preserveFrame ? savedFrame.url : null} large />
                         <p>Xem trước ảnh đại diện và khung</p>
                     </div>
                 )}
@@ -161,7 +193,7 @@ export default function ProfileAvatarModal({ user, images, profile, onClose, onS
                             recommendedSize={{ width: 300, height: 300 }}
                             renderPreview={(image) => (
                                 <span className="media-avatar-upload-preview">
-                                    <ProfileAvatar profile={draftProfile} imageUrl={image} frame={frame} large />
+                                    <ProfileAvatar profile={draftProfile} imageUrl={image} frame={frame} imageShape={imageShape} frameOverlayUrl={preserveFrame ? savedFrame.url : null} large />
                                 </span>
                             )}
                             file={file}
@@ -222,7 +254,7 @@ export default function ProfileAvatarModal({ user, images, profile, onClose, onS
                 )}
                 {tab === 'frame' && <Link to="/my-clubs">Mở Kho quà tại CLB của tôi →</Link>}
                 <p className="v2-avatar-note">
-                    Khung ảnh chỉ áp dụng trên thiết bị này.
+                    Thiết kế được lưu trên tài khoản và đồng bộ giữa các thiết bị sau khi xác nhận.
                 </p>
                 {error && (
                     <p className="v2-profile-form-error" role="alert">

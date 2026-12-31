@@ -15,8 +15,10 @@ export default function ProfileAvatar({
     frame = profile.avatarFrame || 'none',
     frameDesign,
     className = '',
+    imageShape = 'circle',
+    frameOverlayUrl,
 }) {
-    const source = frameDesign || getAvatarFrames().find((item) => item.id === frame);
+    const source = frameOverlayUrl ? null : frameDesign || getAvatarFrames().find((item) => item.id === frame);
     const colorId = profile.coverPreset === 'custom' ? profile.coverBackgroundColor : profile.coverPreset;
     const colors = getCoverColors().find((item) => item.id === colorId) || getCoverColors()[0];
     const supportsPalette = source?.assetUrl ? canSyncPaletteAsset(source.assetUrl) : !!source?.color;
@@ -46,6 +48,7 @@ export default function ProfileAvatar({
                     className="v2-framed-avatar-image"
                     src={image}
                     alt="Ảnh đại diện"
+                    style={{ borderRadius: imageShape === 'rounded' ? '25%' : '50%' }}
                     onError={() => setFailedImage(image)}
                 />
             ) : (
@@ -53,6 +56,7 @@ export default function ProfileAvatar({
                     <span style={initialsTextStyle(profile.avatarDesign)}>{profile.initials || 'SV'}</span>
                 </span>
             )}
+            {frameOverlayUrl && <img className="v2-avatar-frame-overlay" src={frameOverlayUrl} alt="" style={{ inset: 0, width: '100%', height: '100%' }} />}
             {item?.assetUrl &&
                 (item.recolor ? (
                     <span

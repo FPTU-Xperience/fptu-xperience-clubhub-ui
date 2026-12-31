@@ -335,6 +335,15 @@ export function toSharedProfile(snapshot) {
     shared.summary.recognizedContributionTotal = null;
     shared.summary.contributionRecordCount = null;
     shared.evidence = [];
+    if (shared.profile.artwork) {
+        for (const kind of ['avatar', 'cover']) {
+            const entry = shared.profile.artwork[kind];
+            if (entry) {
+                delete entry.editor;
+                delete entry.sourceUrl;
+            }
+        }
+    }
     return shared;
 }
 
@@ -361,8 +370,8 @@ export function useProfileMemberships(api, sessionKey) {
     useEffect(() => {
         const controller = new AbortController();
         setResult({ sessionKey, status: 'loading', data: [] });
-        Promise.allSettled([loadProfileMemberships(api), loadProfileActivityStats(api, controller.signal)])
-            .then(([memberships, activity]) => {
+        Promise.allSettled([loadProfileMemberships(api), loadProfileActivityStats(api, controller.signal)]).then(
+            ([memberships, activity]) => {
                 if (controller.signal.aborted) return;
                 const stats = activity.status === 'fulfilled' ? activity.value : null;
                 setResult({
@@ -371,7 +380,8 @@ export function useProfileMemberships(api, sessionKey) {
                     data: memberships.status === 'fulfilled' ? rankProfileClubs(memberships.value, stats) : [],
                     activityCount: stats?.activityCount ?? null,
                 });
-            });
+            },
+        );
         return () => controller.abort();
     }, [api, sessionKey, mediaRevision]);
     return result.sessionKey === sessionKey ? result : { status: 'loading', data: [] };
@@ -396,6 +406,7 @@ export function createProfileRequestGate() {
 export function useProfile(user, sessionKey, api) {
     const gate = useRef(null);
     const savingCosmetics = useRef(false);
+    const loadedSession = useRef(null);
     if (!gate.current) gate.current = createProfileRequestGate();
     const [version, setVersion] = useState(0);
     const [result, setResult] = useState({ status: 'loading', data: null, error: null });
@@ -406,7 +417,11 @@ export function useProfile(user, sessionKey, api) {
             return undefined;
         }
         const request = gate.current.next(sessionKey);
-        setResult({ status: 'loading', data: null, error: null });
+        const sameSession = loadedSession.current === sessionKey;
+        loadedSession.current = sessionKey;
+        setResult((current) =>
+            sameSession && current.status === 'populated' ? current : { status: 'loading', data: null, error: null },
+        );
         Promise.resolve()
             .then(async () => {
                 const [profile, avatarFramePreference] = await Promise.all([
@@ -414,7 +429,7 @@ export function useProfile(user, sessionKey, api) {
                     api.request('/api/users/me/cosmetics/avatar-frame').catch(() => null),
                 ]);
                 const snapshot = canonicalProfileSnapshot(user, readProfile(user), profile);
-                if (avatarFramePreference?.frameId) snapshot.profile.avatarFrame = avatarFramePreference.frameId;
+                snapshot.profile.avatarFrame = avatarFramePreference?.frameId || 'none';
                 return { ...snapshot, avatarFramePreference };
             })
             .then((data) => {
@@ -448,12 +463,24 @@ export function useProfile(user, sessionKey, api) {
     }, [user]);
 
     const retry = useCallback(() => setVersion((value) => value + 1), []);
+    useEffect(() => {
+        const refresh = () => {
+            if (document.visibilityState === 'visible' && !savingCosmetics.current) retry();
+        };
+        window.addEventListener('focus', refresh);
+        document.addEventListener('visibilitychange', refresh);
+        return () => {
+            window.removeEventListener('focus', refresh);
+            document.removeEventListener('visibilitychange', refresh);
+        };
+    }, [retry]);
     const save = useCallback(
-        async (patch) => {
+        async (patch, expectedVersion = null) => {
             if (!result.data?.version) throw new Error('Hãy tải hồ sơ từ máy chủ trước khi lưu.');
             const snapshot = previewProfile(result.data, patch);
             const request = gate.current.next(sessionKey);
             const wire = selfProfilePatch(result.data, patch);
+            if (wire && expectedVersion) wire.expectedVersion = expectedVersion;
             const response = wire
                 ? await api.request('/api/users/me/profile', {
                       method: 'PATCH',
@@ -461,16 +488,18 @@ export function useProfile(user, sessionKey, api) {
                       body: JSON.stringify(wire),
                   })
                 : null;
+            if (!gate.current.isCurrent(request, sessionKey)) throw new Error('Phiên chỉnh sửa hồ sơ đã thay đổi.');
             let avatarFramePreference = result.data.avatarFramePreference;
             if (Object.hasOwn(patch, 'avatarFrame') && avatarFramePreference?.frameId !== patch.avatarFrame) {
                 const frameId = snapshot.profile.avatarFrame;
-                const current = avatarFramePreference ?? await api.request('/api/users/me/cosmetics/avatar-frame');
+                const current = avatarFramePreference ?? (await api.request('/api/users/me/cosmetics/avatar-frame'));
                 avatarFramePreference = await api.request('/api/users/me/cosmetics/avatar-frame', {
                     method: 'PUT',
                     headers: { 'Idempotency-Key': crypto.randomUUID() },
                     body: JSON.stringify({ frameId, expectedVersion: current.version }),
                 });
-                if (avatarFramePreference?.frameId !== frameId) throw new Error('Máy chủ chưa xác nhận lựa chọn khung.');
+                if (avatarFramePreference?.frameId !== frameId)
+                    throw new Error('Máy chủ chưa xác nhận lựa chọn khung.');
             }
             if (!gate.current.isCurrent(request, sessionKey)) throw new Error('Phiên chỉnh sửa hồ sơ đã thay đổi.');
             // Keep the other device-specific presentation settings in the existing profile cache.
