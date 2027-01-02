@@ -19,7 +19,8 @@ function localDay(value) {
 export function refineActivityDirectory(items, filters, recommendedIds = []) {
     const filtered = items.filter((item) => {
         const day = localDay(item.startTime);
-        return (filters.scope !== 'campus' || !item.clubId || Boolean(item.organizerCampusCode))
+        return (filters.isContest == null || filters.isContest === (item.isContest === true))
+            && (filters.scope !== 'campus' || !item.clubId || Boolean(item.organizerCampusCode))
             && (filters.scope !== 'club' || Boolean(item.clubId))
             && (filters.scope !== 'internal' || Boolean(item.clubId) && item.isInternal === true)
             && (!filters.organizer || item.clubId === filters.organizer)
