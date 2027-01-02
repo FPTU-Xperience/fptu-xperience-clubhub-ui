@@ -27,13 +27,14 @@ export default function ActivitiesPage({ api, sessionKey }) {
     const [params, setParams] = useSearchParams();
     const view = params.get('view');
     const recruitment = view === 'recruitment';
+    const contests = view === 'contests';
     if (view === 'quests') {
         const quest = params.get('quest');
         return <Navigate replace to={{ pathname: '/quests', search: quest ? `?${new URLSearchParams({ quest })}` : '' }} />;
     }
-    const changeView = (showRecruitment) => {
+    const changeView = (nextView) => {
         const next = new URLSearchParams(params);
-        if (showRecruitment) next.set('view', 'recruitment');
+        if (nextView) next.set('view', nextView);
         else next.delete('view');
         next.delete('page');
         setParams(next);
@@ -41,18 +42,19 @@ export default function ActivitiesPage({ api, sessionKey }) {
     return (
         <div className="v2-public-content v2-activities-page">
             <header className="v2-page-heading">
-                <h1 className="v2-page-heading-title">{recruitment ? 'Hoạt động đang tuyển nhân sự' : 'Tất cả hoạt động'}</h1>
+                <h1 className="v2-page-heading-title">{recruitment ? 'Hoạt động đang tuyển nhân sự' : contests ? 'Tất cả cuộc thi' : 'Tất cả hoạt động'}</h1>
             </header>
             <nav className="v2-tabs" aria-label="Nội dung Hoạt động">
-                <button type="button" className={!recruitment ? 'active' : ''} aria-pressed={!recruitment} onClick={() => changeView(false)}>Hoạt động</button>
-                <button type="button" className={recruitment ? 'active' : ''} aria-pressed={recruitment} onClick={() => changeView(true)}>Tuyển nhân sự</button>
+                <button type="button" className={!recruitment && !contests ? 'active' : ''} aria-pressed={!recruitment && !contests} onClick={() => changeView(null)}>Hoạt động</button>
+                <button type="button" className={contests ? 'active' : ''} aria-pressed={contests} onClick={() => changeView('contests')}>Cuộc thi</button>
+                <button type="button" className={recruitment ? 'active' : ''} aria-pressed={recruitment} onClick={() => changeView('recruitment')}>Tuyển nhân sự</button>
             </nav>
-            <ActivityDirectory key={`${sessionKey}:${recruitment}`} api={api} sessionKey={sessionKey} recruitment={recruitment} />
+            <ActivityDirectory key={`${sessionKey}:${recruitment}`} api={api} sessionKey={sessionKey} recruitment={recruitment} contests={contests} />
         </div>
     );
 }
 
-function ActivityDirectory({ api, sessionKey, recruitment }) {
+function ActivityDirectory({ api, sessionKey, recruitment, contests }) {
     const [list, setList] = useListQuery({ ...defaultFilters, page: 1 });
     const { query, status, page, scope } = list;
     const legacyCategory = ACTIVITY_TAG_CATEGORIES.find(([code]) => list.tag === `activity-category:${code}`)?.[0];
@@ -65,10 +67,10 @@ function ActivityDirectory({ api, sessionKey, recruitment }) {
     const items = useMemo(
         () => refineActivityDirectory(
             filterActivityFeed(result.data || [], query, status, tag, category),
-            list,
+            { ...list, isContest: recruitment ? undefined : contests },
             recommendations.data.map(({ activity }) => activity.id),
         ),
-        [result.data, recommendations.data, query, status, tag, category, scope, list.organizer, list.registration, list.from, list.to, list.sort],
+        [result.data, recommendations.data, query, status, tag, category, scope, list.organizer, list.registration, list.from, list.to, list.sort, recruitment, contests],
     );
     const organizers = useMemo(() => [...new Map((result.data || []).filter((row) => row.clubId)
         .map((row) => [row.clubId, row.clubName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'vi')), [result.data]);
@@ -79,6 +81,7 @@ function ActivityDirectory({ api, sessionKey, recruitment }) {
     const openActivity = (activity) => {
         const query = new URLSearchParams(search);
         if (recruitment) query.set('tab', 'recruitment');
+        if (contests) query.set('tab', 'contest');
         navigate(`/activities/${activity.id}${query.size ? `?${query}` : ''}`);
     };
     const activeFilters = [
@@ -97,7 +100,8 @@ function ActivityDirectory({ api, sessionKey, recruitment }) {
     return (
         <>
             <DirectoryFilterPanel active={activeFilters.length > 0 || list.sort !== defaultFilters.sort} onReset={() => setList(defaultFilters)}
-                search={<SearchField value={query} onChange={(value) => setList('query', value)} placeholder="Tên hoạt động, địa điểm hoặc CLB…" />}
+                search={<SearchField value={query} onChange={(value) => setList('query', value)}
+                    placeholder={contests ? 'Tên cuộc thi, địa điểm hoặc CLB…' : 'Tên hoạt động, địa điểm hoặc CLB…'} />}
                 advancedActive={Boolean(tag || list.organizer || list.registration !== 'all' || list.from || list.to || list.sort !== 'recommended')}
                 advanced={<>
                 <DiscoveryTagFilter items={result.data || []} value={tag}
@@ -127,7 +131,7 @@ function ActivityDirectory({ api, sessionKey, recruitment }) {
             {result.status === 'populated' ? (
                 <>
                     <p className="v2-event-result-count" role="status">
-                        {items.length} hoạt động{activeFilters.length ? ' phù hợp' : recruitment ? ' đang tuyển' : ' để khám phá'}
+                        {items.length} {contests ? 'cuộc thi' : 'hoạt động'}{activeFilters.length ? ' phù hợp' : recruitment ? ' đang tuyển' : ' để khám phá'}
                     </p>
                     {items.length ? (
                         <>
@@ -146,12 +150,12 @@ function ActivityDirectory({ api, sessionKey, recruitment }) {
                             <DirectoryPagination currentPage={currentPage} totalPages={totalPages} onPageChange={(value) => setList('page', value)} />
                         </>
                     ) : (
-                        <PageState status="empty" title="Không tìm thấy hoạt động" />
+                        <PageState status="empty" title={contests ? 'Không tìm thấy cuộc thi' : 'Không tìm thấy hoạt động'} />
                     )}
                 </>
             ) : (
                 <PageState status={result.status} onRetry={result.retry}
-                    title={recruitment && result.status === 'empty' ? 'Chưa có hoạt động đang tuyển nhân sự' : undefined}
+                    title={result.status === 'empty' ? (contests ? 'Chưa có cuộc thi' : recruitment ? 'Chưa có hoạt động đang tuyển nhân sự' : undefined) : undefined}
                     description={recruitment && result.status === 'empty' ? 'Các hoạt động còn vị trí phù hợp sẽ xuất hiện tại đây.' : undefined} />
             )}
         </>

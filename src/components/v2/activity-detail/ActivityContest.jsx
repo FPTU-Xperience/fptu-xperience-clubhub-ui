@@ -218,7 +218,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
         ? 'Đã trao quà theo kết quả cuối cùng.'
         : data.finalizedAt
             ? 'Đã chốt kết quả · đang đồng bộ quà tự động.'
-            : 'Kết quả tạm thời · tự chốt sau khi cuộc thi kết thúc và các bài thi đã được chấm.';
+            : null;
     const pendingVerifications = data.pendingVerifications > 0 && (
         <p>Còn {data.pendingVerifications} mục cần xác minh trước khi chốt kết quả.</p>
     );
@@ -261,10 +261,12 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                         </button>
                     </header>
                     {messages}
-                    <div className="contest-result-status" data-finalized={Boolean(data.finalizedAt || data.awardedAt)}>
-                        <p role="status">{resultStatus}</p>
-                        {pendingVerifications}
-                    </div>
+                    {(resultStatus || pendingVerifications) && (
+                        <div className="contest-result-status" data-finalized={Boolean(resultStatus)}>
+                            {resultStatus && <p role="status">{resultStatus}</p>}
+                            {pendingVerifications}
+                        </div>
+                    )}
                     {data.standings.length > 0 ? (
                         <ContestStandingsTable standings={data.standings} busy={busy} />
                     ) : (
@@ -492,7 +494,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                 </form>
             )}
             <>
-                    <p role="status">{resultStatus}</p>
+                    {resultStatus && <p role="status">{resultStatus}</p>}
                     {pendingVerifications}
                     {prizes}
                     <ContestStandingsTable standings={data.standings} busy={busy}

@@ -27,3 +27,11 @@ test('explicit chronological sorting overrides personalized order without mutati
     assert.deepEqual(refineActivityDirectory(events, { sort: 'latest' }).map(x => x.id), ['next', 'club', 'school']);
     assert.deepEqual(events.map(x => x.id), ['school', 'club', 'next']);
 });
+
+test('contest and activity views separate confirmed contests and combine with other filters', () => {
+    const mixed = [...events, { ...events[1], id: 'contest', isContest: true }];
+    assert.deepEqual(refineActivityDirectory(mixed, { isContest: false }).map(x => x.id), ['school', 'club', 'next']);
+    assert.deepEqual(refineActivityDirectory(mixed, { isContest: true, scope: 'internal' }).map(x => x.id), ['contest']);
+    assert.deepEqual(refineActivityDirectory(mixed, { isContest: true, scope: 'campus' }), []);
+    assert.equal(refineActivityDirectory(mixed, {}).length, mixed.length);
+});

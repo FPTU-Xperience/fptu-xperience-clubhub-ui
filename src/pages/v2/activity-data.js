@@ -39,6 +39,7 @@ export function mapActivityDetailItem(raw = {}) {
         registrationBlockers: Array.isArray(raw.registrationBlockers)
             ? raw.registrationBlockers.filter(code => typeof code === 'string') : [],
         isInternal: typeof raw.isInternal === 'boolean' ? raw.isInternal : null,
+        isContest: raw.isContest === true,
         usesCampusOperations: raw.usesCampusOperations === true,
         version: typeof raw.version === 'string' ? raw.version : null,
         discoveryTags: readDiscoveryTags(raw.discoveryTags),
