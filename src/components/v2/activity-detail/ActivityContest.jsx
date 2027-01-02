@@ -1,6 +1,7 @@
 import PersonProfileLink from '../PersonProfileLink';
 import { Link } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
+import { ClipboardCheck, FileUp, Gift, RefreshCw, Trophy } from 'lucide-react';
 import ContestSubmissions from './ContestSubmissions';
 import './ActivityContest.css';
 
@@ -210,30 +211,119 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
     if (!data) return settings ? <p role="status">Đang tải thông tin cuộc thi…</p> : null;
     if (!data.enabled) return null;
     const canReviewSubmissions = settings && data.canManage;
+    const attendance = data.requiresAttendance == null ? null : data.requiresAttendance
+        ? 'Thí sinh cần điểm danh để được xếp hạng.'
+        : 'Cuộc thi không yêu cầu điểm danh.';
+    const resultStatus = data.awardedAt
+        ? 'Đã trao quà theo kết quả cuối cùng.'
+        : data.finalizedAt
+            ? 'Đã chốt kết quả · đang đồng bộ quà tự động.'
+            : 'Kết quả tạm thời · tự chốt sau khi cuộc thi kết thúc và các bài thi đã được chấm.';
+    const pendingVerifications = data.pendingVerifications > 0 && (
+        <p>Còn {data.pendingVerifications} mục cần xác minh trước khi chốt kết quả.</p>
+    );
+    const prizes = data.prizes.length > 0 && (
+        <ul className="activity-contest-prizes">
+            {data.prizes.map((prize, i) => (
+                <li key={i}>
+                    <strong>Hạng {prize.fromRank}{prize.toRank !== prize.fromRank ? `–${prize.toRank}` : ''}</strong>
+                    {' · '}{prize.label || catalog.find((x) => x.id === prize.rewardId)?.label || 'Quà đã cấu hình'}
+                </li>
+            ))}
+        </ul>
+    );
+    const submissions = (canReviewSubmissions || allowSubmissions) && (data.submissionsAvailable === true ? (
+        <ContestSubmissions api={api} activityId={activityId} maxScore={data.maxJudgePoints} gradeBusy={busy}
+            onGrade={canReviewSubmissions ? (entry, score, reason) => save('POST', '/scores', {
+                expectedVersion: data.version, userId: entry.userId, submissionId: entry.id,
+                kind: 'PRODUCT_REVIEW', score, reason,
+            }) : undefined} />
+    ) : <p role="status">Tính năng nộp bài thi sẽ khả dụng khi máy chủ được cập nhật.</p>);
+    const messages = <>
+        {(issue || catalogError) && <p role="alert">{issue || catalogError}</p>}
+        {notice && <p role="status">{notice}</p>}
+    </>;
+
+    if (!settings) {
+        return (
+            <section className="activity-contest activity-contest-public" aria-label="Cuộc thi">
+                <section className="contest-leaderboard" aria-label="Bảng xếp hạng">
+                    <header className="contest-leaderboard-header">
+                        <div className="contest-leaderboard-heading">
+                            <span className="contest-section-icon"><Trophy size={22} aria-hidden="true" /></span>
+                            <div>
+                                <h2>Bảng xếp hạng</h2>
+                                <p>Điểm thi riêng cho hoạt động, không cộng vào XP hoặc trừ số dư ví.</p>
+                            </div>
+                        </div>
+                        <button className="contest-action" type="button" disabled={busy} onClick={retry}>
+                            <RefreshCw size={16} aria-hidden="true" /> Tải lại
+                        </button>
+                    </header>
+                    {messages}
+                    <div className="contest-result-status" data-finalized={Boolean(data.finalizedAt || data.awardedAt)}>
+                        <p role="status">{resultStatus}</p>
+                        {pendingVerifications}
+                    </div>
+                    {data.standings.length > 0 ? (
+                        <ContestStandingsTable standings={data.standings} busy={busy} />
+                    ) : (
+                        <div className="contest-empty-standings">
+                            <Trophy size={24} aria-hidden="true" />
+                            <p>Chưa có người đăng ký tham gia.</p>
+                        </div>
+                    )}
+                </section>
+                {(submissions || attendance || prizes || onShowRewards) && (
+                    <div className="contest-sidebar">
+                        {(submissions || attendance) && (
+                            <div className="contest-information-card">
+                                {submissions && (
+                                    <div className="contest-card-content">
+                                        <span className="contest-section-icon"><FileUp size={19} aria-hidden="true" /></span>
+                                        <div className="contest-card-body">{submissions}</div>
+                                    </div>
+                                )}
+                                {attendance && (
+                                    <p className="contest-attendance"><ClipboardCheck size={16} aria-hidden="true" />{attendance}</p>
+                                )}
+                            </div>
+                        )}
+                        {(prizes || onShowRewards) && (
+                            <section className="contest-information-card contest-card-content">
+                                <span className="contest-section-icon"><Gift size={19} aria-hidden="true" /></span>
+                                <div className="contest-card-body">
+                                    <h3>Phần thưởng</h3>
+                                    {prizes}
+                                    {onShowRewards && (
+                                        <button className="contest-action" type="button" onClick={onShowRewards}>
+                                            Xem phần thưởng của hoạt động
+                                        </button>
+                                    )}
+                                </div>
+                            </section>
+                        )}
+                    </div>
+                )}
+            </section>
+        );
+    }
+
     return (
-        <section className="activity-contest" aria-label={settings ? 'Cài đặt cuộc thi' : 'Bảng xếp hạng cuộc thi'}>
+        <section className="activity-contest" aria-label="Cài đặt cuộc thi">
             <header>
                 <div>
-                    <h2>{settings ? 'Quản lý cuộc thi' : 'Bảng xếp hạng'}</h2>
+                    <h2>Quản lý cuộc thi</h2>
                     <p>Điểm thi riêng cho hoạt động, không cộng vào XP hoặc trừ số dư ví.</p>
                 </div>
                 <button type="button" disabled={busy} onClick={retry}>
                     Tải lại
                 </button>
             </header>
-            {(issue || catalogError) && <p role="alert">{issue || catalogError}</p>}
-            {notice && <p role="status">{notice}</p>}
-            {data.requiresAttendance != null && (
-                <p>{data.requiresAttendance ? 'Thí sinh cần điểm danh để được xếp hạng.' : 'Cuộc thi không yêu cầu điểm danh.'}</p>
-            )}
-            {(canReviewSubmissions || allowSubmissions) && (data.submissionsAvailable === true ? (
-                <ContestSubmissions api={api} activityId={activityId} maxScore={data.maxJudgePoints} gradeBusy={busy}
-                    onGrade={canReviewSubmissions ? (entry, score, reason) => save('POST', '/scores', {
-                        expectedVersion: data.version, userId: entry.userId, submissionId: entry.id,
-                        kind: 'PRODUCT_REVIEW', score, reason,
-                    }) : undefined} />
-            ) : <p role="status">Tính năng nộp bài thi sẽ khả dụng khi máy chủ được cập nhật.</p>)}
-            {settings && data.canManage && (
+            {messages}
+            {attendance && <p>{attendance}</p>}
+            {submissions}
+            {data.canManage && (
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -402,35 +492,12 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                 </form>
             )}
             <>
-                    {!settings && onShowRewards && (
-                        <button className="v2-button" type="button" onClick={onShowRewards}>Xem phần thưởng của hoạt động</button>
-                    )}
-                    <p role="status">
-                        {data.awardedAt
-                            ? 'Đã trao quà theo kết quả cuối cùng.'
-                            : data.finalizedAt
-                              ? 'Đã chốt kết quả · đang đồng bộ quà tự động.'
-                              : 'Kết quả tạm thời · tự chốt sau khi cuộc thi kết thúc và các bài thi đã được chấm.'}
-                    </p>
-                    {data.pendingVerifications > 0 && (
-                        <p>Còn {data.pendingVerifications} action chờ xác minh trước khi chốt.</p>
-                    )}
-                    {data.prizes.length > 0 && (
-                        <ul className="activity-contest-prizes">
-                            {data.prizes.map((prize, i) => (
-                                <li key={i}>
-                                    Hạng {prize.fromRank}
-                                    {prize.toRank !== prize.fromRank ? `–${prize.toRank}` : ''}:{' '}
-                                    {prize.label ||
-                                        catalog.find((x) => x.id === prize.rewardId)?.label ||
-                                        'Quà đã cấu hình'}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                    <p role="status">{resultStatus}</p>
+                    {pendingVerifications}
+                    {prizes}
                     <ContestStandingsTable standings={data.standings} busy={busy}
-                        onScore={settings && data.canScore ? (id) => setSelected(String(id)) : undefined} />
-                    {settings && data.canScore && selected && (
+                        onScore={data.canScore ? (id) => setSelected(String(id)) : undefined} />
+                    {data.canScore && selected && (
                         <form
                             onSubmit={(event) => {
                                 event.preventDefault();
@@ -497,7 +564,7 @@ export default function ActivityContest({ api, activityId, clubId, contest, sett
                             </fieldset>
                         </form>
                     )}
-                    {settings && data.scoreHistory?.length > 0 && (
+                    {data.scoreHistory?.length > 0 && (
                         <details>
                             <summary>Lịch sử chấm và sửa điểm</summary>
                             <ul>
